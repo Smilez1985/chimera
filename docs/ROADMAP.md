@@ -68,6 +68,11 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 - **Spiegel nur bei Sichtbarkeit rechnen**: heute pausiert die Anzeige nur
   bei verstecktem Reiter (`visibilitychange`); ein aus dem Bild gescrolltes
   Gesicht fragt weiter (`IntersectionObserver` fehlt).
+- **Verbindliche Fassung für LED und Speicherwacht:**
+  `shared/chimera/spec/2026-11-26-led-und-speicherwacht.md` (LED kennt alle
+  Farben und alle Muster samt Morse/SOS; Wächter sichert Protokolle und tmpfs
+  **sofort und ohne Rückfrage**, invasiv nur mit Freigabe, handelnd ohne
+  Wartezeit nur bei drohendem Schaden).
 - **`/tmp`-Deckel am Pi**: 8,3 GB tmpfs auf 462 MB RAM. Vorschlag 128 MB
   über den Installer; Auslagerung (`/var/swap` 16 GiB, zram 355 MiB) ist
   vorhanden, die echte RAM-Grenze bleibt der Maßstab. **Noch nicht
