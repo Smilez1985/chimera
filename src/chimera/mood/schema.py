@@ -124,6 +124,11 @@ ACCESSORY_TYPES = (
     "joint", "bong", "drink", "coffee", "popcorn", "saxophone",
     "sheet_music", "keyboard", "gamepad", "remote", "watch",
     "big_ear", "ear_muffs", "breeze", "frost", "jackhammer",
+    # Denkblase: eine Wolke ueber dem Kopf mit zwei gegenlaeufigen Zahnraedern
+    # (smilez, 25.11.2026: „thinking mood mit drehenden zahnraedern … in
+    # Denkblase möglich?"). Eigener Typ statt Partikel: Partikel steigen auf
+    # und vergehen, ein Zahnrad soll an seinem Platz **drehen**.
+    "denkblase",
 )
 
 HAIR_STYLES = (None, "peruecke")

@@ -51,6 +51,14 @@ STANDARD_NACHT_VON = "22:00"
 STANDARD_NACHT_BIS = "06:00"
 STANDARD_NACHT_DIMMEN = False
 
+#: Ruhezeit vor einem Idle-Filler in Minuten (smilez, 25.11.2026: „durch User
+#: anpassbar, Standard 5 bis 15 min random"). Die Zahl ist eine **Spanne**:
+#: der Zufall zieht bei jedem Filler neu in diesem Bereich.
+STANDARD_FILLER_MIN = 5
+STANDARD_FILLER_MAX = 15
+FILLER_MIN_GRENZE = 1
+FILLER_MAX_GRENZE = 120
+
 #: Felder, die die Ablage kennt. Alles andere wird abgewiesen, nicht
 #: gespeichert -- ein Tippfehler soll nicht als Leiche in der Datei liegen.
 FELDER = ("frisur", "farbe", "kontrast", "helligkeit_tag",
@@ -58,7 +66,9 @@ FELDER = ("frisur", "farbe", "kontrast", "helligkeit_tag",
           # Vorübergehende Helligkeit für die **aktuelle** Zone (Regel
           # „Einstellungen am Gerät"): Sie gilt bis zum nächsten Tag/Nacht-
           # Wechsel und fällt dann auf die eingestellte Dimmstufe zurück.
-          "helligkeit_jetzt", "helligkeit_jetzt_bis", "helligkeit_jetzt_zone")
+          "helligkeit_jetzt", "helligkeit_jetzt_bis", "helligkeit_jetzt_zone",
+          # Ruhezeit vor einem Idle-Filler (smilez, 25.11.2026).
+          "filler_ruhe_min_minuten", "filler_ruhe_max_minuten")
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _UHRZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -121,6 +131,19 @@ def uhrzeit_pruefen(wert) -> str | None:
         return None
     text = wert.strip()
     return text if _UHRZEIT.match(text) else None
+
+
+def minuten_pruefen(wert) -> int | None:
+    """Minuten für die Filler-Ruhezeit: ganze Zahl 1..120, sonst None."""
+    if isinstance(wert, bool):
+        return None
+    try:
+        n = int(wert)
+    except (TypeError, ValueError):
+        return None
+    if not (FILLER_MIN_GRENZE <= n <= FILLER_MAX_GRENZE):
+        return None
+    return n
 
 
 def schalter_pruefen(wert) -> bool | None:
@@ -235,6 +258,12 @@ class Avatar:
             "nacht_von": uhrzeit_pruefen(v.get("nacht_von")) or STANDARD_NACHT_VON,
             "nacht_bis": uhrzeit_pruefen(v.get("nacht_bis")) or STANDARD_NACHT_BIS,
             "nacht_dimmen": (STANDARD_NACHT_DIMMEN if tage is None else tage),
+            "filler_ruhe_min_minuten": (
+                minuten_pruefen(v.get("filler_ruhe_min_minuten"))
+                or STANDARD_FILLER_MIN),
+            "filler_ruhe_max_minuten": (
+                minuten_pruefen(v.get("filler_ruhe_max_minuten"))
+                or STANDARD_FILLER_MAX),
         }
 
     def laden(self) -> dict:
@@ -292,6 +321,8 @@ class Avatar:
             return uhrzeit_pruefen(wert)
         if feld == "nacht_dimmen":
             return schalter_pruefen(wert)
+        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten"):
+            return minuten_pruefen(wert)
         return None
 
     def setzen(self, feld: str, wert) -> tuple[bool, str]:
@@ -371,6 +402,16 @@ class Avatar:
 
     def get_contrast(self) -> int:
         return int(self._werte.get("kontrast") or 0)
+
+    def get_filler_ruhe(self) -> tuple[int, int]:
+        """Die Ruhezeit vor einem Filler als (min, max) in Minuten.
+
+        Reihenfolge wird beim Lesen **geordnet**: hat jemand 20 und 5
+        eingetragen, gilt 5–20 (und nicht eine negative Spanne).
+        """
+        lo = int(self._werte.get("filler_ruhe_min_minuten") or STANDARD_FILLER_MIN)
+        hi = int(self._werte.get("filler_ruhe_max_minuten") or STANDARD_FILLER_MAX)
+        return (min(lo, hi), max(lo, hi))
 
     def get_display(self) -> dict:
         """Helligkeit und Nachtfenster in der Form, die der Renderer liest.

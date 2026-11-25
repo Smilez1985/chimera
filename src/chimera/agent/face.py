@@ -21,6 +21,7 @@ import time
 from ..mood import ablage as moodablage
 from ..mood import blend
 from ..mood.ablage import AblageFehler
+from .ambiente import FILLER_SEKUNDEN
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +31,10 @@ log = logging.getLogger(__name__)
 STATE_MOODS = {
     "wartet": ("IDLE",),
     "hoert": ("LISTEN",),
-    "denkt": ("CURIOUS", "IDLE"),
+    # `THINKING` ist der Denk-Ausdruck mit den Zahnrädern (smilez,
+    # 25.11.2026). `CURIOUS` bleibt als Rückfall, falls eine eigene Bibliothek
+    # ihn nicht hat — ein Zustand darf nie ohne Ausdruck dastehen.
+    "denkt": ("THINKING", "CURIOUS", "IDLE"),
     "arbeitet": ("WORK", "CURIOUS"),
     "spricht": ("SPEAK",),
     "verwirrt": ("CHAOS", "SCARED"),
@@ -94,6 +98,12 @@ class Face:
         #: (DESIGN, Regel „Sprechgesicht" 6). `wartet` kehrt dorthin zurück,
         #: statt auf IDLE — sonst radiert jeder Turn das Gesicht aus.
         self._agent_mood: str = ""
+        #: Läuft gerade ein **Idle-Filler** (Kaffee, Joint, Bong)?
+        #: Er gehört dem Zufall, nicht dem Agenten: er setzt ``_agent_mood``
+        #: nicht und sperrt keine Zustände (smilez, 25.11.2026: „system
+        #: überschreibt filler"). Ohne dieses Kennzeichen blieb `JOINT` am
+        #: Gerät stehen, als `denkt` hereinkam — gemessen am 25.11.
+        self._filler: bool = False
         #: Bis wann der Agentenausdruck steht: ``None`` = bis zur Ablösung
         #: (niemand übernimmt ihn), eine Zahl = Zeitpunkt auf der Uhr.
         self._haelt_bis: float | None = None
@@ -115,6 +125,64 @@ class Face:
         if self.ablage is None:
             raise AblageFehler("Keine Ablage für eigene Ausdrücke gesetzt.")
         return moodablage.entfernen(self.moods, self.ablage, name)
+
+    # --- Idle-Filler (Zufall, nicht der Agent) -----------------------------
+
+    def set_filler(self, name: str, *, dauer: float | None = None) -> dict:
+        """Einen Filler zeigen: einmal ganz, dann zurück auf `IDLE`.
+
+        Unterschied zu ``set_by_name`` (und der Grund, warum es das gibt):
+
+        * Er wird **nicht** zum Agentengesicht — im Idle steht `IDLE`,
+          nicht der Zufall (smilez, 25.11.2026: „bei idle muss idle mood
+          sein, bis auf nach einer random Ruhezeit … Filler").
+        * Er **sperrt keine Zustände**: kommt `denkt` oder `spricht`
+          herein, bricht der Filler ab (W1 A). Vorher blieb `JOINT` 13 s
+          lang stehen, obwohl der Agent längst dachte — am 25.11. gemessen.
+        """
+        mood = self._resolve(name)
+        vorher = self.state.mood
+        sekunden = self._dauer_von(mood, dauer)
+        if sekunden <= 0:
+            sekunden = FILLER_SEKUNDEN
+        self.state.set_mood(mood, hard=False)
+        self._filler = True
+        self._last_state = ""
+        self._haelt_bis = self._uhr() + sekunden
+        self.state.mood_bis = self._uhr() + sekunden
+        self.state.mood_zurueck = vorher
+        self.state.mood_ablauf = self._filler_ablauf
+        return mood
+
+    def _filler_ablauf(self, zurueck: dict | None = None) -> None:
+        """Der Filler ist durch: zurück auf das Ruhegesicht (`IDLE`).
+
+        ``zurueck`` wird absichtlich nicht benutzt: nach einem Filler gehört
+        das Gesicht dem Zustand, nicht dem vorherigen Ausdruck. Sonst bliebe
+        ein zufällig gesetzter Ausdruck als Ruhegesicht stehen — genau der
+        Befund vom 25.11.
+        """
+        self._filler = False
+        self._haelt_bis = 0.0
+        self._last_state = ""
+        self.state.mood_bis = None
+        self.state.mood_ablauf = None
+        self.state.mood_zurueck = None
+        ruhe = self._ruhemood()
+        if ruhe is not None:
+            self.state.set_mood(ruhe)
+
+    def _filler_beenden(self) -> None:
+        """Einen laufenden Filler abbrechen (ein Zustand kommt herein)."""
+        if not self._filler:
+            return
+        log.debug("Filler abgebrochen: ein Zustand kommt herein")
+        self._filler = False
+        self._haelt_bis = 0.0
+        self._last_state = ""
+        self.state.mood_bis = None
+        self.state.mood_ablauf = None
+        self.state.mood_zurueck = None
 
     # --- vom Agenten ------------------------------------------------------
 
@@ -276,6 +344,12 @@ class Face:
         """
         if what == self._last_state:
             return
+        if what != "wartet":
+            # Ein Zustand hat Vorrang vor dem Zufall (smilez, 25.11.2026:
+            # „system überschreibt filler"). Der Filler wird abgebrochen,
+            # bevor der Zustandsausdruck gesetzt wird — sonst hinge seine
+            # geplante Rückkehr über dem Zustand.
+            self._filler_beenden()
         if what in HARD_STATES:
             # Ein Schreck ist ein Reflex und bricht die Haltezeit.
             self._haelt_bis = 0.0
@@ -332,6 +406,9 @@ class Face:
         sondern „kein Lauf, keine Sperre".
         """
         if not self._agent_mood:
+            return False
+        if self._filler:
+            # Ein Filler sperrt nichts — er ist Beiwerk des Idle.
             return False
         if self._haelt_bis is None:
             return False

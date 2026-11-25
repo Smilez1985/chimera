@@ -568,6 +568,19 @@ class Chimera:
             return None
         if self.ambiente is None:
             self.ambiente = Ambiente()
+        # Die Ruhezeit ist einstellbar (Avatar-Reiter / Zuruf, smilez
+        # 25.11.2026). Gelesen wird sie bei jedem Takt — so wirkt eine
+        # Änderung im Browser sofort, ohne Neustart.
+        try:
+            rt = getattr(getattr(self.renderer, "state", None), "rt", None)
+            holen = getattr(rt, "get_filler_ruhe", None)
+            if holen is not None:
+                lo, hi = holen()
+                neu = self.ambiente.einstellen(lo * 60, hi * 60)
+                if neu != self.ambiente.ruhezeit:
+                    log.info("Ambiente-Ruhezeit: %d-%d s", *neu)
+        except Exception:                        # noqa: BLE001
+            log.debug("Ruhezeit nicht lesbar — Vorgabe gilt", exc_info=True)
         wahl = self.ambiente.tick(
             stunde=_zeit.localtime().tm_hour,
             frei=True,
@@ -577,7 +590,10 @@ class Chimera:
         if wahl is None:
             return None
         try:
-            self.face.set_by_name(wahl)
+            # **Filler**, nicht Agentengesicht (smilez, 25.11.2026): er läuft
+            # einmal durch, lässt das Idle bei `IDLE` und bricht ab, sobald
+            # ein Zustand hereinkommt.
+            self.face.set_filler(wahl)
         except KeyError as exc:            # Bibliothek geaendert: kein Absturz
             log.debug("Ambiente-Ausdruck %r nicht setzbar: %s", wahl, exc)
             return None

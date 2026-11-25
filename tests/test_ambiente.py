@@ -1,17 +1,21 @@
-"""Selbsttaetige Aktionen: Fenster, Abstand, Ruhe (DESIGN, Regel „Ambiente").
+"""Idle-Filler: harte Zustände, weicher Zufall (DESIGN, Regel „Ambiente").
 
-Fund smilez (15.11.2026): *„das Display sollte per Design und readme.md immer
-den ehrlichen Zustand anzeigen, und ab und zu Bing rauchen oder Joint rauchen,
-morgens Kaffee trinken etc. automatisch ausführen"*.
+Bestellung smilez 25.11.2026, wörtlich: *„das random wechseln des Gesichts
+abschalten … bei idle muss idle mood sein, bis auf nach einer random Ruhezeit
+… immer wieder random Kaffee, Joint oder Bong als idle filler Animation einmal
+abgespielt werden … system überschreibt filler … zufall nicht ganz raus, aber
+abschwächen"*.
 
-Geprüft wird die echte Entscheidung (`agent/ambiente.py`) mit eingesetzter Uhr
-und eingesetztem Zufall -- kein Nachbau der Regel. Dazu die eine Bedingung,
-die den ehrlichen Zustand traegt: `Face.laeuft`.
+Geprüft wird die echte Entscheidung (`agent/ambiente.py`) und das echte
+Gesicht (`agent/face.py`) — mit eingesetzter Uhr und eingesetztem Zufall,
+kein Nachbau der Regel.
 
 Aufruf: python3 tests/test_ambiente.py
+Gegenprobe: python3 tests/gegenprobe_ambiente.py
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -20,7 +24,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(os.environ.get("CHIMERA_SRC") or ROOT / "src")))
 
 from chimera.agent.ambiente import (  # noqa: E402
-    CHANCE, MIN_ABSTAND_S, SPERRE_JE_AUSDRUCK_S, Ambiente, kandidaten)
+    FENSTER, FILLER_SEKUNDEN, KEIN_FILLER, RUHE_MAX_S, RUHE_MIN_S, Ambiente,
+    gewicht, kandidaten)
 from chimera.agent.face import Face  # noqa: E402
 from chimera.mood.registry import Registry  # noqa: E402
 from chimera.render.avatar import State  # noqa: E402
@@ -48,273 +53,130 @@ def pruefe(ist, soll, was):
 
 
 class Uhr:
-    def __init__(self) -> None:
-        self.t = 1000.0
+    def __init__(self, start=0.0):
+        self.t = start
 
-    def __call__(self) -> float:
+    def __call__(self):
         return self.t
 
-    def vor(self, s: float) -> None:
+    def vor(self, s):
         self.t += s
 
 
-class Wuerfel:
-    """Fester Zufall: erst der Wurf fuer die Chance, dann der fuer die Wahl."""
+class Zufall:
+    """Feste Folge von Werten; danach immer der letzte."""
 
     def __init__(self, werte):
         self.werte = list(werte)
 
-    def __call__(self) -> float:
-        return self.werte.pop(0) if self.werte else 0.0
+    def __call__(self):
+        return self.werte.pop(0) if len(self.werte) > 1 else self.werte[0]
 
 
-ALLE = {"COFFEE", "YAWN", "STRETCH", "CHILL", "ROCK", "MUSIC", "BONG", "JOINT",
-        "HIPHOP", "JAZZ", "CLASSIC", "REGGAE", "HOUSE", "TV", "POPCORN", "DANCE",
-        "NATURE", "WEATHER", "EXERCISE", "MEDITATE"}
+def bibliothek():
+    reg = Registry()
+    for m in json.loads((ROOT / "data" / "moods-builtin.json").read_text("utf-8"))["moods"]:
+        reg.add(m)
+    return reg
 
 
-def bau(werte=(0.0, 0.0)):
-    uhr, w = Uhr(), Wuerfel(list(werte))
-    return Ambiente(uhr=uhr, zufall=w), uhr
+print("=== Fenster: wann darf was kommen (smilez, 25.11.2026) ===")
 
+pruefe(kandidaten(7), ("COFFEE", "JOINT"), "morgens 07 Uhr")
+pruefe(kandidaten(19), ("JOINT", "BONG"), "abends 19 Uhr")
+pruefe(kandidaten(2), (), "nachts 02 Uhr")
+pruefe("MUSIC" in kandidaten(14), True, "tagsüber 14 Uhr darf Musik")
+pruefe("COFFEE" in kandidaten(14), True, "tagsüber ist Kaffee Gast")
+pruefe(gewicht("COFFEE", 7) > gewicht("JOINT", 7), True,
+       "morgens: Kaffee häufiger als Joint")
+# Die Kernzusage: morgens und abends **nur** die Handlungen.
+pruefe([n for n in kandidaten(7) if n.startswith("MUS")], [], "morgens keine Musik")
+pruefe([n for n in kandidaten(20) if n not in ("JOINT", "BONG")], [],
+       "abends nur Joint und Bong")
 
-print("== 1. Welche Ausdruecke passen zu welcher Stunde")
-pruefe(kandidaten(7)[0], "COFFEE", "frueh: Kaffee zuerst")
-pruefe("ROCK" in kandidaten(12), True, "tagsueber: ROCK dabei")
-pruefe("BONG" in kandidaten(20), True, "abends: BONG dabei")
-pruefe(kandidaten(2), (), "nachts: nichts")
-pruefe(kandidaten(23), (), "23 Uhr ist Nacht")
-pruefe(kandidaten(6)[0], "COFFEE", "6 Uhr ist frueh")
+print("=== Ruhezeit: Vorgabe 5 bis 15 Minuten, einstellbar ===")
+a = Ambiente(uhr=Uhr(), zufall=Zufall([0.0]))
+pruefe(a.ruhezeit, (RUHE_MIN_S, RUHE_MAX_S), "Vorgabe")
+pruefe(a.einstellen(1800, 600), (600, 1800), "20 und 10 wird geordnet")
+pruefe(a.einstellen(30, 60), (60, 60), "unter der Untergrenze wird angehoben")
 
-print("== 2. Ohne Ruhe passiert nichts")
-amb, uhr = bau()
-pruefe(amb.tick(stunde=7, frei=False, haelt=False, vorhanden=ALLE), None,
-       "laufender Auftrag: keine Aktion")
-amb, uhr = bau()
-pruefe(amb.tick(stunde=20, frei=True, haelt=True, vorhanden=ALLE), None,
-       "laufender Ausdruck: keine Aktion")
+print("=== Filler: erst nach der Ruhezeit, dann genau einer ===")
+uhr = Uhr()
+a = Ambiente(uhr=uhr, zufall=Zufall([0.0]))          # Spanne = 5 min
+vorhanden = set(bibliothek().names())
+pruefe(a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden), None,
+       "erster Takt zieht nur die Frist")
+uhr.vor(4 * 60)
+pruefe(a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden), None,
+       "nach 4 min noch nichts")
+uhr.vor(2 * 60)
+wahl = a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden)
+pruefe(wahl in ("COFFEE", "JOINT"), True, "nach 6 min kommt ein Filler")
+uhr.vor(1)
+pruefe(a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden), None,
+       "danach ist wieder Ruhe")
 
-print("== 3. Eine Aktion, dann Ruhe im Mindestabstand")
-amb, uhr = bau((0.0, 0.0))
-erste = amb.tick(stunde=7, frei=True, haelt=False, vorhanden=ALLE)
-pruefe(erste, "COFFEE", "erste Aktion morgens")
-uhr.vor(MIN_ABSTAND_S - 1)
-pruefe(amb.tick(stunde=7, frei=True, haelt=False, vorhanden=ALLE), None,
-       "kurz vor dem Mindestabstand: nichts")
-uhr.vor(2)
-zweite = amb.tick(stunde=7, frei=True, haelt=False, vorhanden=ALLE)
-pruefe(zweite is not None and zweite != "COFFEE", True,
-       "nach dem Abstand: ein anderer Ausdruck (COFFEE ist gesperrt)")
+print("=== Während der Arbeit und bei laufendem Ausdruck: kein Filler ===")
+uhr = Uhr()
+a = Ambiente(uhr=uhr, zufall=Zufall([0.0]))
+a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden)
+uhr.vor(20 * 60)
+pruefe(a.tick(stunde=7, frei=False, haelt=False, vorhanden=vorhanden), None,
+       "beschäftigt -> kein Filler")
+pruefe(a.tick(stunde=7, frei=True, haelt=True, vorhanden=vorhanden), None,
+       "Ausdruck läuft -> kein Filler")
 
-print("== 4. Derselbe Ausdruck kommt nicht sofort wieder")
-amb, uhr = bau((0.0, 0.0))
-amb.tick(stunde=20, frei=True, haelt=False, vorhanden=ALLE)
-uhr.vor(MIN_ABSTAND_S + 1)
-zweite = amb.tick(stunde=20, frei=True, haelt=False, vorhanden=ALLE)
-pruefe(zweite in kandidaten(20), True,
-       "abends nach dem Abstand: aus dem Abendfenster")
-uhr.vor(MIN_ABSTAND_S + 1)
-dritte = amb.tick(stunde=20, frei=True, haelt=False, vorhanden=ALLE)
-pruefe(dritte is not None and dritte != zweite, True,
-       "auch der zweite wiederholt sich nicht sofort")
+print("=== Nie zweimal derselbe, und nie ein Zustandsausdruck ===")
+uhr = Uhr()
+a = Ambiente(uhr=uhr, zufall=Zufall([0.0]))
+a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden)  # Frist ziehen
+gesehen = []
+for _ in range(4):
+    uhr.vor(30 * 60)
+    gesehen.append(a.tick(stunde=7, frei=True, haelt=False, vorhanden=vorhanden))
+pruefe(None in gesehen, False, "jeder Takt nach der Ruhezeit liefert einen Filler")
+pruefe(all(x in ("COFFEE", "JOINT") for x in gesehen), True, "nur Fenster-Namen")
+pruefe(all(a != b for a, b in zip(gesehen, gesehen[1:])), True,
+       "nie zweimal hintereinander")
+pruefe(KEIN_FILLER & set(gesehen), set(), "kein Zustandsausdruck als Filler")
 
-print("== 5. Die Sperre je Ausdruck greift, wenn nichts anderes da ist")
-amb, uhr = bau((0.0, 0.0))
-amb.tick(stunde=7, frei=True, haelt=False, vorhanden={"COFFEE"})
-uhr.vor(MIN_ABSTAND_S + 1)
-pruefe(amb.tick(stunde=7, frei=True, haelt=False, vorhanden={"COFFEE"}), None,
-       "COFFEE gesperrt: keine Wahl statt Wiederholung")
-uhr.vor(SPERRE_JE_AUSDRUCK_S)
-pruefe(amb.tick(stunde=7, frei=True, haelt=False, vorhanden={"COFFEE"}),
-       "COFFEE", "nach der Sperre wieder erlaubt")
+print("=== Nur was es gibt, wird gewählt ===")
+uhr = Uhr()
+a = Ambiente(uhr=uhr, zufall=Zufall([0.0]))
+a.tick(stunde=7, frei=True, haelt=False, vorhanden={"JOINT"})
+uhr.vor(20 * 60)
+pruefe(a.tick(stunde=7, frei=True, haelt=False, vorhanden={"JOINT"}), "JOINT",
+       "fehlt der Kaffee, kommt der Joint")
 
-print("== 6. Der Zufall entscheidet, aber gedeckelt")
-amb, uhr = bau((0.99, 0.0))
-pruefe(amb.tick(stunde=7, frei=True, haelt=False, vorhanden=ALLE), None,
-       f"Wurf ueber CHANCE ({CHANCE}): nichts")
-amb, uhr = bau((0.0, 0.0))
-pruefe(amb.tick(stunde=7, frei=True, haelt=False, vorhanden=ALLE) is not None,
-       True, "Wurf unter CHANCE: eine Aktion")
-
-print("== 7. Eine kleinere Bibliothek ist kein Fehler")
-amb, uhr = bau((0.0, 0.0))
-pruefe(amb.tick(stunde=20, frei=True, haelt=False,
-                vorhanden={"CHILL", "IDLE"}), "CHILL",
-       "nur was es gibt")
-
-print("== 8. Face.laeuft sagt, ob gerade gesperrt ist")
-reg = Registry.load(ROOT / "data" / "moods-builtin.json")
+print("=== Gesicht: Filler sperrt nicht, Zustand gewinnt, danach IDLE ===")
+reg = bibliothek()
 st = State()
-uhr = Uhr()
-face = Face(reg, st, clock=uhr)
-pruefe(face.laeuft, False, "frisch: nichts laeuft")
-face.set_by_name("BONG")                  # dauer_s = 13 s
-pruefe(face.laeuft, True, "Zug laeuft: gesperrt")
-uhr.vor(13.5)
-pruefe(face.laeuft, False, "Zug vorbei: frei")
-face.set_by_name("ROCK")                  # endlos
-pruefe(face.laeuft, False, "endloser Ausdruck sperrt nicht")
+f = Face(reg, st)
 
-print("== 9. Der Dienst ruft den Takt wirklich (Verdrahtung) ==")
-# Ohne diesen Punkt waere das Modul gebaut, aber nicht einghaengt -- der
-# Fehler, der am 15.11. beim Verbrauch Zeit gekostet hat (Op gesendet,
-# niemand liest sie). Der Takt wird auf 50 ms gestellt, damit der Test nicht
-# wartet; die Notbremse haelt ihn an, falls er nie ruft.
-import threading  # noqa: E402
+f.show_state("wartet")
+pruefe((st.mood or {}).get("name"), "IDLE", "Idle zeigt IDLE")
 
-from chimera import __main__ as dienst_modul  # noqa: E402
+f.set_filler("JOINT")
+pruefe((st.mood or {}).get("name"), "JOINT", "Filler steht")
+pruefe(f.laeuft, False, "Filler sperrt keine Zustände")
+pruefe(f._agent_mood, "", "Filler wird nicht zum Agentengesicht")
 
-alt_takt = dienst_modul.ANBIETER_TAKT_S
-dienst_modul.ANBIETER_TAKT_S = 0.05
+f.show_state("denkt")
+pruefe((st.mood or {}).get("name") in ("THINKING", "CURIOUS"), True,
+       "Zustand überschreibt den Filler")
+pruefe(f._filler, False, "Filler ist beendet")
 
+f.set_filler("COFFEE")
+f._filler_ablauf()
+pruefe((st.mood or {}).get("name"), "IDLE", "nach dem Filler wieder IDLE")
 
-class FalscherDienst:
-    """Nur so viel, wie `dienst()` anfasst."""
+print("=== Der Denk-Ausdruck hat Vorrang vor dem Zufall ===")
+st2 = State()
+f2 = Face(reg, st2)
+f2.set_filler("BONG")
+f2.show_state("denkt")
+pruefe((st2.mood or {}).get("name") in ("THINKING", "CURIOUS"), True,
+       "denkt bricht den Bong ab")
 
-    def __init__(self, stop):
-        self.stop = stop
-        self.gerufen = 0
-        self.notes = []
-        self.renderer = None
-        self.registry = type("R", (), {"available": lambda _s: []})()
-        self.session = None
-
-    def start_display(self):
-        return False
-
-    def ambient_takt(self):
-        self.gerufen += 1
-        if self.gerufen >= 3:
-            self.stop.set()
-        return None
-
-
-stop = threading.Event()
-doppel = FalscherDienst(stop)
-notbremse = threading.Timer(10.0, stop.set)
-notbremse.start()
-try:
-    rc = dienst_modul.dienst(doppel, stop=stop, env={})
-finally:
-    notbremse.cancel()
-    dienst_modul.ANBIETER_TAKT_S = alt_takt
-pruefe(rc, 0, "Dienst endet sauber")
-pruefe(doppel.gerufen >= 3, True, "Dienst ruft den Ambiente-Takt")
-
-print("== 10. Keine feste Reihenfolge (Fund 15.11.2026 am Pi)")
-# Mit 20 min Abstand und 90 min Sperre blieb je Takt genau ein Kandidat
-# uebrig: aus dem Wurf wurde ROCK -> CHILL -> MUSIC -> ROCK, und smilez sah
-# "seit Stunden das face chill". Gemessen wird hier am **echten** Aufruf --
-# die Zahl der Moeglichkeiten steht in der Protokollzeile von `tick` selbst.
-# (Ein Nachbau der Regel im Test hat am 15.11. die Mutation "nur-ein-
-# kandidat" gruen gelassen: der Test prueft dann sich selbst.)
-import logging  # noqa: E402
-
-
-class Mitschrift(logging.Handler):
-    def __init__(self) -> None:
-        super().__init__(level=logging.INFO)
-        self.zeilen = []
-
-    def emit(self, record) -> None:
-        self.zeilen.append(record.args)
-
-
-logger = logging.getLogger("chimera.agent.ambiente")
-logger.setLevel(logging.INFO)
-mitschrift = Mitschrift()
-logger.addHandler(mitschrift)
-try:
-    uhr = Uhr()
-    rnd = __import__("random").Random(11)
-    amb = Ambiente(uhr=uhr, zufall=rnd.random)
-    wahlen, moeglich = [], []
-    for _ in range(6 * 3600 // 30):               # 6 Stunden Takt
-        uhr.vor(30)
-        wahl = amb.tick(stunde=6 + int((uhr() - 1000.0) // 3600) % 3 + 6,
-                        frei=True, haelt=False, vorhanden=ALLE)
-        if wahl:
-            wahlen.append(wahl)
-finally:
-    logger.removeHandler(mitschrift)
-
-# (wahl, stunde, kandidaten, namen) -- args der Protokollzeile
-moeglich = [int(a[2]) for a in mitschrift.zeilen]
-pruefe(len(wahlen) >= 8, True, f"in 6 h passiert etwas ({len(wahlen)} Aktionen)")
-pruefe(bool(moeglich) and min(moeglich) >= 2, True,
-       f"jede Wahl hatte mindestens zwei Moeglichkeiten {sorted(set(moeglich))}")
-pruefe(any(a != b for a, b in zip(wahlen, wahlen[1:])), True,
-       f"die Reihenfolge wechselt ({wahlen[:6]})")
-
-print("== 11. Nie zweimal derselbe Ausdruck hintereinander")
-# Zwei Namen im Fenster, beide nach 36 min wieder frei. Ohne die Regel
-# "nie zweimal hintereinander" faellt der Wurf bei zufall=0 wieder auf den
-# ersten -- das Gesicht staende zweimal nacheinander still.
-amb, uhr = bau((0.0, 0.0))
-amb.zufall = lambda: 0.0
-erste = amb.tick(stunde=12, frei=True, haelt=False,
-                 vorhanden={"ROCK", "MUSIC"})
-uhr.vor(SPERRE_JE_AUSDRUCK_S + 60)
-zweite = amb.tick(stunde=12, frei=True, haelt=False,
-                  vorhanden={"ROCK", "MUSIC"})
-pruefe(erste is not None and zweite is not None and zweite != erste, True,
-       f"zwei Wahlen, verschiedene Ausdruecke ({erste} -> {zweite})")
-
-print("== 12. Auch bei duennem Fenster bleiben zwei Moeglichkeiten")
-# Die Bibliothek darf kleiner sein als die Tabelle (DESIGN). Stehen nur drei
-# Namen im Fenster -- wie am Pi --, laeuft die Sperre nach zwei Aktionen der
-# Auswahl davon: ohne den Rueckfall bleibt genau einer uebrig, und der
-# "Wurf" ist wieder eine feste Reihenfolge.
-uhr = Uhr()
-amb = Ambiente(uhr=uhr, zufall=__import__("random").Random(5).random)
-mitschrift.zeilen.clear()
-logger.addHandler(mitschrift)
-try:
-    for _ in range(3 * 3600 // 30):
-        uhr.vor(30)
-        amb.tick(stunde=20, frei=True, haelt=False,
-                 vorhanden={"BONG", "JOINT", "CHILL"})
-finally:
-    logger.removeHandler(mitschrift)
-zahlen = [int(a[2]) for a in mitschrift.zeilen]
-pruefe(len(zahlen) >= 3, True, f"auch im duennen Fenster passiert etwas ({len(zahlen)})")
-pruefe(bool(zahlen) and min(zahlen) >= 2, True,
-       f"immer zwei zur Wahl {sorted(set(zahlen))}")
-
-print("== 13. BONG, JOINT und COFFEE sind zu Gast, nicht verschwunden")
-# Fund smilez (15.11.2026): *"warum hast du die idle Animationen wie Joint,
-# bong und Kaffee ignoriert?"* -- sie standen im Fenster, kamen bei zehn
-# Musiknamen aber nie dran. Jetzt sind sie Gaeste mit kleinem Gewicht.
-from chimera.agent.ambiente import gewicht  # noqa: E402
-pruefe("BONG" in kandidaten(13), True, "BONG ist tagsueber im Fenster")
-pruefe("JOINT" in kandidaten(13), True, "JOINT ist tagsueber im Fenster")
-pruefe("COFFEE" in kandidaten(13), True, "COFFEE ist tagsueber im Fenster")
-pruefe(gewicht("BONG", 13) < gewicht("ROCK", 13), True,
-       f"BONG ist seltener als ROCK ({gewicht('BONG', 13)} < {gewicht('ROCK', 13)})")
-pruefe(gewicht("BONG", 2), 0.0, "nachts gibt es gar nichts")
-pruefe("BONG" in kandidaten(20), True, "abends bleibt BONG zu Hause")
-pruefe(gewicht("BONG", 20), 1.0, "abends ist BONG kein Gast mehr")
-
-# Ueber einen Tag gezaehlt: BONG kommt vor, aber deutlich seltener.
-uhr = Uhr()
-amb = Ambiente(uhr=uhr, zufall=__import__("random").Random(23).random)
-zaehler = {}
-mitschrift.zeilen.clear()
-logger.addHandler(mitschrift)
-try:
-    for _ in range(8 * 3600 // 30):           # 8 Stunden tagsueber
-        uhr.vor(30)
-        wahl = amb.tick(stunde=13, frei=True, haelt=False, vorhanden=ALLE)
-        if wahl:
-            zaehler[wahl] = zaehler.get(wahl, 0) + 1
-finally:
-    logger.removeHandler(mitschrift)
-gaeste = sum(zaehler.get(n, 0) for n in ("BONG", "JOINT", "COFFEE"))
-pruefe(gaeste > 0, True, f"die Gaeste kommen tagsueber vor ({gaeste}x)")
-pruefe(gaeste < zaehler.get("ROCK", 0) + zaehler.get("HOUSE", 0), True,
-       f"... aber seltener als die Musik ({gaeste} < "
-       f"{zaehler.get('ROCK', 0) + zaehler.get('HOUSE', 0)})")
-
-print()
-print(f"Ergebnis: {PASS} ok, {FAIL} fehlgeschlagen")
+print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)
