@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(os.environ.get("CHIMERA_SRC") or ROOT / "src")))
 
 from chimera.agent import face as facemod  # noqa: E402
 from chimera.app import (  # noqa: E402
-    SPEICHER_FREI_MB, SPEICHER_WARN_MB, _mem_verfuegbar_mb, speicher_stufe)
+    HITZE_FREI_C, HITZE_KRITISCH_C, SPEICHER_FREI_MB, SPEICHER_WARN_MB,
+    _mem_verfuegbar_mb, hitze_stufe, speicher_stufe)
 
 PASS = FAIL = 0
 
@@ -72,10 +73,23 @@ print("=== Aus der echten /proc/meminfo ===")
 mb = _mem_verfuegbar_mb()
 pruefe(isinstance(mb, int) and mb >= 0, True, f"MemAvailable lesbar ({mb} MB)")
 
+print("=== Hitzewacht: Vorstufe bleibt Vorstufe, erst kritisch wird ein Zustand ===")
+pruefe(facemod.STATE_MOODS["heiss"][0], "HITZE", "heiss -> HITZE")
+pruefe("heiss" in facemod.HARD_STATES, True, "gilt als harter Zustand")
+pruefe(hitze_stufe(50, False), (None, False), "50 °C: keine Meldung")
+pruefe(hitze_stufe(HITZE_KRITISCH_C - 1, False), (None, False),
+       "knapp unter kritisch: noch keine Meldung")
+pruefe(hitze_stufe(HITZE_KRITISCH_C, False), ("heiss", True), "ab kritisch: Zustand")
+pruefe(hitze_stufe(HITZE_FREI_C + 1, True), ("heiss", True), "dazwischen bleibt er")
+pruefe(hitze_stufe(HITZE_FREI_C, True), ("wartet", False), "bei frei: Ruhe zurück")
+pruefe(hitze_stufe(HITZE_FREI_C + 0.5, True), ("heiss", True), "knapp darüber bleibt er")
+pruefe(hitze_stufe(None, False), (None, False), "keine Temperatur: keine Meldung")
+
 print("=== Der Ausdruck selbst ===")
 d = json.loads((ROOT / "data" / "moods-builtin.json").read_text("utf-8"))
 namen = {m["name"] for m in d["moods"]}
 pruefe("SPEICHER" in namen, True, "SPEICHER steht in der Bibliothek")
+pruefe("HITZE" in namen, True, "HITZE steht in der Bibliothek")
 
 print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

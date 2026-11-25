@@ -1290,6 +1290,8 @@ fn ohne_anzeige_ist_der_grund_benannt_und_nicht_ein_schwarzes_bild() {
     for (m, pfad, soll) in [
         ("GET", "/api/status", 401),
         ("GET", "/api/anzeige/ausdruecke", 401),
+        // Das Modul selbst muss ladbar sein (sonst fehlt das Gesicht) ...
+        ("GET", "/module/telegram/telegram.js", 401),
         ("POST", "/api/anzeige/einstellung", 401),
     ] {
         let r = behandle(&z, &a(m, pfad, "", b"{}"));

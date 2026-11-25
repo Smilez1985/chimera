@@ -43,6 +43,10 @@ STATE_MOODS = {
     # wer den Speicher zufaehrt, soll das am Geraet sehen, bevor der
     # OOM-Killer zuschlaegt.
     "speicher": ("SPEICHER", "SAD"),
+    # Hitze **kritisch** (smilez, 25.11.2026: „bleibt als Vorstufe, wenn es
+    # problematisch wird muss eigener mood gezeigt werden"). Bis dahin ist es
+    # eine Überlagerung (Lider, Schweiß) und kein Zustand.
+    "heiss": ("HITZE", "SPEICHER", "SCARED"),
 }
 
 #: Ausdrücke, die eine **Tätigkeit behaupten**. Sie gehören einem Zustand,
@@ -62,7 +66,7 @@ STATE_ANSPRUCH = frozenset(
 
 #: Zustände, die hart umschalten sollen — ein Schreck blendet nicht ein
 #: (Regel 6b).
-HARD_STATES = {"verwirrt", "fehler", "speicher"}
+HARD_STATES = {"verwirrt", "fehler", "speicher", "heiss"}
 
 #: Veraltet: Die Standzeit kommt aus dem Aufruf oder aus dem Ausdruck.
 #: Ohne beides gilt ein Ausdruck **bis zur Ablösung** (smilez, 15.11.2026:

@@ -79,6 +79,25 @@ def speicher_stufe(mb: int | None, war: bool) -> tuple[str | None, bool]:
     return (None, False)
 
 
+def hitze_stufe(celsius: float | None, war: bool) -> tuple[str | None, bool]:
+    """Was aus der CPU-Temperatur folgt. Rein, testbar.
+
+    Bis 60/70 °C ist Hitze eine **Überlagerung** des Renderers (Lider,
+    Schweiß) und kein Zustand. Erst ab `HITZE_KRITISCH_C` wird sie ein eigener
+    Zustand — dann soll man sehen, dass es ernst ist. Unter `HITZE_FREI_C`
+    ist wieder Ruhe; dazwischen bleibt es, wie es war.
+    """
+    if celsius is None:
+        return (None if not war else "heiss", war)
+    if celsius >= HITZE_KRITISCH_C:
+        return ("heiss", True)
+    if war and celsius <= HITZE_FREI_C:
+        return ("wartet", False)
+    if war:
+        return ("heiss", True)
+    return (None, False)
+
+
 def _home() -> Path:
     return Path(os.environ.get("CHIMERA_HOME", Path.home() / ".chimera"))
 
@@ -93,6 +112,13 @@ RUHE_NACH_TURN_S = 300.0
 #: 59/61 MB nicht im Sekundentakt umspringt (Hysterese).
 SPEICHER_WARN_MB = 60
 SPEICHER_FREI_MB = 90
+
+#: CPU-Hitze (smilez, 25.11.2026): bis 60/70 °C ist es eine Überlagerung im
+#: Renderer (Lider, Schweiß). Ab `HITZE_KRITISCH_C` wird daraus ein eigener
+#: Zustand, erst unter `HITZE_FREI_C` ist wieder Ruhe (Hysterese).
+#: **Kein harter Eingriff** — der Zustand zeigt nur die Dringlichkeit.
+HITZE_KRITISCH_C = 80.0
+HITZE_FREI_C = 70.0
 
 
 @dataclass
@@ -139,6 +165,8 @@ class Chimera:
     #: Merker der Speicherwacht: war schon gewarnt? (Hysterese, damit das
     #: Gesicht nicht zwischen zwei Schwellen hin- und herspringt.)
     _speicher_war: bool = False
+    #: dasselbe für die Hitzewacht
+    _hitze_war: bool = False
     #: Mikrofon und Lautsprecher, hart geschaltet (smilez, 15.11.2026):
     #: aus, solange nichts sie braucht. Die Symbole oben lesen hier.
     audio: object = None
@@ -588,6 +616,28 @@ class Chimera:
                 self.panel.close()
             except Exception as exc:                  # noqa: BLE001
                 log.debug("Panel schliessen ging nicht: %s", exc)
+
+    # --- Hitzewacht (smilez, 25.11.2026) ----------------------------------
+
+    def hitze_takt(self, celsius: float | None = None) -> str | None:
+        """CPU-Temperatur beobachten; ab kritisch den Zustand `heiss` zeigen.
+
+        Die Temperatur liest der **Renderer** (er braucht sie ohnehin für
+        Lider und Schweiß, `read_temperature`). Hier wird nicht ein zweites
+        Mal gemessen — eine Quelle, zwei Verbraucher.
+        """
+        if celsius is None:
+            celsius = getattr(self.renderer, "cpu_temp", None)
+        zustand, war = hitze_stufe(celsius, self._hitze_war)
+        if zustand is not None:
+            if zustand == "heiss" and not self._hitze_war:
+                log.warning("CPU heiß: %s °C (kritisch ab %s °C) — Zustand 'heiss'",
+                            celsius, HITZE_KRITISCH_C)
+            elif zustand == "wartet" and self._hitze_war:
+                log.info("CPU wieder kühl: %s °C", celsius)
+            self._on_state(zustand)
+        self._hitze_war = war
+        return zustand
 
     # --- Speicherwacht (smilez, 25.11.2026) --------------------------------
 

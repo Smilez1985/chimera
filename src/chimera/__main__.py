@@ -246,6 +246,8 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
     # Speicherwacht (DESIGN, Regel „Speicherwacht"): derselbe Takt. Sie zeigt
     # nur den Zustand; eingreifen darf sie erst nach Freigabe.
     speicher = getattr(chi, "speicher_takt", None)
+    # Hitzewacht (DESIGN, Regel „Sprechgesicht"): derselbe Takt, nur melden.
+    hitze = getattr(chi, "hitze_takt", None)
     try:
         if melden is not None:
             melden()
@@ -255,6 +257,8 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
             ambiente()
         if speicher is not None:
             speicher()
+        if hitze is not None:
+            hitze()
         while not stop.wait(ANBIETER_TAKT_S):
             # Ein Durchlauf ist ein Lebenszeichen: der Hauptfaden kommt herum.
             waechter.fortschritt()
@@ -272,6 +276,11 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
                     speicher()
                 except Exception as exc:      # noqa: BLE001
                     log.warning("Speicherwacht fehlgeschlagen: %s", exc)
+            if hitze is not None:
+                try:
+                    hitze()
+                except Exception as exc:      # noqa: BLE001
+                    log.warning("Hitzewacht fehlgeschlagen: %s", exc)
     finally:
         setze_melder(None)
         waechter.stop()

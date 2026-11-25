@@ -505,6 +505,20 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
         }
         ("POST", "/api/passwort-neu") => return passwort_neu(z, a),
         ("POST", "/api/login") => return login(z, a),
+        // Das Modul **anzeige** muss die Maske laden koennen — sonst fehlt
+        // das Gesicht, obwohl die Bild-Route offen ist (am 26.11. gefunden:
+        // `/module/anzeige/anzeige.js` antwortete 401, der Einbau brach still
+        // ab). Nur dieses eine Modul, nur Dateien, nur lesend.
+        ("GET", p) if p.starts_with("/module/anzeige/") => {
+            let rest = &p["/module/".len()..];
+            return match rest.split_once('/') {
+                Some((n, d)) => match modul_datei(z.modul_dir.as_deref(), n, d) {
+                    Some((typ, body)) => Antwort { status: 200, typ, body, cookie: None },
+                    None => fehler(404, "nicht gefunden"),
+                },
+                None => fehler(404, "nicht gefunden"),
+            };
+        }
         // Das **nackte Anzeigebild** auch vor dem Anmelden: die Maske zeigt
         // das Gesicht (smilez, 25.11.2026). Bewusst nur dieses eine und nur
         // lesend — es zeigt das Gesicht des Geraets, sonst nichts. Alles
