@@ -2062,6 +2062,30 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Reiter „Telegram“ meldete einen abgelehnten Token als Erfolg** (Befund
+  smilez 25.11.: *„ich trage den token richtig ein, es passiert nix … kommt
+  nur @?“*): `api()` in `rahmen.html` wirft bei einem HTTP-Fehler **nicht**,
+  es gibt `{status, …rumpf}` zurück. Der `catch`-Zweig des Moduls konnte nie
+  greifen; `r.bot` war leer und die Seite schrieb „Angenommen: @?“. Dieselbe
+  Verwechslung stand in **Löschen**, **Auswahl speichern** und **Absender
+  holen** — dort hieß ein Netz- oder Tokenfehler „Keine Absender gefunden —
+  schreib dem Bot zuerst“. Neu: `fehlerText(r)` wertet `ok === false`, jeden
+  Status ab 400 und ein `fehler`-Feld aus; alle vier Wege zeigen den Grund
+  und melden Erfolg nur noch bei Erfolg. Der Token bleibt im Feld stehen,
+  solange er nicht angenommen ist.
+  Beleg: `tests/test_telegram_modul_js.py` 8 ok,
+  `tests/gegenprobe_telegram_modul.py` 2/2 rot (alter Zustand und
+  „nur der Status zählt“).
+- **Ein abgelehnter Telegram-Token hinterließ keine Spur** (dieselbe
+  Meldung): `telegram_einstellung.rs` hatte **keinen** `melden`-Aufruf —
+  Formfehler, ein von Telegram abgelehnter Token (`getMe`) und ein
+  gescheitertes Ablegen standen nur in der Antwort an den Browser. Verschluckt
+  die Oberfläche sie (siehe oben), war der Vorgang unsichtbar. Neu: jede
+  dieser drei Stellen meldet (Warnung bzw. Fehler), und ein angenommener
+  Token meldet den Bot-Namen als Info. Am Gerät war zu messen: kein
+  `config/geheim/telegram/einstellung.json`, `CHIMERA_TELEGRAM_TOKEN` leer im
+  `.env` — und im Journal **keine** Zeile dazu, obwohl `telegram.rs` sehr
+  wohl meldet. Beleg: Bau ohne Warnung, Testzahl siehe unten.
 - **Die eigene Nachricht erschien nicht als Chatblase** (Befund smilez
   15.11.: *„meine Nachricht taucht nicht als chatbubble auf … ich bekomme
   die Antwort“*): Die Blase entstand erst aus dem **Echo** des Dienstes

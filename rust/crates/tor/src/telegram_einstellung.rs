@@ -23,6 +23,7 @@
 use crate::daten::{atomar_schreiben, Pfade};
 use crate::geheim::eigentuemer_des_ordners_uebernehmen;
 use crate::telegram::Api;
+use gemein::protokoll::{melden, Stufe};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -157,17 +158,36 @@ pub fn stand(p: &Pfade) -> Value {
 /// damit die Oberfläche zeigen kann, wen sie da eingerichtet hat.
 pub fn token_setzen(p: &Pfade, token: &str) -> Result<Value, String> {
     let token = token.trim().to_string();
-    token_form_pruefen(&token)?;
+    if let Err(f) = token_form_pruefen(&token) {
+        // Laute Spur (Befund smilez, 25.11.2026: „bin mir auch nicht sicher ob
+        // solche Fehler geloggt werden" — sie wurden gar nicht). Ein
+        // abgelehnter Token stand bis dahin nur in der Antwort an den Browser,
+        // und wenn die Oberfläche sie verschluckte, war der Vorgang unsichtbar.
+        melden(Stufe::Warnung, &format!("Telegram: Token abgelehnt (Form): {f}"));
+        return Err(f);
+    }
     let api = Api::mit_basis(&basis(), &token);
     // **Erst fragen, dann schreiben.** Ein Token, den Telegram nicht kennt,
     // wäre eine tote Tür im Gerät — und niemand merkte es.
     let ich = match api.ich() {
         Ok(i) => i,
-        Err(e) => return Err(format!("Telegram nimmt diesen Token nicht an: {e}")),
+        Err(e) => {
+            let text = format!("Telegram nimmt diesen Token nicht an: {e}");
+            melden(Stufe::Warnung, &format!("Telegram: {text}"));
+            return Err(text);
+        }
     };
     let mut e = lesen(p)?;
     e.token = token;
-    schreiben(p, &e)?;
+    if let Err(f) = schreiben(p, &e) {
+        melden(Stufe::Fehler, &format!("Telegram: Token nicht abgelegt: {f}"));
+        return Err(f);
+    }
+    let wer = ich["username"].as_str().unwrap_or("(ohne Namen)");
+    melden(
+        Stufe::Info,
+        &format!("Telegram: Token abgelegt (Bot @{wer}); die Tuer startet beim naechsten Start des Gateways."),
+    );
     Ok(json!({
         "bot": {
             "id": ich["id"].clone(),

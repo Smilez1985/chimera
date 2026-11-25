@@ -71,6 +71,28 @@ class ChimeraTelegram extends HTMLElement {
     return this.api(pfad, { method: "POST", koerper: koerper || {} });
   }
 
+  /// Die Antwort des Gateways deuten: Meldung oder leerer Text.
+  ///
+  /// **Warum das nötig ist** (Befund smilez, 25.11.2026: „ich trage den Token
+  /// richtig ein, es passiert nix … kommt nur @?"): `api()` in `rahmen.html`
+  /// wirft bei einem HTTP-Fehler NICHT — es gibt `{status, ...rumpf}` zurück.
+  /// `catch` lief also nie, und jedes `try { … } catch` hier war Zierde: auf
+  /// ein 400 („Telegram nimmt diesen Token nicht an") antwortete der Reiter
+  /// mit „Angenommen: @?" — Erfolg gemeldet, Fehler verschluckt. Dasselbe galt
+  /// für Löschen, Erlaubte und Absender holen; dort stand sogar „Keine
+  /// Absender gefunden — schreib dem Bot zuerst", wenn in Wahrheit das Netz
+  /// oder der Token kaputt war.
+  ///
+  /// Ein Fehler ist: `ok === false`, ein Status ab 400, oder ein `fehler`-Feld.
+  fehlerText(r) {
+    if (!r || typeof r !== "object") return "Keine Antwort vom Gateway.";
+    if (typeof r.status === "number" && r.status >= 400) {
+      return r.fehler || `Gateway-Fehler ${r.status}`;
+    }
+    if (r.ok === false || r.fehler) return r.fehler || "Das Gateway hat abgelehnt.";
+    return "";
+  }
+
   async _laden() {
     const ziel = this.shadowRoot.getElementById("stand");
     try {
@@ -104,6 +126,14 @@ class ChimeraTelegram extends HTMLElement {
     m.className = "klein"; m.textContent = "Prüfe bei Telegram …";
     try {
       const r = await this.post("/api/telegram/token", { token });
+      // Erst prüfen, dann jubeln. Der Token bleibt im Feld stehen, solange er
+      // nicht angenommen ist — sonst müsste smilez ihn neu tippen.
+      const f = this.fehlerText(r);
+      if (f) {
+        m.className = "klein fehler";
+        m.textContent = f;
+        return;
+      }
       feld.value = "";
       const b = r.bot || {};
       m.className = "klein ja";
@@ -119,7 +149,9 @@ class ChimeraTelegram extends HTMLElement {
   async _loeschen() {
     const m = this.shadowRoot.getElementById("meldung");
     try {
-      await this.post("/api/telegram/loeschen", {});
+      const r = await this.post("/api/telegram/loeschen", {});
+      const f = this.fehlerText(r);
+      if (f) { m.className = "klein fehler"; m.textContent = f; return; }
       m.className = "klein offen";
       m.textContent = "Eintrag gelöscht. Die Tür ist beim nächsten Start zu.";
       this._laden();
@@ -135,6 +167,8 @@ class ChimeraTelegram extends HTMLElement {
     m.className = "klein"; m.textContent = "Frage Telegram …";
     try {
       const r = await this.post("/api/telegram/absender", {});
+      const f = this.fehlerText(r);
+      if (f) { m.className = "klein fehler"; m.textContent = f; return; }
       const leute = (r && r.absender) || [];
       liste.innerHTML = "";
       if (!leute.length) {
@@ -169,6 +203,8 @@ class ChimeraTelegram extends HTMLElement {
     }
     try {
       const r = await this.post("/api/telegram/erlaubt", { ids });
+      const f = this.fehlerText(r);
+      if (f) { m.className = "klein fehler"; m.textContent = f; return; }
       m.className = "klein ja";
       m.textContent = `Gespeichert: ${(r.erlaubt || []).join(", ")}.`
         + (r.neustart_noetig ? " Wirkt beim nächsten Start des Gateways." : "");
