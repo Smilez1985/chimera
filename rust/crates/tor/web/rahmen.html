@@ -174,7 +174,7 @@ function maskeZeigen(art, grund) {
     // Angemeldet (oder Einrichtung): das Gesicht der Maske verschwindet, und
     // mit ihm der Abruf — „nach dem anmelden wird es nicht weiter berechnet".
     const g = $("maske-gesicht");
-    if (g) g.replaceChildren();
+    if (g) { g.replaceChildren(); g.dataset.baut = ""; }
   }
 }
 
@@ -185,7 +185,12 @@ function maskeZeigen(art, grund) {
 /// das nackte Bild (`/api/anzeige/bild`); alles andere bleibt zu.
 async function gesichtAufMaske() {
   const ziel = $("maske-gesicht");
-  if (!ziel || ziel.firstChild) return;
+  // **Ein Aufruf zur Zeit** (Befund smilez 26.11.: zwei Gesichter). Das Laden
+  // des Moduls ist `await`; zwei Aufrufe kurz hintereinander (401 vom Abruf
+  // und 401 vom Sitzungstakt) kamen beide durch die Prüfung "schon ein Kind?"
+  // und hängten danach je eines an. Der Merker steht deshalb VOR dem Warten.
+  if (!ziel || ziel.firstChild || ziel.dataset.baut === "1") return;
+  ziel.dataset.baut = "1";
   if (!customElements.get("chimera-anzeige")) {
     try {
       await new Promise((ok, nein) => {
@@ -196,9 +201,12 @@ async function gesichtAufMaske() {
         document.head.appendChild(s);
       });
     } catch (_) {
+      ziel.dataset.baut = "";
       return;                     // Ohne Modul bleibt die Maske, wie sie war.
     }
   }
+  ziel.dataset.baut = "";
+  if (ziel.firstChild) return;    // ein zweiter Aufruf war schneller
   const g = document.createElement("chimera-anzeige");
   g.setAttribute("schwebend", "");
   g.style.setProperty("--breite", "170px");

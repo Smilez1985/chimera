@@ -96,6 +96,19 @@ class ChimeraEinstellungen extends HTMLElement {
       </div>
 
       <div class="karte">
+        <strong>Ruhezeit vor einer Idle-Animation</strong>
+        <p class="klein">Nach dieser Zeit läuft <em>einmal</em> Kaffee, Joint
+        oder Bong durch (je nach Tageszeit) und danach steht wieder das
+        Ruhegesicht. Ein Systemzustand bricht sie jederzeit ab.</p>
+        <label for="filler_min">kürzeste Ruhe (Minuten)</label>
+        <input type="number" id="filler_min" min="1" max="120" step="1" value="5">
+        <label for="filler_max">längste Ruhe (Minuten)</label>
+        <input type="number" id="filler_max" min="1" max="120" step="1" value="15">
+        <button class="knopf" id="filler_setzen">Ruhezeit setzen</button>
+        <p class="klein" id="filler_grenze"></p>
+      </div>
+
+      <div class="karte">
         <strong>Helligkeit jetzt</strong>
         <p class="klein" id="zone">—</p>
         <label for="helligkeit_jetzt">Aktuelle Helligkeit: <span id="jwert">—</span> von 255</label>
@@ -180,6 +193,8 @@ class ChimeraEinstellungen extends HTMLElement {
     const kontrast = this.$("kontrast");
     kontrast.oninput = () => { this.$("kwert").textContent = kontrast.value; };
     kontrast.onchange = () => this.setzenDisplay("kontrast", Number(kontrast.value));
+    const fs = this.$("filler_setzen");
+    if (fs) fs.onclick = () => this.fillerSetzen();
     // Die vorübergehende Helligkeit: derselbe Weg wie die anderen Werte,
     // aber der Dienst hängt Zone und Wechsel selbst an (er weiß, in welcher
     // Zone er gerade schaltet).
@@ -222,6 +237,7 @@ class ChimeraEinstellungen extends HTMLElement {
     const k = this.$("kontrast");
     k.max = String(w.kontrast_max || 100);
     k.value = String(w.kontrast ?? 45);
+    this._fillerFuellen(w);
     this.$("kwert").textContent = k.value;
 
     // Helligkeit jetzt: Regler zeigt, was gerade gilt (Überlagerung oder die
@@ -263,6 +279,37 @@ class ChimeraEinstellungen extends HTMLElement {
       b.textContent = an ? "an — ausschalten" : "aus — einschalten";
       b.className = an ? "an" : "aus";
     }
+  }
+
+  /// Ruhezeit aus dem Stand fuellen (smilez, 25.11.2026).
+  _fillerFuellen(w) {
+    const lo = this.$("filler_min");
+    const hi = this.$("filler_max");
+    const g = w.filler_ruhe_grenze || [1, 120];
+    if (!lo || !hi) return;
+    lo.min = String(g[0]); lo.max = String(g[1]);
+    hi.min = String(g[0]); hi.max = String(g[1]);
+    if (typeof w.filler_ruhe_min_minuten === "number") lo.value = String(w.filler_ruhe_min_minuten);
+    if (typeof w.filler_ruhe_max_minuten === "number") hi.value = String(w.filler_ruhe_max_minuten);
+    const ziel = this.$("filler_grenze");
+    if (ziel) ziel.textContent = `erlaubt: ${g[0]} bis ${g[1]} Minuten`;
+  }
+
+  /// Beide Grenzen setzen — eine nach der anderen, weil die Ablage je Feld
+  /// prueft. Erst die Grenze, die sich nicht verschiebt, damit die Spanne
+  /// nie verdreht wird (die Ablage ordnet zwar, aber ein Zwischenstand waere
+  /// schon geschrieben).
+  async fillerSetzen() {
+    const lo = Number(this.$("filler_min").value);
+    const hi = Number(this.$("filler_max").value);
+    if (!isFinite(lo) || !isFinite(hi)) {
+      this._melden("Bitte zwei Zahlen eintragen", "fehler");
+      return;
+    }
+    const erst = lo <= hi ? [lo, hi] : [hi, lo];
+    await this.setzenDisplay("filler_ruhe_min_minuten", erst[0]);
+    await this.setzenDisplay("filler_ruhe_max_minuten", erst[1]);
+    this._melden(`Ruhezeit: ${erst[0]} bis ${erst[1]} Minuten`, "gut");
   }
 
   async setzenDisplay(feld, wert) {
