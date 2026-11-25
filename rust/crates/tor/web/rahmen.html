@@ -64,6 +64,12 @@
       <div class="fehler" id="einrichtungsfehler"></div>
     </form>
     <form id="anmeldung" class="maske" hidden>
+      <!-- Das Gesicht auch vor dem Anmelden (smilez, 25.11.2026: „auf der
+           Anmeldemaske sollte ebenfalls ein face mirror angezeigt werden,
+           frei bewegbar, wie im Chat, nur solange gehalten wie die
+           Anmeldemaske auch da ist"). Es wird beim Zeigen der Maske angelegt
+           und beim Anmelden wieder entfernt — dann hört auch der Abruf auf. -->
+      <div id="maske-gesicht"></div>
       <h2>Chimera</h2>
       <input id="pw" type="password" autocomplete="current-password" data-t="passwort" autofocus>
       <button class="knopf" type="submit" data-t="anmelden"></button>
@@ -155,7 +161,39 @@ function maskeZeigen(art, grund) {
     f.style.color = "";
     f.textContent = grund || "";
     $("pw").focus();
+    gesichtAufMaske();
+  } else {
+    // Angemeldet (oder Einrichtung): das Gesicht der Maske verschwindet, und
+    // mit ihm der Abruf — „nach dem anmelden wird es nicht weiter berechnet".
+    const g = $("maske-gesicht");
+    if (g) g.replaceChildren();
   }
+}
+
+/// Das Anzeigebild in die Maske holen — einmal, ziehbar, ohne Sitzung.
+///
+/// Es ist dasselbe Element wie im Chat (`chimera-anzeige`, Attribut
+/// `schwebend` macht es ziehbar). Ohne Anmeldung liefert das Gateway **nur**
+/// das nackte Bild (`/api/anzeige/bild`); alles andere bleibt zu.
+async function gesichtAufMaske() {
+  const ziel = $("maske-gesicht");
+  if (!ziel || ziel.firstChild) return;
+  if (!customElements.get("chimera-anzeige")) {
+    try {
+      await new Promise((ok, nein) => {
+        const s = document.createElement("script");
+        s.src = "/module/anzeige/anzeige.js";
+        s.onload = ok;
+        s.onerror = () => nein(new Error("Anzeige-Modul nicht ladbar"));
+        document.head.appendChild(s);
+      });
+    } catch (_) {
+      return;                     // Ohne Modul bleibt die Maske, wie sie war.
+    }
+  }
+  const g = document.createElement("chimera-anzeige");
+  g.setAttribute("schwebend", "");
+  ziel.appendChild(g);
 }
 window.chimera.maskeZeigen = maskeZeigen;
 

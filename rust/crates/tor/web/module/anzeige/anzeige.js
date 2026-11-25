@@ -94,6 +94,22 @@ class ChimeraAnzeige extends HTMLElement {
       this.grund = this.shadowRoot.getElementById("grund");
       this._sichtbar = () => { if (!document.hidden) this._weiter(); };
       document.addEventListener("visibilitychange", this._sichtbar);
+      // **Nur rechnen, wenn es zu sehen ist** (smilez, 25.11.2026: „die
+      // anderen mirrors dürfen auch nur berechnet werden wenn sie sichtbar
+      // sind"). Ein versteckter Reiter war schon abgedeckt; ein aus dem Bild
+      // gescrolltes oder auf der Anmeldemaske verdecktes Gesicht fragte
+      // weiter. Der Beobachter hält den Abruf an, sobald das Element nicht
+      // mehr im Bild ist — und weckt ihn, sobald es zurückkommt.
+      this._imBild = true;
+      if (window.IntersectionObserver) {
+        this._beobachter = new IntersectionObserver((eintraege) => {
+          const sichtbar = eintraege.some((x) => x.isIntersecting);
+          if (sichtbar === this._imBild) return;
+          this._imBild = sichtbar;
+          if (sichtbar) this._weiter(0); else clearTimeout(this._takt);
+        });
+        this._beobachter.observe(this);
+      }
       if (this.hasAttribute("schwebend")) this._ziehenEinrichten();
     }
     this.laeuft = true;
@@ -106,6 +122,7 @@ class ChimeraAnzeige extends HTMLElement {
     this.laeuft = false;
     clearTimeout(this._takt);
     document.removeEventListener("visibilitychange", this._sichtbar);
+    if (this._beobachter) { this._beobachter.disconnect(); this._beobachter = null; }
   }
 
   _weiter(ms = 200) {
@@ -115,7 +132,7 @@ class ChimeraAnzeige extends HTMLElement {
   }
 
   async _runde() {
-    if (!this.laeuft || document.hidden) return;
+    if (!this.laeuft || document.hidden || this._imBild === false) return;
     let pause = 200;
     try {
       const r = await fetch(`/api/anzeige/bild?seit=${this.zaehler}`,
