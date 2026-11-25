@@ -34,6 +34,37 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Denkgesicht `THINKING` mit zwei gegenläufigen Zahnrädern** (smilez
+  25.11.2026: *„es fehlt ein thinking mood mit drehenden zanrädern … 2
+  gegenläufige über Kopf, in Denkblase möglich?"*). Neuer Ausdruck, neuer
+  Zubehörtyp `denkblase` (Wolke aus überlappenden Kreisen mit Schweif zum
+  Kopf) und `zahnrad_winkel(frame, richtung)` — der Winkel hängt am
+  **Bildzähler**, nicht an der Uhr, das zweite Rad läuft gegenläufig
+  (`richtung = −1.35`). `denkt` wählt `THINKING` zuerst, `CURIOUS` bleibt
+  Rückfall. Beleg: `tests/test_denkblase.py` 12 ok,
+  `tests/gegenprobe_denkblase.py` 2/2 rot (stehende Räder, `denkt` ohne
+  THINKING).
+- **`SPEICHER`: eigener harter Zustand für knappen Arbeitsspeicher** (smilez
+  25.11.2026: *„wir brauchen einen für RAM voll / oom Warner"*). Ausdruck mit
+  hängenden Lidern, Schweiß, orange; `app.speicher_stufe(mb, war)` entscheidet
+  mit Hysterese (Warnung unter 60 MB verfügbar, Ruhe ab 90 MB), der Dienst
+  meldet den Zustand im 30-s-Takt an Gesicht, Statuszeile und LED. Nicht
+  messbar ist **kein** Alarm. Beleg: `tests/test_speicherwacht.py` 14 ok,
+  `tests/gegenprobe_speicherwacht.py` 3/3 rot.
+- **Status-Tab zeigt Arbeitsspeicher und RAM-Disk getrennt** (smilez
+  25.11.2026: *„echt RAM Verbrauch und ram durch ramdisk belegt … getrennt
+  darstellen"*). „Arbeitsspeicher (Prozesse)" rechnet `MemTotal −
+  MemAvailable − Shmem`, die neue Zeile „RAM-Disk (tmpfs)" zeigt `Shmem`.
+  Fehlt das Feld, gibt es **keine** Zeile — eine 0 wäre eine Behauptung.
+  Beleg: zwei neue Rust-Tests (Aufteilung 412/100 MiB, „ohne Shmem eine
+  Zeile"), Status-Tests 23 ok.
+- **Der Reiter „Telegram" startet das Gateway nach dem Speichern selbst neu**
+  (smilez 25.11.2026: *„nach Auswahl speichern sollte der benötigte Gateway
+  Neustart automatisch stattfinden, geht ja fix … danach sollte die Seite neu
+  laden"*). `web.rs: neustart_anfordern()` — Antwort zuerst, dann nach 1,5 s
+  `exit(3)`; `Restart=on-failure` holt den Dienst nach 5 s zurück (Code 2 ist
+  von der Wiederholung ausgenommen). Die Seite sagt es an und lädt nach 4 s
+  neu. Ausgelöst von Token ablegen, Positivliste speichern und Löschen.
 - **Kanalhinweis und Gesichtsausdruck sind eigene Systemmeldungen** (smilez,
   16.11.2026: *„Kanal im prompt aber nicht als prompt Text, sondern als
   system Meldung, Gesicht nur opt-in der Antwort ausgeben, als Systemmeldung
@@ -1368,6 +1399,26 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   fertigen Fall bereitgestellt.
 
 ### Geändert
+- **Der Zufall stellt nicht mehr das Gesicht — Systemzustände haben Vorrang**
+  (smilez 25.11.2026: *„heute überschreibt der random Wechsel die system
+  stati … system überschreibt filler"*). Am Gerät gemessen: ein endloser
+  Zufallsausdruck (`ROCK`) wurde zum **Idle-Gesicht** (`wartet` → `ROCK`
+  statt `IDLE`), ein endlicher (`JOINT`, 13 s) **schluckte** sogar einen
+  hereinkommenden Zustand (`denkt` blieb `JOINT`). Neu: `Face.set_filler()`
+  setzt kein Agentengesicht und sperrt nichts, `show_state()` bricht einen
+  laufenden Filler ab, nach Ablauf steht wieder `IDLE`.
+- **Filler sind Handlungen statt Grundstimmung** (smilez 25.11.2026: *„bei
+  idle muss idle mood sein, bis auf nach einer random Ruhezeit … Kaffee,
+  Joint oder Bong … alles andere seltener, nie morgens oder abends"*).
+  Kandidaten nur noch `COFFEE`, `JOINT`, `BONG`; Fenster 05–11 / 11–18 /
+  18–24 / 00–05, tagsüber Musik mit kleinem Gewicht, die drei als Gast.
+  `CHANCE` entfällt: nach der Ruhezeit läuft **genau ein** Filler, einmal
+  ganz (feste Länge, sonst `FILLER_SEKUNDEN = 20 s`), nie zweimal derselbe.
+- **Die Ruhezeit vor einem Filler ist einstellbar** — Vorgabe **5 bis 15
+  Minuten**, zufällig gezogen (`agent/ambiente.py`), in der Ablage als
+  `filler_ruhe_min_minuten` / `filler_ruhe_max_minuten` (1–120, geordnet),
+  gelesen bei jedem Takt (`app.ambient_takt`). Beleg: `tests/test_ambiente.py`
+  30 ok, `tests/gegenprobe_ambiente.py` 4/4 rot.
 - **Der Kanalhinweis steht nicht mehr im Prompt** — `session.ask` gibt ihn
   getrennt mit (`kanal=`), `Channel.hint()` bleibt unverändert. Alte Verläufe
   mit `[Kanal: …]` im Text bleiben lesbar: `zerlegen()` blendet sie weiterhin

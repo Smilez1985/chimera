@@ -41,15 +41,18 @@ happening: expressions that claim an activity (`WORK`, `CURIOUS`, `SPEAK`,
 agent shows an idle face, never a busy one. An expression with a fixed
 length (`BONG`, `JOINT`, `COFFEE`) plays to the end and blocks state changes
 while it runs; only a reflex (`verwirrt`, `fehler`) may interrupt it.
-Endless expressions (`ROCK`) are the standing face and block nothing. And
-because a device that only reacts looks dead, it occasionally does something
-on its own — coffee in the morning, a toke in the evening — limited by time
-windows, a minimum gap and a per-expression cooldown, and only while it is
-genuinely idle (`agent/ambiente.py`).
+Endless expressions (`ROCK`) are the standing face and block nothing. The
+face follows the **real state** — idle shows `IDLE`, waiting for a model
+shows `THINKING` (two counter-rotating gears in a thought bubble), speaking
+shows `SPEAK` — and a system state always beats the idle filler. Because a
+device that only reacts looks dead, it occasionally does something on its
+own: after a random rest of 5–15 minutes (adjustable) one filler runs —
+coffee in the morning, a joint or a bong in the evening — once through, then
+back to `IDLE` (`agent/ambiente.py`, rule „Ambiente").
 
-**What exists today:** the mood library — 43 expressions inherited from
+**What exists today:** the mood library — 45 expressions, 43 inherited from
 [Noisy](https://github.com/Smilez1985/Noisy) (`data/moods-builtin.json`),
-plus two Chimera's own (`SPEAK`, `UPDATE`) — the validator for inventedshapes, the renderer, and the internal states (`wartet`, `hoert`, `denkt`,
+plus Chimera's own (`SPEAK`, `UPDATE`, `THINKING`, `SPEICHER`) — the validator for inventedshapes, the renderer, and the internal states (`wartet`, `hoert`, `denkt`,
 `spricht`, `fehler`). **What is designed but not built:** the sources that
 set a mood from outside — an MQTT broker and an MCP route (DESIGN, rule
 "MQTT"). The expressions are there; the wires to a broker are not.
@@ -61,7 +64,8 @@ The state it shows is real state:
 | thinking | particles rising | yes |
 | speaking | animated mouth | yes (text; there is no voice to carry emotion) |
 | stuck in a tool loop | visibly agitated, red LED | yes |
-| CPU hot | drooping eyelids, sweat — the expression is part of the inherited mood set | yes (`render/avatar.py`, thermal coupling to `/sys/class/thermal`) |
+| CPU hot | drooping eyelids, sweat — an overlay over every expression; at critical temperatures it becomes its own mood | yes as an overlay (`render/avatar.py`, `/sys/class/thermal`); own mood still open |
+| RAM nearly full | hanging lids, sweat, orange; status bar shows RAM and RAM-disk separately | yes as a warning (`app.speicher_takt`); the reacting watchdog is still open |
 | listening | attentive face, blue LED | state and face exist, but nothing can listen yet |
 | context nearly full | tired eyes | no — compaction exists (`agent/context.py`), the face does not show it |
 

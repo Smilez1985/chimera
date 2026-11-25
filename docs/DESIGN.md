@@ -544,6 +544,13 @@ nie gemeldet, das Gesicht blieb nach der ersten Antwort stehen.
 automatisch ausführen"*. Ohne das wirkt Chimera tot: Es reagiert nur, und
 zwischen zwei Aufträgen steht dasselbe Gesicht stundenlang.
 
+> **Überholt am 25.11.2026.** Die Fassung vom 15.11. (Fenster, Gewichte,
+> Gäste, `CHANCE`) liess den Zufall die **Grundstimmung** stellen und damit
+> den ehrlichen Zustand überschreiben. Was jetzt gilt, steht unten im
+> Abschnitt „Neu gefasst am 25.11.2026" — der Rest dieses Abschnitts bleibt
+> als Geschichte stehen, weil die Begründungen (Mindestabstand, Ruhe nach
+> dem Turn, „was es nicht gibt, wird nicht gewählt") weiter tragen.
+
 **Entschieden: Fenster, Abstand, Ruhe — nicht ein freier Würfel.**
 
 | Zeit (lokal) | Ausdrücke | Charakter |
@@ -617,6 +624,123 @@ keine Abklingzeit, keine Tageshöchstzahl, keine Rücksicht auf einen
 laufenden Ausdruck — in Noisy ersetzt der nächste Wurf den vorigen
 jederzeit, was hier die Regel „ein endlicher Ausdruck läuft ganz" brechen
 würde.
+
+**Neu gefasst am 25.11.2026 (smilez).** Die erste Fassung dieser Regel
+liess den Zufall die **Grundstimmung** stellen: Tagesfenster, Gewichte,
+Gäste, `CHANCE = 0.35`. Am Gerät war das falsch — nicht, weil die Fenster
+zu eng waren, sondern weil der Zufall den **ehrlichen Zustand** überschrieb.
+Zwei Messungen (25.11., echte Bibliothek, echtes `Face`):
+
+```
+wartet (leer)                -> IDLE
+ambiente: ROCK gesetzt       -> ROCK
+wartet danach                -> ROCK     <- Idle zeigte den Zufall, nicht IDLE
+denkt danach                 -> CURIOUS  <- Zustand gewann gegen endlosen Mood
+ambiente: JOINT (13 s)       -> JOINT
+denkt waehrend JOINT         -> JOINT    <- endlicher Mood SCHLUCKTE den Zustand
+```
+
+Deshalb gilt jetzt eine klare Rangfolge:
+
+1. **Systemzustände sind hart gemappt** — `wartet`→`IDLE`, `hoert`→`LISTEN`,
+   `denkt`→`THINKING` (Rückfall `CURIOUS`), `arbeitet`→`WORK`,
+   `spricht`→`SPEAK`, `verwirrt`→`CHAOS`, `fehler`→`SAD`,
+   `speicher`→`SPEICHER`. Die Zuordnung steht in `agent/face.py`
+   (`STATE_MOODS`), kostet **keine Tokens** und ist geprüft.
+2. **Ein Systemzustand bricht jeden Filler ab** (W1 A). `Face.set_filler`
+   setzt bewusst **kein** Agentengesicht und sperrt nichts; `show_state`
+   beendet ihn vor dem Wechsel.
+3. **Das Idle zeigt `IDLE`** (W2 B). Erst nach einer **Ruhezeit** läuft
+   **ein** Filler — feste Länge des Ausdrucks, sonst
+   `FILLER_SEKUNDEN = 20 s` — danach steht wieder `IDLE`.
+4. **Der Zufall bleibt, aber klein:** Ruhezeit **5 bis 15 Minuten**,
+   zufällig gezogen, **einstellbar** (Avatar-Reiter und per Werkzeug);
+   danach genau ein Filler, nie zweimal derselbe hintereinander.
+5. **Kandidaten sind Handlungen, keine Grundstimmung** (W3 B):
+   `COFFEE`, `JOINT`, `BONG`. Fenster (vom Nutzer editierbar):
+
+   | Zeit | Ausdrücke | Charakter |
+   |---|---|---|
+   | 05–11 | `COFFEE` (1.0), `JOINT` (0.5) | morgens: Kaffee, selten ein Joint |
+   | 11–18 | Musik (`MUSIC`, `ROCK`, … je 0.25), die drei als Gast (0.15) | tagsüber selten, verdängt nichts |
+   | 18–24 | `JOINT` (1.0), `BONG` (1.0) | abends |
+   | 00–05 | — | Ruhe |
+
+   `WORK`, `SPEAK`, `LISTEN` und `IDLE` sind **nie** Filler: sie behaupten
+   einen Zustand.
+6. **Was es nicht gibt, wird nicht gewählt** — die Bibliothek darf kleiner
+   sein als die Tabelle.
+7. **Kein zweiter Faden.** Die Entscheidung ist eine reine Funktion
+   (`agent/ambiente.py`, `tick(stunde, frei, haelt, vorhanden)`); der Dienst
+   ruft sie in seiner 30-s-Schleife.
+
+Was von der alten Fassung **bleibt**: der Mindestabstand zur letzten Frage
+(`RUHE_NACH_TURN_S`, 5 min — ein Gerät, das mitten im Gespräch gähnt, ist
+unhöflich), „nur wenn wirklich nichts läuft", und die weiche Sperre je
+Ausdruck (20 min) — sie ist eine Vorliebe, keine Mauer.
+
+#### Regel „Denkgesicht" — zwei gegenläufige Zahnräder in einer Blase (smilez, 25.11.2026)
+
+*„es fehlt ein thinking mood mit drehenden zanrädern … 2 gegenläufige über
+Kopf, in Denkblase möglich?"* — ja, und **neu gezeichnet** statt aus Noisy
+übernommen.
+
+- **`THINKING`** ist ein eigener Ausdruck (Bibliothek, Validator ohne
+  Korrektur) und gehört dem Zustand `denkt` — also **jeder** Wartezeit auf
+  ein Modell, nicht nur im Chat.
+- **`denkblase`** ist ein eigener **Zubehörtyp** (`mood/schema.py`), kein
+  Partikel: Partikel steigen auf und vergehen, ein Zahnrad soll an seinem
+  Platz **drehen**. Gezeichnet in `render/avatar.py`: Wolke aus
+  überlappenden Kreisen über dem Kopf, zwei kleine Kreise als Schweif, darin
+  zwei Zahnräder.
+- **Die Drehung hängt am Bildzähler, nicht an der Uhr**
+  (`zahnrad_winkel(frame, richtung)`): fällt ein Bild aus, dreht das Rad
+  entsprechend weiter, statt zu springen. Das zweite Rad läuft mit
+  `richtung = -1.35` gegenläufig und etwas schneller.
+- **`spricht` bleibt `SPEAK`** (Entscheidung smilez, 25.11.2026: „Talk
+  bleibt speak"). Ein `TALK` gibt es weiterhin nicht — die Regel
+  „Sprechgesicht" Punkt 1 hat es seinerzeit in `LISTEN` umbenannt.
+
+#### Regel „Speicherwacht" — RAM-Knappheit sehen, bevor der OOM-Killer zuschlägt (smilez, 25.11.2026)
+
+*„wir brauchen einen für RAM voll / oom Warner der auch direkt einen RAM
+wächter triggert der versucht RAM frei zu machen, den Prozess pausiert der
+RAM durch loops füllt"* — und, im selben Atemzug: *„invasive Eingriffe nur
+auf Rückfrage und Freigabe durch HITL"*.
+
+**Gebaut ist die Warnstufe:**
+
+- Neuer **harter** Zustand `speicher` → Ausdruck `SPEICHER` (hängende Lider,
+  Schweiß, orange) — bricht Haltezeiten wie `verwirrt`/`fehler`.
+- `app.speicher_stufe(mb, war)` ist die reine Entscheidung: Warnung unter
+  **60 MB** verfügbar, Ruhe erst ab **90 MB** (Hysterese, sonst flattert das
+  Gesicht bei einem Verbraucher, der um die Schwelle pendelt). Nicht messbar
+  ist **kein** Alarm.
+- Der Dienst ruft `speicher_takt()` im selben 30-s-Takt; der Zustand geht
+  über `_on_state` an Gesicht, Statuszeile und LED. Schwellenwechsel werden
+  protokolliert.
+
+**Noch nicht gebaut (ROADMAP):** der eingreifende Teil. Die Zusage steht
+hier, damit sie nicht als Nebenwirkung entsteht:
+
+- **Erst messen, dann fragen.** Der Wächter nennt den größten Verbraucher
+  (RSS, Startbefehl) und schlägt vor: pausieren (SIGSTOP), beenden oder
+  nichts. **Pausieren/Beenden nur nach Freigabe** über die bestehende
+  Freigabe-Mechanik — nie still.
+- **Ausgenommen:** PID 1, `chimera.service`, `chimera-tor.service`,
+  `systemd-*`. Ein Gerät, das sich selbst pausiert, ist tot.
+- **Vor OOM geordnet neu starten**, wenn der Nutzer nicht reagiert:
+  zuerst Inhalte und Protokolle aus tmpfs sichern, `sync`, dann `reboot`.
+  Nicht `kill -9` auf Verdacht.
+- **Alles protokollieren** — jeder Befund, jede Entscheidung, jede Wirkung.
+  Mojo bleibt die zweite Ebene: der Wächter sagt „läuft nicht mehr", Mojo
+  sagt **warum** (Regel „Mojo").
+
+**Status-Tab zeigt seither zwei Zeilen:** „Arbeitsspeicher (Prozesse)"
+(`MemTotal − MemAvailable − Shmem`) und „RAM-Disk (tmpfs)" (`Shmem`).
+Vorher steckte die tmpfs unsichtbar in der einen Zeile; am Pi ist `/tmp`
+eine tmpfs mit **8,3 GB Obergrenze** auf 462 MB RAM — ein einzelner
+Schreibfehler eines Prozesses füllt damit den Speicher.
 
 #### Architekturregel 4c — Das Sprachmodell setzt Absicht, nicht Bilder
 

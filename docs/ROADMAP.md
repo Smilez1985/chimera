@@ -35,6 +35,44 @@ Rest.
   wenn der Merker fehlt (bewusst, weil die Modultexte deutsch sind). Mit
   Punkt „Modultexte auf Englisch" wird das eine Entscheidung wert.
 
+## Offen aus dem 25.11.2026 (Gesicht, Speicher, Telegram)
+
+Aus der Sitzung, in der Zustandsvorrang, Idle-Filler, Denkgesicht, die
+Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
+**Gebautes steht im `CHANGELOG`**, hier nur der Rest.
+
+- **RAM-Wächter, eingreifender Teil** (DESIGN, Regel „Speicherwacht"): den
+  größten Verbraucher benennen (RSS, Startbefehl), Vorschlag pausieren
+  (SIGSTOP) oder beenden, **nur nach Freigabe**; ausgenommen PID 1,
+  `chimera.service`, `chimera-tor.service`, `systemd-*`; Warnton, LED rot;
+  **vor OOM** geordnet neu starten (tmpfs-Inhalte und Protokolle sichern,
+  `sync`, `reboot`), wenn niemand reagiert; alles protokollieren. Mojo
+  liefert den Befund (`mojo.rs:913`), gehandelt wird bisher nicht.
+- **CPU-Hitze wird bei Kritisch ein eigener Mood**: heute nur Überlagerung
+  (Lider, Schweiß > 60/70 °C). Bei bedrohlichen Werten soll ein eigener, die
+  anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten
+  Eingriff, außer im Fehlerfall (hängende Schleife) und zum Schutz vor
+  Hardwareschaden.
+- **Avatar-Reiter: Fenster und Ruhezeit bearbeiten.** Die Ruhezeit
+  (5–15 min) liegt schon in der Ablage (`filler_ruhe_min/max_minuten`,
+  gelesen bei jedem Takt); die Oberfläche und das Werkzeug für den Zuruf
+  fehlen. Die Fensterzeiten stehen noch als Tabelle im Code
+  (`agent/ambiente.py`).
+- **Telegram `/model` als Menü**: heute eine Textliste, und die Antwort
+  wartet auf die **Live-Abfrage** der Anbietermodelle (am Gerät spürbar
+  langsam). Gewünscht: Inline-Tastatur wie im Fork von openclawgotchi, und
+  die Abfrage erst nach einer kurzen „hole Modelle …"-Antwort.
+- **Gesicht auf der Anmelde-Maske**: eigenes, ziehbares Spiegelbild, das nur
+  lebt, solange die Maske da ist; danach nicht weiterrechnen. Braucht eine
+  offene Route für das nackte Bild (alles andere verlangt eine Sitzung).
+- **Spiegel nur bei Sichtbarkeit rechnen**: heute pausiert die Anzeige nur
+  bei verstecktem Reiter (`visibilitychange`); ein aus dem Bild gescrolltes
+  Gesicht fragt weiter (`IntersectionObserver` fehlt).
+- **`/tmp`-Deckel am Pi**: 8,3 GB tmpfs auf 462 MB RAM. Vorschlag 128 MB
+  über den Installer; Auslagerung (`/var/swap` 16 GiB, zram 355 MiB) ist
+  vorhanden, die echte RAM-Grenze bleibt der Maßstab. **Noch nicht
+  entschieden.**
+
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
 Aus dem Prüfbericht `docs/../shared` bzw. dem Plan
