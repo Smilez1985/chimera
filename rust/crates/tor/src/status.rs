@@ -130,6 +130,19 @@ pub fn speicher_mib(text: &str) -> Option<(u64, u64)> {
     Some((gesamt / 1024, frei / 1024))
 }
 
+/// `/proc/meminfo`: wie viel RAM in tmpfs/RAM-Disk steckt (Feld `Shmem`), in MiB.
+///
+/// **Warum das eine eigene Zeile braucht** (smilez, 25.11.2026): `belegt`
+/// rechnet sich aus `MemTotal - MemAvailable` — darin steckt auch die
+/// RAM-Disk. Ohne eigene Zeile sieht man nicht, ob ein Prozess oder eine
+/// tmpfs den Speicher haelt, und sucht den Verbraucher an der falschen Stelle.
+/// Fehlt das Feld, gibt es **keine** Zeile: eine 0 waere eine Behauptung.
+pub fn shmem_mib(text: &str) -> Option<u64> {
+    let z = text.lines().find(|l| l.starts_with("Shmem:"))?;
+    let kb: u64 = z.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb / 1024)
+}
+
 /// `/proc/loadavg`: die drei Lastwerte.
 pub fn last(text: &str) -> Option<[f64; 3]> {
     let mut t = text.split_whitespace();
@@ -427,21 +440,45 @@ impl Sonde for Temperatur {
 pub struct Arbeitsspeicher;
 impl Sonde for Arbeitsspeicher {
     fn messen(&self, k: &Kontext) -> Vec<Zeile> {
-        match k.lesen("proc/meminfo").and_then(|t| speicher_mib(&t)) {
-            Some((gesamt, frei)) => {
-                let belegt = gesamt - frei;
-                let p = belegt as f64 / gesamt as f64 * 100.0;
-                vec![Zeile {
-                    id: "speicher".into(),
-                    gruppe: "Speicher",
-                    titel: "Arbeitsspeicher".into(),
-                    text: format!("{} von {} belegt ({p:.0} %)", fmt_mib(belegt), fmt_mib(gesamt)),
-                    wert: Some(belegt as f64),
-                    einheit: "MiB",
-                    anteil: Some(p),
-                    stufe: stufe_aus_anteil(p, 85.0, 95.0),
-                }]
-            }
+        match k.lesen("proc/meminfo") {
+            Some(text) => match speicher_mib(&text) {
+                Some((gesamt, frei)) => {
+                    // Die RAM-Disk getrennt ausweisen: ihre Seiten zaehlen in
+                    // `belegt` mit, gehoeren aber keinem Prozess.
+                    let disk = shmem_mib(&text).unwrap_or(0);
+                    let prozesse = gesamt.saturating_sub(frei).saturating_sub(disk);
+                    let p = prozesse as f64 / gesamt as f64 * 100.0;
+                    let mut zeilen = vec![Zeile {
+                        id: "speicher".into(),
+                        gruppe: "Speicher",
+                        titel: "Arbeitsspeicher (Prozesse)".into(),
+                        text: format!(
+                            "{} von {} belegt ({p:.0} %)",
+                            fmt_mib(prozesse),
+                            fmt_mib(gesamt)
+                        ),
+                        wert: Some(prozesse as f64),
+                        einheit: "MiB",
+                        anteil: Some(p),
+                        stufe: stufe_aus_anteil(p, 85.0, 95.0),
+                    }];
+                    if let Some(disk) = shmem_mib(&text) {
+                        let pd = disk as f64 / gesamt as f64 * 100.0;
+                        zeilen.push(Zeile {
+                            id: "ramdisk".into(),
+                            gruppe: "Speicher",
+                            titel: "RAM-Disk (tmpfs)".into(),
+                            text: format!("{} im Arbeitsspeicher ({pd:.0} %)", fmt_mib(disk)),
+                            wert: Some(disk as f64),
+                            einheit: "MiB",
+                            anteil: Some(pd),
+                            stufe: stufe_aus_anteil(pd, 40.0, 60.0),
+                        });
+                    }
+                    zeilen
+                }
+                None => vec![Zeile::nicht_lesbar("speicher", "Speicher", "Arbeitsspeicher")],
+            },
             None => vec![Zeile::nicht_lesbar("speicher", "Speicher", "Arbeitsspeicher")],
         }
     }
@@ -682,6 +719,41 @@ mod tests {
         let d = tmp("dienste");
         let z = &Dienste { namen: &["x"] }.messen(&ctx(&d))[0];
         assert_eq!((z.text.as_str(), z.stufe), ("unbekannt", Stufe::Unbekannt));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn ram_disk_ist_eine_eigene_zeile() {
+        // smilez, 25.11.2026: echter Verbrauch und RAM-Disk getrennt zeigen.
+        let d = tmp("ramdisk");
+        // 1 GiB gesamt, 512 MiB verfuegbar, 100 MiB davon in tmpfs
+        std::fs::write(
+            d.join("proc/meminfo"),
+            "MemTotal: 1048576 kB\nMemAvailable: 524288 kB\nShmem: 102400 kB\n",
+        )
+        .unwrap();
+        assert_eq!(shmem_mib("Shmem: 102400 kB\n"), Some(100));
+        assert_eq!(shmem_mib("MemTotal: 1 kB\n"), None);
+        let z = Arbeitsspeicher.messen(&ctx(&d));
+        assert_eq!(z.len(), 2, "zwei Zeilen: Prozesse und RAM-Disk");
+        assert_eq!(z[0].id, "speicher");
+        assert_eq!(z[1].id, "ramdisk");
+        // Prozesse = 1 GiB - 512 MiB - 100 MiB = 412 MiB
+        assert_eq!(z[0].wert, Some(412.0));
+        assert_eq!(z[1].wert, Some(100.0));
+        assert!(z[0].text.contains("Arbeitsspeicher") || z[0].text.contains("412"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn ohne_shmem_keine_ramdisk_zeile() {
+        // Fehlt das Feld, wird es NICHT als 0 behauptet.
+        let d = tmp("ramdisk-nein");
+        std::fs::write(d.join("proc/meminfo"), "MemTotal: 1048576 kB\nMemAvailable: 524288 kB\n")
+            .unwrap();
+        let z = Arbeitsspeicher.messen(&ctx(&d));
+        assert_eq!(z.len(), 1);
+        assert_eq!(z[0].id, "speicher");
         let _ = std::fs::remove_dir_all(&d);
     }
 
