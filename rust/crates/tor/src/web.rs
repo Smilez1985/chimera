@@ -436,6 +436,26 @@ pub struct Antwort {
 fn json_antwort(status: u16, v: Value) -> Antwort {
     Antwort { status, typ: "application/json".into(), body: v.to_string().into_bytes(), cookie: None }
 }
+
+/// Das Gateway in ~1,5 s neu starten (smilez, 25.11.2026: „nach Auswahl
+/// speichern sollte der benötigte Gateway Neustart automatisch stattfinden,
+/// geht ja fix … danach sollte die Seite neu laden").
+///
+/// Der Weg ist der einfachste, den systemd schon kennt: mit einem Code
+/// **außer** 0 und außer 2 enden — die Unit hat `Restart=on-failure`, also
+/// kommt der Dienst nach `RestartSec=5` von selbst wieder. Code 2 ist
+/// ausdrücklich von der Wiederholung ausgenommen (Fehlkonfiguration), der
+/// taugt hier nicht.
+///
+/// Die Verzögerung ist der Kern: erst muss die Antwort beim Browser sein,
+/// sonst sieht der Nutzer statt „gespeichert" einen Verbindungsabbruch.
+fn neustart_anfordern(grund: &str) {
+    melden(Stufe::Info, &format!("Gateway startet in 1,5 s neu ({grund})"));
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        std::process::exit(3);
+    });
+}
 fn fehler(status: u16, text: &str) -> Antwort {
     json_antwort(status, json!({"ok": false, "fehler": text}))
 }
@@ -1152,7 +1172,10 @@ fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
             Err(text) => fehler(400, &text),
         },
         "loeschen" => match crate::telegram_einstellung::loeschen(p) {
-            Ok(weg) => json_antwort(200, json!({"ok": true, "geloescht": weg, "neustart_noetig": true})),
+            Ok(weg) => {
+                neustart_anfordern("Telegram-Eintrag geloescht");
+                json_antwort(200, json!({"ok": true, "geloescht": weg, "neustart_noetig": true}))
+            }
             Err(text) => fehler(400, &text),
         },
         _ => {
@@ -1165,11 +1188,17 @@ fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
                     return fehler(400, "Feld \"token\" fehlt");
                 };
                 return match crate::telegram_einstellung::token_setzen(p, token) {
-                    Ok(bot) => json_antwort(200, json!({
-                        "ok": true, "bot": bot["bot"], "erlaubt": bot["erlaubt"],
-                        "neustart_noetig": true,
-                        "meldung": "Token abgelegt und von Telegram bestätigt.".to_string(),
-                    })),
+                    Ok(bot) => {
+                        // Erst antworten (siehe `neustart_anfordern`), dann neu
+                        // starten — sonst sieht der Nutzer statt „gespeichert"
+                        // einen Verbindungsabbruch.
+                        neustart_anfordern("Telegram-Token abgelegt");
+                        json_antwort(200, json!({
+                            "ok": true, "bot": bot["bot"], "erlaubt": bot["erlaubt"],
+                            "neustart_noetig": true,
+                            "meldung": "Token abgelegt und von Telegram bestätigt.".to_string(),
+                        }))
+                    }
                     Err(text) => fehler(400, &text),
                 };
             }
@@ -1182,9 +1211,12 @@ fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
                 }
             }
             match crate::telegram_einstellung::erlaubt_setzen(p, &ids) {
-                Ok(r) => json_antwort(200, json!({
-                    "ok": true, "erlaubt": r["erlaubt"], "neustart_noetig": true,
-                })),
+                Ok(r) => {
+                    neustart_anfordern("Telegram-Positivliste geaendert");
+                    json_antwort(200, json!({
+                        "ok": true, "erlaubt": r["erlaubt"], "neustart_noetig": true,
+                    }))
+                }
                 Err(text) => fehler(400, &text),
             }
         }
