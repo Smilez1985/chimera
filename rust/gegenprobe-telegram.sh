@@ -144,5 +144,15 @@ mutation form-egal "$DATEI3" \
 	's#    if vorne.parse::<u64>().is_err() || hinten.len() < 10 {#    if false {#' \
 	"form_verlangt_zahl_doppelpunkt"
 
+# M21: Die Knoepfe tragen keine Kennung mehr (Menue ohne Wirkung).
+mutation knopf-ohne-kennung "$DATEI" \
+	's#"callback_data": format!("model:{nr}")#"callback_data": "model:1"#g' \
+	"tastatur_nummern_passen_zur_textliste"
+
+# M22: Ein Knopfdruck fragt die Positivliste nicht mehr.
+mutation knopf-ohne-liste "$DATEI" \
+	's#    if !erlaubt.contains(&k.user_id) {#    if false \&\& !erlaubt.contains(\&k.user_id) {#' \
+	"knopf_entscheidet_nur_nach_liste"
+
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
