@@ -6968,6 +6968,29 @@ Entfernt, Behoben, Sicherheit — eine Zeile je Änderung, was sich für den Nut
 ändert. Die Version bleibt ungetaggt, solange sie nicht auf echter Hardware
 gelaufen ist; die Überschrift benennt den Stand, nicht ein Release.
 
+**Zwei Abschnitte kommen hinzu** (Entscheidung smilez, 25.11.2026: „als
+zusätzlichen Abschnitt übernehmen"): **Bekannte Einschränkungen** und
+**Geprüft**, beide hinter den sechs Abschnitten aus Keep a Changelog.
+
+- **Bekannte Einschränkungen** — Grenzen, die bewusst so bleiben, bis jemand
+  sie ändert (heute geht kein Bild, kein Ton aus dem Dienst). Das ist *nicht*
+  die ROADMAP: dort steht, was fehlt und gebaut werden soll; hier steht, was
+  jemand wissen muss, bevor er sich auf eine Zusage verlässt.
+- **Geprüft** — womit eine Zusage belegt wurde: Messung, Testzahl,
+  Gegenprobe. Ohne diesen Abschnitt wandert der Beleg in den Commit, und die
+  Frage „darf ich mich darauf verlassen?" bleibt im Changelog offen.
+
+Grund für die Erweiterung statt Streichung: Beide Abschnitte wurden ohnehin
+gepflegt; sie zu verbieten hätte die Angaben nur in andere Dateien vertrieben,
+die niemand neben dem Eintrag liest. Keep a Changelog lässt Erweiterungen zu,
+solange sie benannt sind — deshalb stehen sie hier und im Kopf von
+`CHANGELOG.md`, nicht als stille Gewohnheit.
+
+**Form:** je Änderung eine fette Zeile (was sich ändert), darunter der Beleg.
+Die 146 mehrzeiligen Einträge sind damit kein Ausrutscher, sondern die
+dokumentierte Form; eine Zeile ohne Beleg bleibt richtig, wenn die Änderung
+für sich spricht.
+
 ### Regel „Fortschritt“ — Ein Balken, der den echten Stand zeigt
 
 Vorgabe smilez (2.11.): „ein funktionierender Fortschrittsbalken, der den echten
