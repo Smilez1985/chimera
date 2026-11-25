@@ -243,6 +243,9 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
     # Selbsttaetige Aktionen (DESIGN, Regel „Ambiente"): derselbe Takt, kein
     # zweiter Faden. Der Agent tut dabei nichts -- er zeigt nur etwas.
     ambiente = getattr(chi, "ambient_takt", None)
+    # Speicherwacht (DESIGN, Regel „Speicherwacht"): derselbe Takt. Sie zeigt
+    # nur den Zustand; eingreifen darf sie erst nach Freigabe.
+    speicher = getattr(chi, "speicher_takt", None)
     try:
         if melden is not None:
             melden()
@@ -250,6 +253,8 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
             erinnern()
         if ambiente is not None:
             ambiente()
+        if speicher is not None:
+            speicher()
         while not stop.wait(ANBIETER_TAKT_S):
             # Ein Durchlauf ist ein Lebenszeichen: der Hauptfaden kommt herum.
             waechter.fortschritt()
@@ -262,6 +267,11 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
                     ambiente()
                 except Exception as exc:      # noqa: BLE001 — nie den Dienst reissen
                     log.warning("Ambiente fehlgeschlagen: %s", exc)
+            if speicher is not None:
+                try:
+                    speicher()
+                except Exception as exc:      # noqa: BLE001
+                    log.warning("Speicherwacht fehlgeschlagen: %s", exc)
     finally:
         setze_melder(None)
         waechter.stop()

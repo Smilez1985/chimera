@@ -41,6 +41,44 @@ log = logging.getLogger(__name__)
 TASTE_QUITTUNG_MS = 720
 
 #: Wo Chimera seine Sachen ablegt, wenn nichts anderes gesagt wird.
+def _mem_verfuegbar_mb(pfad: str = "/proc/meminfo") -> int | None:
+    """Verfuegbarer Arbeitsspeicher in MiB — oder None, wenn nicht messbar.
+
+    Liest `MemAvailable`, dieselbe Quelle wie die Statuszeile und Mojo. Kein
+    Rueckfall auf `MemFree`: das ist ohne Seiten-Cache eine ganz andere Zahl
+    und wuerde falschen Alarm ausloesen.
+    """
+    try:
+        with open(pfad, "r", encoding="ascii", errors="replace") as f:
+            for zeile in f:
+                if zeile.startswith("MemAvailable:"):
+                    return int(zeile.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def speicher_stufe(mb: int | None, war: bool) -> tuple[str | None, bool]:
+    """Was die Speicherwacht aus dem freien Speicher macht. Rein, testbar.
+
+    Rueckgabe: (Zustand oder None, neuer Merker).
+
+    - unter `SPEICHER_WARN_MB`  -> "speicher" (auch wiederholt: der Zustand
+      soll nicht nur beim Eintritt einmal gesetzt werden)
+    - Warnung steht und ab `SPEICHER_FREI_MB` -> "wartet" (Ruhe zurück)
+    - dazwischen bleibt es, wie es war (Hysterese)
+    """
+    if mb is None:
+        return (None if not war else "speicher", war)
+    if mb < SPEICHER_WARN_MB:
+        return ("speicher", True)
+    if war and mb >= SPEICHER_FREI_MB:
+        return ("wartet", False)
+    if war:
+        return ("speicher", True)
+    return (None, False)
+
+
 def _home() -> Path:
     return Path(os.environ.get("CHIMERA_HOME", Path.home() / ".chimera"))
 
@@ -49,6 +87,12 @@ def _home() -> Path:
 #: lebendig (smilez, 15.11.2026: „warum kommt yawn bei ‚Work auf Bing
 #: prüfen'?").
 RUHE_NACH_TURN_S = 300.0
+
+#: Speicherwacht (smilez, 25.11.2026): ab hier wird gewarnt, erst ab
+#: `SPEICHER_FREI_MB` ist wieder Ruhe. Zwei Schwellen, damit das Gesicht bei
+#: 59/61 MB nicht im Sekundentakt umspringt (Hysterese).
+SPEICHER_WARN_MB = 60
+SPEICHER_FREI_MB = 90
 
 
 @dataclass
@@ -92,6 +136,9 @@ class Chimera:
     #: Die Entscheidung ist eine reine Funktion (``agent/ambiente.py``), der
     #: Dienst ruft sie in seinem 30-s-Takt. Kein zweiter Faden.
     ambiente: object = None
+    #: Merker der Speicherwacht: war schon gewarnt? (Hysterese, damit das
+    #: Gesicht nicht zwischen zwei Schwellen hin- und herspringt.)
+    _speicher_war: bool = False
     #: Mikrofon und Lautsprecher, hart geschaltet (smilez, 15.11.2026):
     #: aus, solange nichts sie braucht. Die Symbole oben lesen hier.
     audio: object = None
@@ -541,6 +588,33 @@ class Chimera:
                 self.panel.close()
             except Exception as exc:                  # noqa: BLE001
                 log.debug("Panel schliessen ging nicht: %s", exc)
+
+    # --- Speicherwacht (smilez, 25.11.2026) --------------------------------
+
+    def speicher_takt(self, verfuegbar_mb: int | None = None) -> str | None:
+        """RAM beobachten und den Zustand `speicher` zeigen. Rueckgabe: Zustand.
+
+        **Nur melden, nicht eingreifen.** Der Zustand ist der Warner; was ein
+        Wächter tun darf (Prozess pausieren, Speicher freimachen, vor OOM
+        geordnet neu starten), entscheidet die Regel „Speicherwacht" — und
+        invasive Schritte nur mit Freigabe.
+
+        Zwei Schwellen mit **Hysterese**, damit das Gesicht nicht flattert:
+        ab `SPEICHER_WARN_MB` verfügbar wird gewarnt, erst ab
+        `SPEICHER_FREI_MB` wieder Ruhe gemeldet.
+        """
+        mb = verfuegbar_mb if verfuegbar_mb is not None else _mem_verfuegbar_mb()
+        zustand, war = speicher_stufe(mb, self._speicher_war)
+        if zustand is not None:
+            if zustand == "speicher" and not self._speicher_war:
+                log.warning(
+                    "Speicher knapp: %s MB verfügbar (Schwelle %d MB) — "
+                    "Zustand 'speicher'", mb, SPEICHER_WARN_MB)
+            elif zustand == "wartet" and self._speicher_war:
+                log.info("Speicher wieder frei: %s MB verfügbar", mb)
+            self._on_state(zustand)
+        self._speicher_war = war
+        return zustand
 
     def ambient_takt(self, jetzt: float | None = None) -> str | None:
         """Gelegentlich von selbst etwas zeigen (DESIGN, Regel „Ambiente").
