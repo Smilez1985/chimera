@@ -1,14 +1,16 @@
-"""Gegenprobe der selbsttaetigen Aktionen (15.11.2026).
+"""Gegenprobe: Der Zufall nimmt sich wieder die Systemzustände.
 
-Verfaelscht je eine Zusage in einer **Kopie** des Quellbaums (``CHIMERA_SRC``)
-und prueft, dass ``tests/test_ambiente.py`` rot wird:
+Vier Verfälschungen an einer **Kopie** des Quellbaums (`CHIMERA_SRC`). Jede
+stellt einen Zustand wieder her, den smilez am 25.11.2026 ausdrücklich
+abgeschafft hat:
 
-1. Ohne Ruhe wird nicht gehandelt (laufender Auftrag, laufender Ausdruck).
-2. Der Mindestabstand gilt.
-3. Derselbe Ausdruck wiederholt sich nicht sofort.
-4. Der Zufall ist gedeckelt.
-5. Das Fenster haengt an der Stunde.
-6. Der Dienst ruft den Takt auch wirklich (Verdrahtung, nicht nur Modul).
+1. **Der Filler sperrt wieder** (`Face._haelt` ignoriert das Kennzeichen) —
+   dann bleibt `JOINT` stehen, wenn `denkt` hereinkommt.
+2. **Nach dem Filler bleibt er stehen** (kein Rücksprung auf `IDLE`).
+3. **Morgens darf wieder Musik kommen** (Fenster verbreitert) — die Bestellung
+   sagt: morgens Kaffee und Joint, abends Joint und Bong.
+4. **Die Ruhezeit wird ignoriert** (jeder Takt dürfte) — dann raucht das Gerät
+   im 30-s-Takt.
 
 Aufruf: python3 tests/gegenprobe_ambiente.py
 """
@@ -23,99 +25,74 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
-SRC = ROOT / "src"
 TEST = HIER / "test_ambiente.py"
-AMB = "chimera/agent/ambiente.py"
-MAIN = "chimera/__main__.py"
 
-MUTATIONEN = [
-    ("ruhe-ignoriert",
-     AMB,
-     "        if not frei or haelt:\n            return None",
-     "        if False:\n            return None"),
-    ("abstand-ignoriert",
-     AMB,
-     "        if (self._letzter is not None\n"
-     "                and jetzt - self._letzter < MIN_ABSTAND_S):\n"
-     "            return None",
-     "        if False:\n            return None"),
-    ("sperre-ignoriert",
-     AMB,
-     "        erlaubt = [n for n in namen if alter[n] >= SPERRE_JE_AUSDRUCK_S]",
-     "        erlaubt = list(namen)"),
-    ("nur-ein-kandidat",
-     AMB,
-     "        if len(erlaubt) < 2 and len(namen) > 1:",
-     "        if False:"),
-    ("gaeste-ignoriert",
-     AMB,
-     "    gaeste = tuple(n for n in GAST.get((von, bis), {}) if n not in namen)\n"
-     "    return tuple(namen) + gaeste",
-     "    return tuple(namen)"),
-    ("gewicht-ignoriert",
-     AMB,
-     "        gewichte = [gewicht(n, stunde) for n in erlaubt]",
-     "        gewichte = [1.0 for n in erlaubt]"),
-    ("wiederholung-erlaubt",
-     AMB,
-     "        if len(namen) > 1 and self._letzter_name in namen:\n"
-     "            namen = [n for n in namen if n != self._letzter_name]",
-     "        if False:\n            pass"),
-    ("zufall-ignoriert",
-     AMB,
-     "        if self._zufall() > CHANCE:\n            return None",
-     "        if False:\n            return None"),
-    ("fenster-ignoriert",
-     AMB,
-     "    h = int(stunde) % 24",
-     "    h = 12"),
-    ("takt-nicht-verdrahtet",
-     MAIN,
-     "            if ambiente is not None:\n"
-     "                try:\n"
-     "                    ambiente()",
-     "            if False:\n"
-     "                try:\n"
-     "                    ambiente()"),
+VERFAELSCHUNGEN = [
+    # Vorher sperrte der Filler, weil er zum **Agentengesicht** wurde
+    # (`set_by_name`). Genau das stellt diese Verfälschung wieder her — und
+    # die Prüfung „Filler wird nicht zum Agentengesicht" muss fallen.
+    (
+        "der Filler wird wieder zum Agentengesicht",
+        "src/chimera/agent/face.py",
+        "        self.state.set_mood(mood, hard=False)\n        self._filler = True",
+        "        self.state.set_mood(mood, hard=False)\n        self._agent_mood = str(mood.get(\"name\") or \"\")\n        self._filler = True",
+    ),
+    (
+        "nach dem Filler bleibt er stehen",
+        "src/chimera/agent/face.py",
+        "        ruhe = self._ruhemood()\n        if ruhe is not None:\n            self.state.set_mood(ruhe)",
+        "        pass",
+    ),
+    (
+        "morgens kommt wieder Musik",
+        "src/chimera/agent/ambiente.py",
+        '    (5, 11, {"COFFEE": 1.0, "JOINT": 0.5}),',
+        '    (5, 11, {"COFFEE": 1.0, "JOINT": 0.5, "MUSIC": 0.3}),',
+    ),
+    (
+        "die Ruhezeit wird ignoriert",
+        "src/chimera/agent/ambiente.py",
+        "        if jetzt < self._faellig:\n            return None",
+        "        if False:\n            return None",
+    ),
 ]
 
 
 def lauf(src: Path) -> int:
     env = dict(os.environ, CHIMERA_SRC=str(src))
     p = subprocess.run([sys.executable, str(TEST)], capture_output=True,
-                       text=True, env=env, timeout=600)
+                       text=True, env=env, timeout=300)
     return p.returncode
 
 
 def main() -> int:
-    print("== Grundlauf (unveraendert, muss gruen sein)")
-    with tempfile.TemporaryDirectory() as tmp:
-        kopie = Path(tmp) / "src"
-        shutil.copytree(SRC, kopie)
-        if lauf(kopie) != 0:
-            print("GEGENPROBE UNBRAUCHBAR: schon der unveraenderte Baum ist rot")
-            return 2
-        print("  ok    unveraendert gruen")
-
-    rot = 0
-    for name, datei, alt, neu in MUTATIONEN:
-        with tempfile.TemporaryDirectory() as tmp:
-            kopie = Path(tmp) / "src"
-            shutil.copytree(SRC, kopie)
-            ziel = kopie / datei
-            text = ziel.read_text(encoding="utf-8")
+    print("=== Gegenprobe: Zustände haben Vorrang, Zufall nur im Idle ===")
+    if lauf(ROOT / "src") != 0:
+        print("  FAIL  schon der unveränderte Baum fällt durch — Gegenprobe misst nichts")
+        return 1
+    gescheitert = 0
+    with tempfile.TemporaryDirectory(prefix="gp-amb-") as tmp:
+        for i, (name, datei, alt, neu) in enumerate(VERFAELSCHUNGEN):
+            ziel = Path(tmp) / f"src{i}"
+            shutil.copytree(ROOT / "src", ziel)
+            pfad = ziel / Path(datei).relative_to("src")
+            text = pfad.read_text()
             if alt not in text:
-                print(f"  ???   {name}: Stelle nicht gefunden in {datei}")
+                print(f"  FAIL  Verfälschung {i + 1} greift nicht ({name}): Stelle fehlt")
+                gescheitert += 1
                 continue
-            ziel.write_text(text.replace(alt, neu, 1), encoding="utf-8")
-            if lauf(kopie) != 0:
-                rot += 1
-                print(f"  rot   {name}")
+            pfad.write_text(text.replace(alt, neu, 1))
+            rc = lauf(ziel)
+            if rc == 0:
+                print(f"  FAIL  Verfälschung {i + 1} blieb grün ({name})")
+                gescheitert += 1
             else:
-                print(f"  GRUEN  {name} — die Zusage ist nicht geprueft!")
-
-    print(f"\n{rot}/{len(MUTATIONEN)} Mutationen rot")
-    return 0 if rot == len(MUTATIONEN) else 1
+                print(f"  ok    Verfälschung {i + 1} wird erkannt ({name})")
+    if gescheitert:
+        print(f"  FAIL  {gescheitert} Verfälschung(en) wurden nicht erkannt")
+        return 1
+    print("  0 FAIL")
+    return 0
 
 
 if __name__ == "__main__":

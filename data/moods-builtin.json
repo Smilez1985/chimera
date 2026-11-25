@@ -3267,6 +3267,83 @@
    "name": "UPDATE",
    "priority": 70,
    "fast_track": false
+  },
+  {
+   "body": {
+    "color": [
+     90,
+     120,
+     200
+    ],
+    "glow": [
+     45,
+     60,
+     100
+    ]
+   },
+   "eyes": {
+    "scale_w": 0.92,
+    "scale_h": 1.0,
+    "look_offset": 0,
+    "droopy": false,
+    "focused": true,
+    "swirl": false
+   },
+   "mouth": {
+    "style": "neutral",
+    "width": 1.0
+   },
+   "hair": {
+    "visible": true,
+    "wobble": false,
+    "blown": false,
+    "style": null,
+    "color": [
+     139,
+     90,
+     43
+    ],
+    "color_dark": [
+     110,
+     70,
+     30
+    ],
+    "color_light": [
+     165,
+     110,
+     55
+    ]
+   },
+   "physics": {
+    "headbang_speed": 0,
+    "headbang_amp": 0,
+    "bounce_speed": 0,
+    "bounce_amp": 0,
+    "sway_speed": 0.02,
+    "sway_amp": 0.8,
+    "shake_x": 0,
+    "shake_y": 0,
+    "stretch_w": 0,
+    "stretch_h": 0,
+    "toke": false
+   },
+   "particles": {
+    "type": null,
+    "rate": 0,
+    "color": [
+     255,
+     255,
+     255
+    ]
+   },
+   "accessory": {
+    "type": [
+     "denkblase"
+    ]
+   },
+   "name": "THINKING",
+   "priority": 45,
+   "fast_track": false
   }
  ]
 }

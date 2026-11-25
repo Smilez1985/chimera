@@ -422,6 +422,17 @@ class ParticleSystem:
 # ============================================================
 # Renderer
 # ============================================================
+def zahnrad_winkel(frame: float, richtung: float = 1.0) -> float:
+    """Drehwinkel eines Zahnrads im Denkgesicht.
+
+    Rein und ohne Uhr: der Winkel haengt am **Bildzaehler** (``frame``), nicht
+    an der Zeit — faellt ein Bild aus, dreht das Rad entsprechend weiter,
+    statt zu springen. ``richtung`` ist negativ fuer das zweite Rad, damit
+    beide gegenlaeufig laufen.
+    """
+    return float(frame) * 0.12 * float(richtung)
+
+
 class NoisyRenderer:
     def __init__(self, state=None, panel=None, *, width=None, height=None,
                  target_fps=None, thermal_path=None, ruhe_fps=None,
@@ -1279,6 +1290,27 @@ class NoisyRenderer:
     # ----------------------------------------------------------
     # Accessoires
     # ----------------------------------------------------------
+    def _zahnrad(self, draw, x, y, r, zaehne, winkel):
+        """Ein Zahnrad: Zackenkranz plus Nabe. ``winkel`` dreht es.
+
+        Ein Zahnrad ist kein Partikel — es steigt nicht auf und vergeht nicht,
+        es **dreht an seinem Platz**. Deshalb ein eigenes Zeichenstück und
+        kein Eintrag in der Partikelliste.
+        """
+        r = max(4, int(r))
+        hell = (168, 186, 222)
+        dunkel = (92, 112, 158)
+        innen = int(r * 0.72)
+        punkte = []
+        schritt = math.tau / (zaehne * 2)
+        for i in range(zaehne * 2):
+            rr = r if i % 2 == 0 else innen
+            a = winkel + i * schritt
+            punkte.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
+        draw.polygon(punkte, fill=hell, outline=dunkel)
+        nabe = max(2, int(r * 0.28))
+        draw.ellipse([x - nabe, y - nabe, x + nabe, y + nabe], fill=dunkel)
+
     def draw_accessory(self, draw, cx, cy, r_w, r_h, acc_type, mood_id):
         if acc_type is None:
             return
@@ -1743,6 +1775,38 @@ class NoisyRenderer:
                     bxx = fx - 7 + i * 5
                     r = 2 if i % 2 == 0 else 1
                     draw.ellipse([bxx - r, by - r, bxx + r, by + r], fill=glanz)
+
+        elif acc_type == "denkblase":
+            # Denkblase mit zwei gegenlaeufigen Zahnraedern (smilez,
+            # 25.11.2026). Ueber dem Kopf, weil ein Gedanke neben dem Gesicht
+            # klebt und nicht darauf: Wolke aus ueberlappenden Kreisen, zwei
+            # kleine Kreise als Schweif zum Kopf, innen die Raeder.
+            #
+            # Die Drehung kommt aus ``self.frame`` -- dem Bildzaehler, nicht
+            # aus der Uhr: faellt ein Bild aus, dreht das Rad entsprechend
+            # weiter, statt zu springen. Kein eigener Faden (Regel: eine
+            # Schleife).
+            wolke = (245, 248, 255)
+            rand = (120, 150, 200)
+            bx = cx
+            by = cy - r_h - int(r_h * 0.55)
+            w = max(12, int(r_w * 0.75))
+            h = max(8, int(r_h * 0.45))
+            for dx, dy, rr in ((-w, 0, h), (-w // 2, -h // 2, h),
+                               (w // 2, -h // 2, h), (w, 0, h),
+                               (0, h // 3, h)):
+                draw.ellipse([bx + dx - rr, by + dy - rr,
+                              bx + dx + rr, by + dy + rr],
+                             fill=wolke, outline=rand)
+            draw.ellipse([bx - 10, by + h + 6, bx + 10, by + h + 22],
+                         fill=wolke, outline=rand)
+            draw.ellipse([bx - 5, by + h + 26, bx + 5, by + h + 36],
+                         fill=wolke, outline=rand)
+            self._zahnrad(draw, bx - int(w * 0.35), by,
+                          max(6, int(h * 0.62)), 8, zahnrad_winkel(self.frame))
+            self._zahnrad(draw, bx + int(w * 0.40), by + int(h * 0.28),
+                          max(5, int(h * 0.45)), 7,
+                          zahnrad_winkel(self.frame, -1.35))
 
         elif acc_type == "coffee":
             # Tasse tiefer gesetzt: der Dampf stand vorher mitten im Auge
