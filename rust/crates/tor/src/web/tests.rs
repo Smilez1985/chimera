@@ -1281,9 +1281,20 @@ fn ohne_anzeige_ist_der_grund_benannt_und_nicht_ein_schwarzes_bild() {
     let text = v["fehler"].as_str().unwrap_or("");
     assert!(text.contains("nicht lesbar"), "Grund muss den Fehler nennen: {text}");
 
-    // Anmeldung bleibt Pflicht.
+    // **Ausnahme seit 25.11.2026:** Das nackte Anzeigebild ist auch ohne
+    // Sitzung erlaubt — die Anmeldemaske zeigt das Gesicht (smilez). Alles
+    // andere bleibt hinter der Sitzung; das prueft der Test darunter.
     let r = behandle(&z, &a("GET", "/api/anzeige/bild?seit=0", "", b""));
-    assert_eq!(r.status, 401);
+    assert_eq!(r.status, 503, "Bild ohne Sitzung erreichbar (503 = keine Anzeige)");
+    // Und die Ausnahme gilt NUR fuer dieses eine Bild, nur lesend.
+    for (m, pfad, soll) in [
+        ("GET", "/api/status", 401),
+        ("GET", "/api/anzeige/ausdruecke", 401),
+        ("POST", "/api/anzeige/einstellung", 401),
+    ] {
+        let r = behandle(&z, &a(m, pfad, "", b"{}"));
+        assert_eq!(r.status, soll, "{m} {pfad}");
+    }
 }
 
 // --- Avatar: Einstellungen und Vorschau (DESIGN, Regel „Avatar-…") ---

@@ -505,6 +505,13 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
         }
         ("POST", "/api/passwort-neu") => return passwort_neu(z, a),
         ("POST", "/api/login") => return login(z, a),
+        // Das **nackte Anzeigebild** auch vor dem Anmelden: die Maske zeigt
+        // das Gesicht (smilez, 25.11.2026). Bewusst nur dieses eine und nur
+        // lesend — es zeigt das Gesicht des Geraets, sonst nichts. Alles
+        // andere (Module, Status, Einstellungen) bleibt hinter der Sitzung.
+        ("GET", p) if p.starts_with("/api/anzeige/bild") => {
+            return anzeige_api(z, a, &p["/api/anzeige/".len()..])
+        }
         _ => {}
     }
     // Ohne Passwort gibt es keinen Inhalt -- auch nicht mit gueltigem Cookie
