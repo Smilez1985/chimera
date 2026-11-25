@@ -223,7 +223,7 @@ impl Api {
     }
 
     pub fn abholen(&self, ab: i64) -> Result<Vec<Value>, String> {
-        let k = json!({"offset": ab, "limit": 10, "timeout": POLL_S, "allowed_updates": ["message"]});
+        let k = json!({"offset": ab, "limit": 10, "timeout": POLL_S, "allowed_updates": ["message", "callback_query"]});
         let r = self.aufrufen("getUpdates", &k, Duration::from_secs(POLL_S + 15))?;
         Ok(r.as_array().cloned().unwrap_or_default())
     }
@@ -231,6 +231,40 @@ impl Api {
     pub fn senden(&self, chat: i64, text: &str) -> Result<(), String> {
         self.aufrufen("sendMessage", &json!({"chat_id": chat, "text": text}), Duration::from_secs(20))
             .map(|_| ())
+    }
+
+    /// Senden **mit Tastatur** (`reply_markup`): Knoepfe unter der Nachricht.
+    ///
+    /// smilez, 25.11.2026: `/model` soll wie im Fork von openclawgotchi ein
+    /// **Menue** sein, keine Textliste. Die Knoepfe tragen nur eine Kennung
+    /// (`callback_data`), keine Nutzlast — was passiert, entscheidet
+    /// `entscheiden_knopf`.
+    pub fn senden_tastatur(&self, chat: i64, text: &str, tastatur: &Value) -> Result<i64, String> {
+        let r = self.aufrufen(
+            "sendMessage",
+            &json!({"chat_id": chat, "text": text, "reply_markup": {"inline_keyboard": tastatur}}),
+            Duration::from_secs(20),
+        )?;
+        Ok(r["message_id"].as_i64().unwrap_or(0))
+    }
+
+    /// Eine Nachricht ersetzen (nach einem Knopfdruck bleibt kein altes Menue
+    /// stehen).
+    pub fn aendern(&self, chat: i64, nachricht: i64, text: &str, tastatur: Option<&Value>) -> Result<(), String> {
+        let mut k = json!({"chat_id": chat, "message_id": nachricht, "text": text});
+        if let Some(t) = tastatur {
+            k["reply_markup"] = json!({"inline_keyboard": t});
+        }
+        self.aufrufen("editMessageText", &k, Duration::from_secs(20)).map(|_| ())
+    }
+
+    /// Auf einen Knopfdruck antworten — sonst dreht der Knopf im Client ewig.
+    pub fn knopf_quittieren(&self, id: &str, text: &str) {
+        let _ = self.aufrufen(
+            "answerCallbackQuery",
+            &json!({"callback_query_id": id, "text": text}),
+            Duration::from_secs(8),
+        );
     }
 
     /// Schreibanzeige. Darf scheitern, ohne zu stoeren.
@@ -287,6 +321,9 @@ pub enum Entscheidung {
     Tailscale(String),
     /// In die Hauptsitzung fragen.
     Fragen(String),
+    /// Ein Knopfdruck, den diese Tuer nicht kennt (alte Nachricht, fremde
+    /// Tastatur). Wird quittiert, aber nicht ausgefuehrt.
+    KnopfUnbekannt,
 }
 
 pub fn entscheiden(erlaubt: &BTreeSet<i64>, e: &Eingang) -> Entscheidung {
@@ -324,6 +361,43 @@ pub fn entscheiden(erlaubt: &BTreeSet<i64>, e: &Eingang) -> Entscheidung {
         }
     }
     Entscheidung::Fragen(e.text.clone())
+}
+
+/// Ein Knopfdruck unter einer Nachricht (inline keyboard).
+#[derive(Debug, PartialEq)]
+pub struct Knopf {
+    pub id: String,
+    pub chat_id: i64,
+    pub nachricht: i64,
+    pub user_id: i64,
+    pub daten: String,
+}
+
+/// Aus einem Roh-Update einen Knopfdruck ziehen, sonst `None`.
+pub fn lesen_knopf(roh: &Value) -> Option<Knopf> {
+    let c = roh.get("callback_query")?;
+    let nachricht = c.get("message")?;
+    Some(Knopf {
+        id: c.get("id")?.as_str()?.to_string(),
+        chat_id: nachricht.get("chat")?.get("id")?.as_i64()?,
+        nachricht: nachricht.get("message_id")?.as_i64()?,
+        user_id: c.get("from").and_then(|f| f.get("id")).and_then(Value::as_i64).unwrap_or(0),
+        daten: c.get("data").and_then(Value::as_str).unwrap_or("").to_string(),
+    })
+}
+
+/// Was ein Knopfdruck bedeutet. Rein und ohne Netz — dieselbe Staffelung wie
+/// `entscheiden`: die Kennung **waehlt** nur, sie traegt keinen Auftrag.
+///
+/// Aufbau der Kennung: `model:<nummer>` oder `model:aus` (keine Wahl).
+pub fn entscheiden_knopf(erlaubt: &BTreeSet<i64>, k: &Knopf) -> Entscheidung {
+    if !erlaubt.contains(&k.user_id) {
+        return Entscheidung::Abweisen;
+    }
+    match k.daten.strip_prefix("model:") {
+        Some(ziel) if !ziel.trim().is_empty() => Entscheidung::Modelle(ziel.trim().to_string()),
+        _ => Entscheidung::KnopfUnbekannt,
+    }
 }
 
 /// Sekunden seit der Epoche. Die Tuer rechnet mit derselben Uhr wie das
@@ -566,6 +640,40 @@ pub fn chat_wahl_ziele(auswahl: &Value) -> Vec<(usize, String, String)> {
 /// `/modell` ohne Argument: was waehlbar ist, was gilt, wie man es setzt.
 /// Spezialmodelle und ungemessene stehen dabei, sind aber nicht waehlbar --
 /// sonst raetselt jemand, wo sein Modell geblieben ist. Rein.
+/// Die Tastatur zu `/model`: ein Knopf je Chat-Modell, je zwei in einer
+/// Reihe, unten „automatisch". Rein und ohne Netz — die Nummern sind
+/// **dieselben** wie in der Textliste (`chat_wahl_text`), sonst waehlte ein
+/// Knopf ein anderes Modell als die Zahl daneben.
+pub fn modell_tastatur(auswahl: &Value) -> Value {
+    let mut reihen: Vec<Value> = Vec::new();
+    let mut zeile: Vec<Value> = Vec::new();
+    let mut nr = 0;
+    if let Some(liste) = auswahl["anbieter"].as_array() {
+        for a in liste {
+            let _id = a["id"].as_str().unwrap_or("");
+            for m in a["chat"].as_array().map(|v| v.as_slice()).unwrap_or(&[]) {
+                let Some(mn) = m["modell"].as_str() else { continue };
+                nr += 1;
+                zeile.push(json!({
+                    "text": format!("{nr}. {mn}"),
+                    "callback_data": format!("model:{nr}"),
+                }));
+                if zeile.len() == 2 {
+                    reihen.push(Value::Array(std::mem::take(&mut zeile)));
+                }
+            }
+        }
+    }
+    if !zeile.is_empty() {
+        reihen.push(Value::Array(zeile));
+    }
+    reihen.push(json!([{
+        "text": "automatisch (keine Wahl)",
+        "callback_data": "model:aus",
+    }]));
+    Value::Array(reihen)
+}
+
 pub fn chat_wahl_text(auswahl: &Value, wahl: &Value) -> String {
     let gilt = wahl_zeile(wahl);
     let wa = wahl.get("anbieter").and_then(Value::as_str).unwrap_or("");
@@ -681,6 +789,9 @@ impl Tuer {
             Entscheidung::Suche => self.suche_befehl(e.chat_id),
             Entscheidung::Frei(arg) => self.frei_befehl(e.chat_id, &arg),
             Entscheidung::Tailscale(arg) => self.tailscale_befehl(e.chat_id, &arg),
+            Entscheidung::KnopfUnbekannt => {
+                antworten(&self.api, e.chat_id, "Diese Tastatur kenne ich nicht mehr.");
+            }
             Entscheidung::Fragen(text) => {
                 self.api.tippt(e.chat_id);
                 // Die Wahl ist ein Zustand der Sitzung (wahl.json): sie geht
@@ -700,9 +811,40 @@ impl Tuer {
         }
     }
 
+    /// Einen Knopfdruck bearbeiten (Menue unter einer Nachricht).
+    pub fn bearbeiten_knopf(&self, k: &Knopf) {
+        match entscheiden_knopf(&self.erlaubt, k) {
+            Entscheidung::Abweisen => {
+                melden(Stufe::Warnung, &format!("Telegram: Absender {} abgewiesen", k.user_id));
+                self.api.knopf_quittieren(&k.id, "Nicht eingetragen.");
+            }
+            Entscheidung::Modelle(ziel) => {
+                // Erst den Knopf quittieren (sonst dreht er im Client weiter),
+                // dann waehlen. Das Ergebnis geht als eigene Nachricht --
+                // `modell_befehl` antwortet selbst und nennt den Grund, wenn
+                // es nicht geht.
+                self.api.knopf_quittieren(&k.id, &format!("Wähle {ziel}"));
+                self.modell_befehl(k.chat_id, &ziel);
+                // Das alte Menue bleibt sonst mit toten Knoepfen stehen.
+                let leer = json!([]);
+                let _ = self.api.aendern(k.chat_id, k.nachricht,
+                                         "Wahl gesetzt. Neue Liste: /model", Some(&leer));
+            }
+            _ => self.api.knopf_quittieren(&k.id, "Diese Tastatur kenne ich nicht mehr."),
+        }
+    }
+
     /// `/model`: Liste zeigen oder eins waehlen. Geschrieben wird `wahl.json`
     /// (Daten des Gateways, 5l) -- die Wahl gilt fuer die naechste Frage.
     fn modell_befehl(&self, chat: i64, arg: &str) {
+        // **Erst sagen, dass es dauert.** Die Liste kommt aus einer
+        // Live-Abfrage der Anbieter (am Pi gemessen: mehrere Sekunden). Bisher
+        // schwieg die Tuer so lange, und es sah aus, als sei nichts angekommen
+        // (Befund smilez, 25.11.2026: „/Modell hat geantwortet, sehr spät").
+        let leise = arg.trim().is_empty();
+        if leise {
+            let _ = self.api.senden(chat, "Hole die Modellliste …");
+        }
         let stand = crate::dienst::Stand::neu();
         let a = crate::dienst::antworten(&json!({"op": "modelle_auswahl"}), &stand);
         if a["ok"] != true {
@@ -717,7 +859,16 @@ impl Tuer {
         };
         let arg = arg.trim();
         if arg.is_empty() {
-            antworten(&self.api, chat, &chat_wahl_text(&a, &wahl(&stand)));
+            // Liste als **Menue** (smilez: „statt als menü" — gemeint war der
+            // Fork von openclawgotchi, wo man das Modell anklickt).
+            let text = chat_wahl_text(&a, &wahl(&stand));
+            let tastatur = modell_tastatur(&a);
+            if tastatur.as_array().map(|r| r.is_empty()).unwrap_or(true) {
+                antworten(&self.api, chat, &text);
+            } else if let Err(e) = self.api.senden_tastatur(chat, &text, &tastatur) {
+                melden(Stufe::Warnung, &format!("Telegram: Menue ging nicht: {e}"));
+                antworten(&self.api, chat, &text);
+            }
             return;
         }
         let mut teile = arg.split_whitespace();
@@ -928,6 +1079,9 @@ pub fn starten(token: &str, erlaubt: BTreeSet<i64>, sitzung: PathBuf) {
                         }
                         if let Some(e) = lesen(&roh) {
                             t1.bearbeiten(&e);
+                        } else if let Some(k) = lesen_knopf(&roh) {
+                            // Knopfdruck unter einem Menue (inline keyboard).
+                            t1.bearbeiten_knopf(&k);
                         }
                     }
                 }
@@ -1135,7 +1289,8 @@ mod tests {
         let roh = &anfragen[0];
         let k: Value = serde_json::from_str(&roh[roh.find("\r\n\r\n").unwrap() + 4..]).unwrap();
         assert_eq!(k["offset"], 9);
-        assert_eq!(k["allowed_updates"], json!(["message"]));
+        // Seit 25.11.2026 auch Knopfdruecke — sonst kaeme kein Menue an.
+        assert_eq!(k["allowed_updates"], json!(["message", "callback_query"]));
     }
 
     #[test]
@@ -1443,5 +1598,87 @@ mod tests {
         antworten(&api, 5, "");
         let anfragen = h.join().unwrap();
         assert!(anfragen[0].contains("keine Antwort"), "{}", anfragen[0]);
+    }
+
+    // --- Modelle als Menue (smilez, 25.11.2026) ---------------------------
+
+    fn auswahl() -> Value {
+        json!({"ok": true, "anbieter": [
+            {"id": "deepseek", "bezeichnung": "DeepSeek", "chat": [
+                {"modell": "deepseek-flash"},
+                {"modell": "deepseek-chat"},
+                {"modell": "deepseek-reasoner"},
+            ], "spezial": [], "unbekannt": []},
+        ]})
+    }
+
+    #[test]
+    fn tastatur_nummern_passen_zur_textliste() {
+        let t = modell_tastatur(&auswahl());
+        let reihen = t.as_array().unwrap();
+        // Drei Modelle: zwei Reihen (2 + 1) und darunter „automatisch".
+        assert_eq!(reihen.len(), 3);
+        let mut flach: Vec<Value> = Vec::new();
+        for r in reihen {
+            if let Some(k) = r.as_array() {
+                flach.extend(k.iter().cloned());
+            }
+        }
+        let knoepfe: Vec<(String, String)> = flach.iter()
+            .filter_map(|k| Some((k["text"].as_str()?.to_string(),
+                                  k["callback_data"].as_str()?.to_string())))
+            .collect();
+        assert_eq!(knoepfe[0].0, "1. deepseek-flash");
+        assert_eq!(knoepfe[0].1, "model:1");
+        assert_eq!(knoepfe[2].0, "3. deepseek-reasoner");
+        assert_eq!(knoepfe[2].1, "model:3");
+        assert_eq!(knoepfe.last().unwrap().1, "model:aus");
+        // Die Textliste muss dieselben Nummern nennen.
+        let text = chat_wahl_text(&auswahl(), &json!({}));
+        assert!(text.contains("1. deepseek-flash"), "{text}");
+        assert!(text.contains("3. deepseek-reasoner"), "{text}");
+    }
+
+    #[test]
+    fn ohne_modelle_bleibt_nur_automatisch() {
+        let t = modell_tastatur(&json!({"ok": true, "anbieter": []}));
+        let reihen = t.as_array().unwrap();
+        assert_eq!(reihen.len(), 1);
+        assert_eq!(reihen[0][0]["callback_data"], json!("model:aus"));
+    }
+
+    fn knopf(user: i64, daten: &str) -> Knopf {
+        Knopf { id: "abc".into(), chat_id: 11, nachricht: 42, user_id: user,
+                daten: daten.into() }
+    }
+
+    #[test]
+    fn knopfdruck_wird_gelesen() {
+        let roh = json!({
+            "update_id": 9,
+            "callback_query": {
+                "id": "xy",
+                "from": {"id": 7},
+                "message": {"message_id": 42, "chat": {"id": 11}},
+                "data": "model:2",
+            }
+        });
+        assert_eq!(lesen_knopf(&roh), Some(Knopf {
+            id: "xy".into(), chat_id: 11, nachricht: 42, user_id: 7,
+            daten: "model:2".into() }));
+        assert_eq!(lesen_knopf(&json!({"message": {}})), None);
+    }
+
+    #[test]
+    fn knopf_entscheidet_nur_nach_liste() {
+        let liste = liste();
+        assert_eq!(entscheiden_knopf(&liste, &knopf(7, "model:3")),
+                   Entscheidung::Modelle("3".into()));
+        assert_eq!(entscheiden_knopf(&liste, &knopf(7, "model:aus")),
+                   Entscheidung::Modelle("aus".into()));
+        // Fremde Kennung, leerer Wert, fremder Absender.
+        assert_eq!(entscheiden_knopf(&liste, &knopf(7, "ssh:rm")), Entscheidung::KnopfUnbekannt);
+        assert_eq!(entscheiden_knopf(&liste, &knopf(7, "model:")), Entscheidung::KnopfUnbekannt);
+        assert_eq!(entscheiden_knopf(&liste, &knopf(99, "model:1")), Entscheidung::Abweisen);
     }
 }
