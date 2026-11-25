@@ -99,6 +99,17 @@ class ChimeraTelegram extends HTMLElement {
     return "";
   }
 
+  /// Nach dem Speichern startet das Gateway von selbst neu (smilez,
+  /// 25.11.2026: „nach Auswahl speichern sollte der benötigte Gateway
+  /// Neustart automatisch stattfinden, geht ja fix … danach sollte die Seite
+  /// neu laden"). Der Neustart kommt vom Gateway; hier wird nur gesagt, dass
+  /// es gleich weitergeht — und dann wirklich neu geladen.
+  _neustartAnkuendigen(r) {
+    if (!r || !r.neustart_noetig) return false;
+    setTimeout(() => { try { location.reload(); } catch (_) {} }, 4000);
+    return true;
+  }
+
   async _laden() {
     const ziel = this.shadowRoot.getElementById("stand");
     try {
@@ -144,7 +155,8 @@ class ChimeraTelegram extends HTMLElement {
       const b = r.bot || {};
       m.className = "klein ja";
       m.textContent = `Angenommen: @${b.username || "?"}${b.name ? " (" + b.name + ")" : ""}.`
-        + (r.neustart_noetig ? " Das Gateway startet die Tür beim nächsten Start — bis dahin bleibt sie zu." : "");
+        + (r.neustart_noetig ? " Das Gateway startet neu — die Seite lädt gleich neu." : "");
+      this._neustartAnkuendigen(r);
       this._laden();
     } catch (e) {
       m.className = "klein fehler";
@@ -159,7 +171,8 @@ class ChimeraTelegram extends HTMLElement {
       const f = this.fehlerText(r);
       if (f) { m.className = "klein fehler"; m.textContent = f; return; }
       m.className = "klein offen";
-      m.textContent = "Eintrag gelöscht. Die Tür ist beim nächsten Start zu.";
+      m.textContent = "Eintrag gelöscht. Das Gateway startet neu — die Seite lädt gleich neu.";
+      this._neustartAnkuendigen(r);
       this._laden();
     } catch (e) {
       m.className = "klein fehler";
@@ -213,7 +226,8 @@ class ChimeraTelegram extends HTMLElement {
       if (f) { m.className = "klein fehler"; m.textContent = f; return; }
       m.className = "klein ja";
       m.textContent = `Gespeichert: ${(r.erlaubt || []).join(", ")}.`
-        + (r.neustart_noetig ? " Wirkt beim nächsten Start des Gateways." : "");
+        + (r.neustart_noetig ? " Das Gateway startet neu — die Seite lädt gleich neu." : "");
+      this._neustartAnkuendigen(r);
       this._laden();
     } catch (e) {
       m.className = "klein fehler";
