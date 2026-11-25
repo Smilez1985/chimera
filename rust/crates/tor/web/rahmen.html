@@ -42,6 +42,14 @@
   .maske input { width: 100%; padding: .6rem; margin: .5rem 0; border-radius: .5rem;
                  border: 1px solid var(--rd); background: var(--fl); color: var(--tx); font: inherit; }
   .fehler { color: var(--fehler); min-height: 1.4em; }
+    /* Das Gesicht der Anmeldemaske (smilez, 25.11.2026). Es braucht einen
+       eigenen, über die ganze Fläche gespannten Rahmen: das Element ist
+       `position:absolute` und klettet an den nächsten **positionierten**
+       Vorfahren — ohne diesen Rahmen klebte es in der Ecke und liess sich
+       nicht ziehen (am 26.11. gesehen). Der Rahmen selbst nimmt keine
+       Klicks an, nur das Gesicht. */
+    #maske-gesicht { position:fixed; inset:0; pointer-events:none; z-index:5; }
+    #maske-gesicht > chimera-anzeige { pointer-events:auto; }
 </style>
 </head>
 <body>
@@ -193,6 +201,7 @@ async function gesichtAufMaske() {
   }
   const g = document.createElement("chimera-anzeige");
   g.setAttribute("schwebend", "");
+  g.style.setProperty("--breite", "170px");
   ziel.appendChild(g);
 }
 window.chimera.maskeZeigen = maskeZeigen;
