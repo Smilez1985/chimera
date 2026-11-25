@@ -4,9 +4,24 @@ Alle nennenswerten Änderungen an diesem Projekt werden hier festgehalten.
 
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung [Semantic Versioning](https://semver.org/lang/de/) — mit
-einer bewussten Abweichung: **ein Versionssprung bricht keine laufende
-Installation.** Was ein Release an bestehenden Installationen ändert,
-erledigt der Installer, nicht der Nutzer (siehe `docs/DESIGN.md`, Abschnitt „Versionierung").
+bewussten Abweichungen (alle in `docs/DESIGN.md` begründet):
+
+1. **Ein Versionssprung bricht keine laufende Installation.** Was ein Release
+   an bestehenden Installationen ändert, erledigt der Installer, nicht der
+   Nutzer (Abschnitt „Versionierung").
+2. **Kein `[Unreleased]`-Block.** Was committet und gepusht ist, gilt als
+   released und steht unter der laufenden Version; was fehlt, steht in
+   `docs/ROADMAP.md` (Abschnitt „Changelog ohne Unreleased").
+3. **Zwei zusätzliche Abschnitte** nach den sechs aus Keep a Changelog:
+   **Bekannte Einschränkungen** (Grenzen, die bewusst so bleiben, bis sie
+   jemand ändert — nicht zu verwechseln mit dem, was auf der ROADMAP offen
+   ist) und **Geprüft** (womit eine Zusage belegt wurde: Messung, Testzahl,
+   Gegenprobe). Beide beantworten Fragen, die der Changelog sonst offen
+   ließe: „darf ich mich darauf verlassen?" und „wo steht der Beleg?".
+
+Je Änderung steht **eine Zeile fett** — was sich für den Nutzer ändert. Was
+darunter folgt, ist der Beleg: Messung, Fundstelle, Testzahl. Kein Ersatz für
+den Commit, aber die Begründung an der Stelle, an der später jemand sucht.
 
 
 ## [0.1.0] — Pre-Alpha, nicht getaggt
@@ -15,9 +30,8 @@ erledigt der Installer, nicht der Nutzer (siehe `docs/DESIGN.md`, Abschnitt „V
 Hardware gelaufen ist. Die Versionsnummer markiert den Stand, nicht ein
 Release.
 
-Alles hier Genannte ist committet und geprüft. **Kein `[Unreleased]`-Block:**
-Was noch nicht fertig ist, steht in `docs/ROADMAP.md`; was im Repo liegt,
-zählt als released (Projektregel, Abweichung von Keep a Changelog).
+Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
+steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
 - **Kanalhinweis und Gesichtsausdruck sind eigene Systemmeldungen** (smilez,
