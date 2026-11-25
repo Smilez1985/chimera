@@ -68,5 +68,22 @@ check("angenommener Token ist kein Fehler",
 check("erlaubte Absender sind kein Fehler",
       f({ status: 200, ok: true, erlaubt: [42] }), "");
 
+// --- Der POST muss einen RUMPF mitnehmen --------------------------------
+// Befund smilez (25.11.2026): „kein JSON Objekt wird ausgegeben". `post()`
+// reichte `{koerper: …}` an `api()` weiter, und `fetch` kennt nur `body` —
+// der Rumpf ging verloren, das Gateway sah einen leeren POST.
+const gesendet = [];
+const proto = klasse.prototype;
+const poster = {
+  api: (pfad, opt) => { gesendet.push({ pfad, opt }); return Promise.resolve({ ok: true }); },
+};
+await proto.post.call(poster, "/api/telegram/token", { token: "1:abc" });
+check("POST schickt einen body", typeof gesendet[0].opt.body, "string");
+check("body ist das JSON des Rumpfs",
+      gesendet[0].opt.body, JSON.stringify({ token: "1:abc" }));
+check("kein wirkungsloses koerper-Feld", "koerper" in gesendet[0].opt, false);
+check("Methode ist POST", gesendet[0].opt.method, "POST");
+
 console.log(`\n  ${pass} ok, ${fail} FAIL`);
 process.exit(fail === 0 ? 0 : 1);
+

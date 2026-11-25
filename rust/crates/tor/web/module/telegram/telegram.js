@@ -68,7 +68,13 @@ class ChimeraTelegram extends HTMLElement {
 
   async post(pfad, koerper) {
     if (!this.api) throw new Error("keine Verbindung zum Gateway");
-    return this.api(pfad, { method: "POST", koerper: koerper || {} });
+    // **`body`, nicht `koerper`** (Befund smilez, 25.11.2026: „kein JSON
+    // Objekt wird ausgegeben"). `api()` in `rahmen.html` reicht die Optionen
+    // an `fetch` weiter; `fetch` kennt nur `body`. Ein Feld `koerper` wird
+    // stillschweigend verworfen — der POST ging also **ohne Rumpf** hinaus und
+    // das Gateway antwortete „kein JSON-Objekt". Deshalb scheiterte jedes
+    // Speichern im Telegram-Reiter, nicht nur der Token.
+    return this.api(pfad, { method: "POST", body: JSON.stringify(koerper || {}) });
   }
 
   /// Die Antwort des Gateways deuten: Meldung oder leerer Text.

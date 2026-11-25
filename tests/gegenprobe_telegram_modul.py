@@ -38,6 +38,11 @@ VERFAELSCHUNGEN = [
         "    if (r.ok === false || r.fehler) return r.fehler || \"Das Gateway hat abgelehnt.\";",
         '    if (false) return r.fehler || "";',
     ),
+    (
+        "der POST-Rumpf geht verloren (koerper statt body)",
+        '    return this.api(pfad, { method: "POST", body: JSON.stringify(koerper || {}) });',
+        '    return this.api(pfad, { method: "POST", koerper: koerper || {} });',
+    ),
 ]
 
 
