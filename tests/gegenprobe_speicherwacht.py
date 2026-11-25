@@ -35,14 +35,21 @@ VERFAELSCHUNGEN = [
     (
         "speicher ist kein harter Zustand",
         "src/chimera/agent/face.py",
-        'HARD_STATES = {"verwirrt", "fehler", "speicher"}',
-        'HARD_STATES = {"verwirrt", "fehler"}',
+        'HARD_STATES = {"verwirrt", "fehler", "speicher", "heiss"}',
+        'HARD_STATES = {"verwirrt", "fehler", "heiss"}',
     ),
     (
         "unmessbar gilt als Alarm",
         "src/chimera/app.py",
         "    if mb is None:\n        return (None if not war else \"speicher\", war)",
         "    if mb is None:\n        return (\"speicher\", True)",
+    ),
+    # Hitzewacht: schon die Vorstufe wird als Zustand gemeldet.
+    (
+        "Hitze gilt schon ab 70 °C als kritisch",
+        "src/chimera/app.py",
+        "    if celsius >= HITZE_KRITISCH_C:",
+        "    if celsius >= HITZE_FREI_C:",
     ),
 ]
 
