@@ -521,6 +521,11 @@ class Avatar:
             "frisuren": list(FRISUREN),
             "kontrast_max": KONTRAST_MAX,
             "vorschau_sekunden": VORSCHAU_SEKUNDEN,
+            # Ruhezeit vor einem Idle-Filler (smilez, 25.11.2026): der Nutzer
+            # stellt sie im Avatar-Reiter ein, gelesen wird sie bei jedem Takt.
+            "filler_ruhe_min_minuten": self.get_filler_ruhe()[0],
+            "filler_ruhe_max_minuten": self.get_filler_ruhe()[1],
+            "filler_ruhe_grenze": [FILLER_MIN_GRENZE, FILLER_MAX_GRENZE],
             "pfad": str(self.pfad),
             "hinweise": list(self._hinweise),
         }

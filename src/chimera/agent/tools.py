@@ -569,6 +569,17 @@ class Toolbox:
         ), self._mood_entfernen)
 
         self.add(ToolSpec(
+            "ruhezeit",
+            "Die Ruhezeit vor einer Idle-Animation setzen (Kaffee, Joint, "
+            "Bong). Ohne Angabe wird die jetzige genannt. Erlaubt sind "
+            "1 bis 120 Minuten; die Ablage ordnet, wenn 'von' größer als "
+            "'bis' ist. Der Nutzer kann dasselbe im Avatar-Reiter einstellen.",
+            {"von": "kürzeste Ruhe in Minuten (leer = nur zeigen)",
+             "bis": "längste Ruhe in Minuten (leer = wie 'von')"},
+            (),
+        ), self._ruhezeit)
+
+        self.add(ToolSpec(
             "set_face",
             "Den Gesichtsausdruck setzen. Entweder ein bekannter "
             "Mood-Name oder eine Mischung wie 'CHILL+ROCK'. Wie lange er "
@@ -692,6 +703,38 @@ class Toolbox:
             return f"Nicht geloescht: {exc}"
         return (f"Geloescht: {weg} ({len(self.face.moods)} Ausdruecke "
                 "bleiben).")
+
+    def _ruhezeit(self, von: str = "", bis: str = "") -> str:
+        """Die Ruhezeit vor einem Idle-Filler lesen oder setzen.
+
+        Der Weg ist derselbe wie im Avatar-Reiter: die Ablage (`state.rt`),
+        Feld `filler_ruhe_min_minuten` / `..._max_minuten`. Kein zweiter
+        Speicher — sonst haetten Zuruf und Oberflaeche verschiedene Zahlen.
+        """
+        rt = getattr(getattr(self.face, "state", None), "rt", None) if self.face else None
+        if rt is None or not hasattr(rt, "get_filler_ruhe"):
+            return "Keine Einstellungsablage — das Gesicht ist nicht aufgesetzt."
+        lo_jetzt, hi_jetzt = rt.get_filler_ruhe()
+        roh_von = str(von).strip()
+        if not roh_von:
+            return (f"Ruhezeit vor einem Filler: {lo_jetzt} bis {hi_jetzt} Minuten "
+                    f"(erlaubt 1 bis 120).")
+        zahlen = []
+        for text in (roh_von, str(bis).strip() or roh_von):
+            try:
+                zahlen.append(int(float(text.replace(",", "."))))
+            except ValueError:
+                return (f"{text!r} ist keine Zahl in Minuten — nichts geändert. "
+                        f"Es gilt weiter {lo_jetzt} bis {hi_jetzt}.")
+        lo, hi = sorted(zahlen)
+        ok1, meldung = rt.setzen("filler_ruhe_min_minuten", lo)
+        if not ok1:
+            return f"Nicht gesetzt: {meldung}"
+        ok2, meldung = rt.setzen("filler_ruhe_max_minuten", hi)
+        if not ok2:
+            return f"Nicht gesetzt: {meldung}"
+        lo, hi = rt.get_filler_ruhe()
+        return f"Ruhezeit gesetzt: {lo} bis {hi} Minuten."
 
     def _set_face(self, mood: str, hard: str = "", dauer: str = "") -> str:
         """Den Ausdruck setzen — das ist `FACE:` aus openclawgotchi.
