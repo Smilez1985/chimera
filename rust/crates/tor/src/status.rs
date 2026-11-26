@@ -130,6 +130,19 @@ pub fn speicher_mib(text: &str) -> Option<(u64, u64)> {
     Some((gesamt / 1024, frei / 1024))
 }
 
+/// `/proc/meminfo`: (Swap gesamt, Swap frei) in MiB. `None`, wenn es kein Swap gibt.
+pub fn swap_mib(text: &str) -> Option<(u64, u64)> {
+    let feld = |name: &str| -> Option<u64> {
+        let z = text.lines().find(|l| l.starts_with(name))?;
+        z.split_whitespace().nth(1)?.parse::<u64>().ok()
+    };
+    let (g, f) = (feld("SwapTotal:")?, feld("SwapFree:")?);
+    if g == 0 {
+        return None; // kein Swap eingerichtet
+    }
+    Some((g / 1024, f / 1024))
+}
+
 /// `/proc/meminfo`: wie viel RAM in tmpfs/RAM-Disk steckt (Feld `Shmem`), in MiB.
 ///
 /// **Warum das eine eigene Zeile braucht** (smilez, 25.11.2026): `belegt`
@@ -446,7 +459,13 @@ impl Sonde for Arbeitsspeicher {
                     // Die RAM-Disk getrennt ausweisen: ihre Seiten zaehlen in
                     // `belegt` mit, gehoeren aber keinem Prozess.
                     let disk = shmem_mib(&text).unwrap_or(0);
-                    let prozesse = gesamt.saturating_sub(frei).saturating_sub(disk);
+                    // **Swap rausrechnen** (smilez, 26.11.2026): ausgelagerte
+                    // Seiten sind kein freier Speicher. Ohne diesen Abzug zeigt
+                    // die Zeile Ruhe, waehrend das Geraet schon kriecht.
+                    let (swap_g, swap_f) = swap_mib(&text).unwrap_or((0, 0));
+                    let ausgelagert = swap_g.saturating_sub(swap_f);
+                    let ehrlich_frei = frei.saturating_sub(ausgelagert);
+                    let prozesse = gesamt.saturating_sub(ehrlich_frei).saturating_sub(disk);
                     let p = prozesse as f64 / gesamt as f64 * 100.0;
                     let mut zeilen = vec![Zeile {
                         id: "speicher".into(),
@@ -473,6 +492,24 @@ impl Sonde for Arbeitsspeicher {
                             einheit: "MiB",
                             anteil: Some(pd),
                             stufe: stufe_aus_anteil(pd, 40.0, 60.0),
+                        });
+                    }
+                    if let Some((g, f)) = swap_mib(&text) {
+                        let belegt = g.saturating_sub(f);
+                        let ps = belegt as f64 / g as f64 * 100.0;
+                        zeilen.push(Zeile {
+                            id: "swap".into(),
+                            gruppe: "Speicher",
+                            titel: "Swap (ausgelagert)".into(),
+                            text: format!(
+                                "{} von {} belegt ({ps:.0} %) -- zaehlt nicht als frei",
+                                fmt_mib(belegt),
+                                fmt_mib(g)
+                            ),
+                            wert: Some(belegt as f64),
+                            einheit: "MiB",
+                            anteil: Some(ps),
+                            stufe: stufe_aus_anteil(ps, 30.0, 60.0),
                         });
                     }
                     zeilen
@@ -900,5 +937,26 @@ mod tests {
         let v = messen(&Kontext { wurzel: Path::new("/"), mit_befehlen: false });
         assert!(v["zeilen"].as_array().unwrap().len() >= DIENSTE.len());
         assert!(v["zeilen"].as_array().unwrap().iter().any(|z| z["id"] == "speicher" && z["wert"].is_number()));
+    }
+
+    #[test]
+    fn swap_zaehlt_nicht_als_frei() {
+        // smilez, 26.11.2026: der Swap muss in der Anzeige rausgerechnet werden.
+        let d = tmp("swap");
+        // 1 GiB gesamt, 512 MiB verfuegbar, 200 MiB davon ausgelagert, kein tmpfs.
+        std::fs::write(
+            d.join("proc/meminfo"),
+            "MemTotal: 1048576 kB\nMemAvailable: 524288 kB\nSwapTotal: 409600 kB\nSwapFree: 204800 kB\n",
+        )
+        .unwrap();
+        assert_eq!(swap_mib("SwapTotal: 409600 kB\nSwapFree: 204800 kB\n"), Some((400, 200)));
+        assert_eq!(swap_mib("SwapTotal: 0 kB\nSwapFree: 0 kB\n"), None);
+        let z = Arbeitsspeicher.messen(&ctx(&d));
+        // Ehrlich frei = 512 - 200 = 312 -> belegt 712 MiB
+        assert_eq!(z[0].wert, Some(712.0));
+        assert!(z.iter().any(|x| x.id == "swap"), "Swap-Zeile fehlt");
+        let sw = z.iter().find(|x| x.id == "swap").unwrap();
+        assert_eq!(sw.wert, Some(200.0));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
