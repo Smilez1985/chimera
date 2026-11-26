@@ -34,10 +34,9 @@ from PIL import Image, ImageDraw, ImageEnhance
 
 log = logging.getLogger(__name__)
 
-try:
-    import numpy as np
-except ImportError:          # nur fuer die Helligkeitsanpassung gebraucht
-    np = None
+# numpy wird hier **nicht** mehr gebraucht (26.11.2026): der Partikelpuffer ist
+# eine Liste, die Helligkeit rechnet PIL. Damit faellt `import numpy` und mit
+# ihm ~14 MB RSS aus dem Agenten (gemessen: python leer 7 MB, mit numpy 21 MB).
 
 from ..mood.draw import validate_shapes  # noqa: F401  (Formen zeichnen, s.u.)
 
@@ -300,14 +299,21 @@ def lerp_color(c1, c2, t):
 # Partikel-System (NumPy-vektorisiert)
 # ============================================================
 class ParticleSystem:
-    """Vektorisiertes Partikel-System mit NumPy Arrays."""
+    """Partikel als **Liste** statt NumPy-Feld.
+
+    Befund smilez 26.11.2026: der Agent trug 50 MB RSS, davon ~14 MB allein
+    `import numpy` — fuer einen Puffer mit sechs Spalten und hoechstens 30
+    Zeilen (gemessen: python leer 7 MB, mit numpy 21 MB). Die Vektorisierung
+    spart hier nichts: 30 Partikel je Bild sind ein Rundgang durch eine Liste.
+    """
 
     def __init__(self, max_particles=30):
         self.max = max_particles
         # Spalten: x, y, vx, vy, life, type_id
         # type_id: 0=note, 1=zzz, 2=exclamation, 3=heart, 4=star,
         #          5=smoke, 6=sweat, 7=stink, 8=puff, 9=drop
-        self.data = np.zeros((0, 6), dtype=np.float32)
+        # je Partikel: [x, y, vx, vy, life, type_id]
+        self.data: list[list[float]] = []
         self.colors = []
 
     def spawn(self, x, y, p_type, color):
@@ -354,8 +360,7 @@ class ParticleSystem:
             vy = random.uniform(-2.5, -1)
             life = random.randint(30, 60)
 
-        new = np.array([[x, y, vx, vy, life, tid]], dtype=np.float32)
-        self.data = np.vstack([self.data, new]) if len(self.data) > 0 else new
+        self.data.append([float(x), float(y), float(vx), float(vy), float(life), float(tid)])
         self.colors.append(color)
 
     def update(self):
@@ -364,18 +369,17 @@ class ParticleSystem:
             return
         # Schwerkraft - nur fuer Tropfen. Alles andere steigt auf oder
         # treibt; ein verschuetteter Schluck faellt.
-        faellt = self.data[:, 5] == 9
-        if faellt.any():
-            self.data[faellt, 3] += 0.35
-
-        # Position updaten
-        self.data[:, 0] += self.data[:, 2]  # x += vx
-        self.data[:, 1] += self.data[:, 3]  # y += vy
-        self.data[:, 4] -= 1                 # life -= 1
-        # Tote entfernen
-        alive = self.data[:, 4] > 0
-        self.data = self.data[alive]
-        self.colors = [c for c, a in zip(self.colors, alive) if a]
+        for p in self.data:
+            if int(p[5]) == 9:
+                p[3] += 0.35
+            p[0] += p[2]      # x += vx
+            p[1] += p[3]      # y += vy
+            p[4] -= 1         # life -= 1
+        # Tote entfernen — Farbe wandert mit, sonst passen Liste und Farben
+        # nach dem ersten Tod nicht mehr zusammen.
+        lebend = [(p, c) for p, c in zip(self.data, self.colors) if p[4] > 0]
+        self.data = [p for p, _ in lebend]
+        self.colors = [c for _, c in lebend]
 
     def draw(self, draw_ctx):
         """Zeichnet alle Partikel."""
