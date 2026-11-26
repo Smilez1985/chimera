@@ -234,6 +234,27 @@ class Chimera:
         from .bot.telegram import from_env
         return from_env(self.session, on_state=self._on_state)
 
+    def _led_stand(self) -> list[float]:
+        """Die drei Tastgrade der LED, wie sie **jetzt** am Panel stehen.
+
+        Gelesen aus dem Panel (``SoftPWM.tastgrad``), nicht gerechnet: nur so
+        ist „die LED zeigt das" eine Messung und keine Behauptung. Ein Panel
+        ohne LED liefert eine leere Liste.
+        """
+        # Das Panel haengt am **Renderer** (er zeichnet darauf); `self.panel`
+        # kann None sein, wenn der Dienst ohne eigene Anzeige aufgebaut wurde.
+        panel = self.panel or getattr(self.renderer, "panel", None)
+        kanaele = getattr(panel, "_led", None)
+        if not kanaele:
+            return []
+        try:
+            # `_led` ist ein **dict** (Kanal -> SoftPWM); über die Werte gehen,
+            # nicht über die Schlüssel (am Pi: Liste blieb leer, 26.11.).
+            werte = kanaele.values() if hasattr(kanaele, "values") else kanaele
+            return [round(float(k.tastgrad), 1) for k in werte]
+        except Exception:                             # noqa: BLE001
+            return []
+
     def _led_melden(self, zustand: str, sekunden: float = 3.0, *,
                     quelle: str = "", muster: str = "") -> bool:
         """Einen Installer-Ausgang auf die LED legen.
@@ -853,6 +874,7 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     # Und die LED (Operation "led"): Damit meldet der Installer auch dann
     # seinen Ausgang, wenn er den Dienst gar nicht angehalten hat.
     session.led_melden = chi._led_melden
+    session.led_stand = chi._led_stand
     # Die Taste, wenn das Panel eine hat (Whisplay). Ein Panel ohne Taste
     # hat die Methode nicht -- dann gibt es nichts zu verdrahten.
     if panel is not None and hasattr(panel, "bei_taste"):
