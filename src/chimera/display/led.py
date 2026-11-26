@@ -165,10 +165,9 @@ def morse_name(name: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
     bleibt nichts übrig, ist das ein Fehler mit Namen.
     """
     roh = str(name or "").strip().upper()
-    # Der Morsecode lebt vom Abstand: ein Unterstrich trennt **Woerter** (7
-    # Einheiten), nicht Buchstaben. "kernel_panik" wird damit zu zwei Woertern
-    # mit Wortpause — sonst klebte L und P wie ein Zeichen aneinander.
-    roh = roh.replace("_", " ")
+    # Den Unterstrich behandelt morse_schritte (eine Stelle) — hier nicht
+    # noch einmal, sonst haette die Zusage zwei Waechter und eine Mutation
+    # an einem von beiden bliebe gruen (am 26.11. genau so passiert).
     buchstaben = "".join(b for b in roh if b in MORSE or b == " ")
     if not buchstaben.strip():
         raise KeyError(f"{name!r} enthält kein Morsezeichen")
