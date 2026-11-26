@@ -461,6 +461,12 @@ pub trait System {
     /// Wie oft eine Reparatur fuer diesen Gegenstand in der letzten Stunde nichts bewirkt hat.
     fn fehlversuche(&self, schluessel: &str) -> u32;
     fn fehlversuch_merken(&self, schluessel: &str);
+    /// Die letzten Kernel-Zeilen (`journalctl -k`). Vorgabe: leer -- ein Test
+    /// soll nicht das Journal des laufenden Systems lesen.
+    fn kern_journal(&self, n: usize) -> Vec<String> {
+        let _ = n;
+        Vec::new()
+    }
     /// Wo `/proc` liegt. Vorgabe: das echte. Tests setzen einen nachgebauten Baum,
     /// damit die Verbrauchermessung nichts vom laufenden System liest.
     fn proc_wurzel(&self) -> std::path::PathBuf {
@@ -558,6 +564,12 @@ const FRIST_PAKETE: Duration = Duration::from_secs(600);
 pub struct Echt;
 
 impl System for Echt {
+    fn kern_journal(&self, n: usize) -> Vec<String> {
+        let n = n.to_string();
+        befehl("journalctl", &["-k", "-n", &n, "--no-pager", "-o", "cat"], FRIST)
+            .map(|(_, t)| t.lines().map(String::from).collect())
+            .unwrap_or_default()
+    }
     fn zustand(&self, unit: &str) -> Option<UnitZustand> {
         let (ok, aus) = befehl("systemctl", &["show", unit, "-p", EIGENSCHAFTEN], FRIST)?;
         if !ok && aus.trim().is_empty() {
@@ -901,6 +913,66 @@ impl Pruefung for Sockets {
     }
 }
 
+/// OOM-Kill und Kernel Panic aus dem Kernel-Protokoll.
+///
+/// smilez, 26.11.2026: *"oom, Kernel Panik"* sollen sichtbar werden -- ein
+/// Prozess, den der OOM-Killer geholt hat, ist ein Befund und kein Rauschen.
+pub struct Kernel;
+
+/// Die Muster, nach denen gesucht wird. Kurz und wortgleich: ein Muster, das
+/// zu viel trifft, meldet jeden zweiten Tag Alarm.
+pub const KERNEL_MUSTER: &[(&str, &str)] = &[
+    ("kernel.oom", "out of memory: killed process"),
+    ("kernel.panik", "kernel panic"),
+];
+
+impl Pruefung for Kernel {
+    fn bereich(&self) -> &'static str {
+        "kernel"
+    }
+    fn pruefen(&self, sys: &dyn System) -> Vec<Befund> {
+        let zeilen = sys.kern_journal(200);
+        let mut raus = Vec::new();
+        for (code, muster) in KERNEL_MUSTER {
+            if let Some(zeile) = zeilen
+                .iter()
+                .rev()
+                .find(|z| z.to_lowercase().contains(muster))
+            {
+                let (titel, weg) = if *code == "kernel.oom" {
+                    (
+                        "Der OOM-Killer hat einen Prozess beendet",
+                        "Speicherverbrauch ansehen (ps); den groessten Verbraucher pruefen;                          Modelle oder Dienste verkleinern.",
+                    )
+                } else {
+                    (
+                        "Der Kernel ist abgestuerzt (Panic)",
+                        "Protokoll sichern (journalctl -k) und das Geraet neu starten;                          Ursache im Kernel-Log suchen.",
+                    )
+                };
+                raus.push(Befund::problem(
+                    Schwere::Error,
+                    "kernel",
+                    code,
+                    "journalctl -k",
+                    titel,
+                    Ursache::neu(titel, zeile, weg),
+                    None,
+                ));
+            }
+        }
+        if raus.is_empty() {
+            raus.push(Befund::gut(
+                "kernel",
+                "kernel.ok",
+                "journalctl -k",
+                "Kein OOM-Kill und keine Panic im Kernel-Protokoll",
+            ));
+        }
+        raus
+    }
+}
+
 pub struct Speicher;
 
 impl Pruefung for Speicher {
@@ -1068,6 +1140,7 @@ pub fn pruefungen() -> Vec<Box<dyn Pruefung>> {
         Box::new(Gescheitert),
         Box::new(Karte::aus_umgebung()),
         Box::new(Speicher),
+        Box::new(Kernel),
         Box::new(Netz),
     ]
 }
@@ -1612,6 +1685,8 @@ mod tests {
         platz: HashMap<String, u64>,
         /// Wurzel fuer die Verbrauchermessung (None: echtes /proc).
         proc: Option<std::path::PathBuf>,
+        /// Kernel-Protokoll fuer `kern_journal` (leer: nichts).
+        kern: Vec<String>,
     }
 
     impl Spiel {
@@ -1636,6 +1711,9 @@ mod tests {
     }
 
     impl System for Spiel {
+        fn kern_journal(&self, n: usize) -> Vec<String> {
+            self.kern.iter().take(n).cloned().collect()
+        }
         fn proc_wurzel(&self) -> std::path::PathBuf {
             self.proc.clone().unwrap_or_else(|| std::path::PathBuf::from("/proc"))
         }
@@ -2502,7 +2580,7 @@ mod tests {
 
     #[test]
     fn knapper_speicher_nennt_den_groessten_verbraucher() {
-        // smilez, 26.11.2026: der Befund soll sagen, WER den Speicher haelt —
+        // smilez, 26.11.2026: der Befund soll sagen, WER den Speicher haelt --
         // und den Vorschlag nennen, aber nicht ausfuehren.
         let d = std::env::temp_dir().join(format!("chimera-swv-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -2537,5 +2615,32 @@ mod tests {
         sp.mb = Some(400);
         let f = Speicher.pruefen(&sp);
         assert!(f.iter().all(|x| x.code != "speicher.knapp"));
+    }
+
+    #[test]
+    fn oom_kill_ist_ein_befund_und_nennt_die_zeile() {
+        let mut sp = Spiel::gesund();
+        sp.kern = vec!["[123.4] Out of memory: Killed process 8123 (python3) total-vm:800000kB".into()];
+        let f = Kernel.pruefen(&sp);
+        let b = f.iter().find(|x| x.code == "kernel.oom").expect("kein OOM-Befund");
+        assert!(matches!(b.schwere, Schwere::Error));
+        assert!(b.ursache.as_ref().unwrap().beleg.contains("Killed process 8123"));
+    }
+
+    #[test]
+    fn kernel_panic_ist_ein_befund() {
+        let mut sp = Spiel::gesund();
+        sp.kern = vec!["[  1.0] Kernel panic - not syncing: VFS: Unable to mount root fs".into()];
+        let f = Kernel.pruefen(&sp);
+        assert!(f.iter().any(|x| x.code == "kernel.panik"));
+    }
+
+    #[test]
+    fn ruhiger_kernel_ergibt_keinen_alarm() {
+        let mut sp = Spiel::gesund();
+        sp.kern = vec!["[  0.1] Linux version 6.6".into()];
+        let f = Kernel.pruefen(&sp);
+        assert!(f.iter().any(|x| x.code == "kernel.ok"));
+        assert!(f.iter().all(|x| x.code != "kernel.oom" && x.code != "kernel.panik"));
     }
 }
