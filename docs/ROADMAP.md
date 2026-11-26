@@ -58,11 +58,14 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   läuft mit `PrivateTmp=yes` — im Namensraum des Dienstes ist `/tmp` **leer**
   (0 Einträge), während es als root 7 Dateien enthält. `/run` dagegen ist
   geteilt (275 reguläre Dateien sichtbar, u. a. `chimera/anzeige.env`).
-  Trotzdem meldet die Wacht „gesichert 0 Dateien" **ohne** Fehlerzeile — der
-  Grund liegt also noch in `sichern()` selbst und ist nicht gemessen.
-  Nächster Schritt: `sichern()` mit einem nachgebauten Baum im Dienst prüfen
-  (Rechte? Symlinks? read_dir?) und dann entscheiden, wo die Sicherung laufen
-  muss — nicht `PrivateTmp=no` setzen, das schwächt die Isolation.
+  Die frühere Meldung „gesichert 0 Dateien" **ohne** Fehlerzeile ist geklärt
+  (27.11.): es war die 10-Minuten-Regel — im Zielordner lagen 371 Dateien von
+  23:50, kopiert wurde nichts, und die Zeile sagte es nicht. Sie lautet jetzt
+  „Sicherung nicht fällig (höchstens alle 10 Minuten)".
+  **Offen bleibt**: im Namensraum des Dienstes ist `/tmp` leer, die Sicherung
+  sieht die dortigen tmpfs-Inhalte also gar nicht. Zu entscheiden ist, wo
+  gesichert werden muss — nicht `PrivateTmp=no` setzen, das schwächt die
+  Isolation.
 - **Zeichenpfad nach Rust** (eigenes Vorhaben, am 26.11. gemessen): der
   Agent hält `numpy` (14 MB RSS samt OpenBLAS) nur für `to_rgb565` in
   `displays/base.py` — 6,46 ms je Bild. Ausgelagert in den Gateway-Prozess
@@ -73,19 +76,18 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   sondern **der ganze Zeichenpfad im Rust-Binary**: dann fällt der Transport
   weg, mit ihm PIL und numpy. Voraussetzung: Bildaufbau (Mood-Felder,
   Partikel, Gesicht) portieren.
-- **Werkzeug `prozess_pausieren` fehlt** (am Pi 26.11. gemessen): die Freigabe
-  kennt nur `web_suche`, `web_abruf`, `ssh`, `run_command`, `tailscale`. Die
-  Wacht baut ihren Vorschlag, kann ihn aber nicht ablegen — sie sagt das laut
-  und schlägt **nichts Falsches** vor (`run_command` wäre ein Freibrief). Es
-  braucht ein eigenes Werkzeug: Freigabe-Eintrag, Ausführung (SIGSTOP) über den
-  Ausführer, und die Ausnahme-Liste (PID 1, `chimera*`, `systemd*`).
 - **RAM-Wächter, eingreifender Teil** (DESIGN, Regel „Speicherwacht"): den
   größten Verbraucher benennen (RSS, Startbefehl), Vorschlag pausieren
   (SIGSTOP) oder beenden, **nur nach Freigabe**; ausgenommen PID 1,
   `chimera.service`, `chimera-tor.service`, `systemd-*`; Warnton, LED rot;
   **vor OOM** geordnet neu starten (tmpfs-Inhalte und Protokolle sichern,
   `sync`, `reboot`), wenn niemand reagiert; alles protokollieren. Mojo
-  liefert den Befund (`mojo.rs:913`), gehandelt wird bisher nicht.
+  liefert den Befund (`mojo.rs:913`).
+  **Stand 27.11.:** das *Pausieren* ist jetzt vollständig verdrahtet
+  (Ausführer → Agenten-Werkzeug `prozess_pausieren`, Freigabe je Ziel,
+  Ausnahmen; `tests/test_prozess_pausieren.py`). **Offen** ist der Rest:
+  „beenden" (SIGTERM/SIGKILL), Warnton, LED rot und der geordnete Neustart
+  vor OOM.
 - **CPU-Hitze wird bei Kritisch ein eigener Mood**: heute nur Überlagerung
   (Lider, Schweiß > 60/70 °C). Bei bedrohlichen Werten soll ein eigener, die
   anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten

@@ -727,8 +727,16 @@ Lesen/JSON, ~24 ms base64, 1,78 ms Rechnung). **Ein Bild über eine Leitung zu
 schicken ist teurer als es zu rechnen** — deshalb bleibt numpy im Agenten, bis
 der ganze Zeichenpfad im Rust-Binary liegt (ROADMAP „Zeichenpfad nach Rust").
 
-**Noch nicht gebaut (ROADMAP):** der eingreifende Teil. Die Zusage steht
-hier, damit sie nicht als Nebenwirkung entsteht:
+**Gebaut und verdrahtet (27.11.2026):** das Pausieren. Der Weg ist
+vollständig — Freigabe je Ziel, Ausnahmen im Ausführer, dann `kill -STOP`
+bzw. `-CONT`; gerufen wird es über das Agenten-Werkzeug `prozess_pausieren`
+(`tests/test_prozess_pausieren.py`, Gegenprobe 4/4 rot). Vorher hing das
+Werkzeug in der Luft: der Ausführer konnte es, die Freigabeliste kannte den
+Namen, aber kein Codepfad führte dorthin.
+
+**Noch nicht gebaut (ROADMAP):** der Rest des eingreifenden Teils — beenden,
+Warnton, LED rot, geordneter Neustart vor OOM. Die Zusage steht hier, damit
+sie nicht als Nebenwirkung entsteht:
 
 - **Erst messen, dann fragen.** Der Wächter nennt den größten Verbraucher
   (RSS, Startbefehl) und schlägt vor: pausieren (SIGSTOP), beenden oder
