@@ -48,6 +48,15 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   antwortet jede Op; `freigabe_setzen` hat den Modus gesetzt und die Wacht
   ihren Vorschlag abgelegt. **Lehre:** vor „das Gegenüber ist kaputt" erst den
   eigenen Client prüfen — dieselbe Klasse wie die 448-ms-Messung.
+- **Sicherung sieht die tmpfs nicht** (gemessen 27.11. 00:28): `chimera-tor`
+  läuft mit `PrivateTmp=yes` — im Namensraum des Dienstes ist `/tmp` **leer**
+  (0 Einträge), während es als root 7 Dateien enthält. `/run` dagegen ist
+  geteilt (275 reguläre Dateien sichtbar, u. a. `chimera/anzeige.env`).
+  Trotzdem meldet die Wacht „gesichert 0 Dateien" **ohne** Fehlerzeile — der
+  Grund liegt also noch in `sichern()` selbst und ist nicht gemessen.
+  Nächster Schritt: `sichern()` mit einem nachgebauten Baum im Dienst prüfen
+  (Rechte? Symlinks? read_dir?) und dann entscheiden, wo die Sicherung laufen
+  muss — nicht `PrivateTmp=no` setzen, das schwächt die Isolation.
 - **Zeichenpfad nach Rust** (eigenes Vorhaben, am 26.11. gemessen): der
   Agent hält `numpy` (14 MB RSS samt OpenBLAS) nur für `to_rgb565` in
   `displays/base.py` — 6,46 ms je Bild. Ausgelagert in den Gateway-Prozess
