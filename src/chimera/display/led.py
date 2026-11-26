@@ -102,6 +102,68 @@ def sos(t_ms: int, farbe: Farbe) -> Farbe:
             return (0, 0, 0)
     return (0, 0, 0)
 
+#: Morse-Tafel (A-Z, 0-9). smilez, 26.11.2026: *„auch sos und das
+#: Morsealphabet"*. Die Tafel steht hier und nicht in einem zweiten Modul --
+#: `sos` war bisher von Hand ausgeschrieben, jetzt ist es ein Morsezeichen
+#: wie jedes andere.
+MORSE: dict[str, str] = {
+    "A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.",
+    "G": "--.", "H": "....", "I": "..", "J": ".---", "K": "-.-", "L": ".-..",
+    "M": "--", "N": "-.", "O": "---", "P": ".--.", "Q": "--.-", "R": ".-.",
+    "S": "...", "T": "-", "U": "..-", "V": "...-", "W": ".--", "X": "-..-",
+    "Y": "-.--", "Z": "--..",
+    "0": "-----", "1": ".----", "2": "..---", "3": "...--", "4": "....-",
+    "5": ".....", "6": "-....", "7": "--...", "8": "---..", "9": "----.",
+}
+
+#: Eine Morse-Einheit in Millisekunden (Punkt). Strich = 3, Pause im Zeichen
+#: = 1, zwischen Zeichen = 3, zwischen Wörtern = 7.
+MORSE_EINHEIT_MS = 200
+
+
+def morse_schritte(text: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
+    """Morsezeichen als Folge ``(an_ms, aus_ms)``. Unbekanntes wirft KeyError.
+
+    Ein Zeichen, das nicht in der Tafel steht, ist ein **Fehler** und kein
+    Grund, es zu verschlucken — sonst sähe ein Tippfehler wie ein anderes
+    Signal aus. Die Wortpause (7 Einheiten) gilt nur **zwischen** Wörtern.
+    """
+    schritte: list[tuple[int, int]] = []
+    woerter = str(text).upper().split()
+    for wi, wort in enumerate(woerter):
+        for bu in wort:
+            if bu not in MORSE:
+                raise KeyError(f"kein Morsezeichen für {bu!r}")
+            zeichen = MORSE[bu]
+            for j, punkt in enumerate(zeichen):
+                an = einheit_ms if punkt == "." else 3 * einheit_ms
+                aus = einheit_ms if j + 1 < len(zeichen) else 3 * einheit_ms
+                schritte.append((an, aus))
+        if schritte and wi + 1 < len(woerter):
+            an, _ = schritte[-1]
+            schritte[-1] = (an, 7 * einheit_ms)
+    return tuple(schritte)
+
+
+def morse(text: str, *, einheit_ms: int = MORSE_EINHEIT_MS) -> Callable[[int, Farbe], Farbe]:
+    """Ein Muster aus einem Text bauen: ``morse("SOS")`` ist das Notzeichen."""
+    schritte = morse_schritte(text, einheit_ms=einheit_ms)
+    gesamt = sum(an + aus for an, aus in schritte) or 1
+
+    def zeichnen(t_ms: int, farbe: Farbe) -> Farbe:
+        t = int(t_ms) % gesamt
+        for an, aus in schritte:
+            if t < an:
+                return farbe
+            t -= an
+            if t < aus:
+                return (0, 0, 0)
+            t -= aus
+        return (0, 0, 0)
+
+    return zeichnen
+
+
 MUSTER: dict[str, Callable[[int, Farbe], Farbe]] = {
     "fest": fest,
     "gedimmt": gedimmt,
@@ -110,7 +172,14 @@ MUSTER: dict[str, Callable[[int, Farbe], Farbe]] = {
     "blink_langsam": blink_langsam,
     "blink_schnell": blink_schnell,
     "atmen": atmen,
+    # `sos` bleibt **unveraendert** (eigene Funktion mit 1,5 s Nachlauf, der
+    # Installer und tests/test_led.py haengen daran). Das Morsezeichen steht
+    # daneben als eigener Name -- gleiche Folge, anderer Takt am Ende.
     "sos": sos,
+    "morse_sos": morse("SOS"),
+    "doppelblitz": morse("I"),
+    "dreifachblitz": morse("S"),
+    "lauflicht": morse("E E"),
 }
 
 # Darstellung je Quelle: (Farbe oder None = Glow des Gesichts, Muster).

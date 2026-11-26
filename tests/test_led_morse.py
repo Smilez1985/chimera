@@ -1,0 +1,78 @@
+"""Morse für die LED: Tafel, Erzeuger, Muster in `led.MUSTER` (smilez, 26.11.2026).
+
+Bestellung: *„auch sos und das Morsealphabet"*. Geprüft wird das **bestehende**
+Modul `display/led.py` — es gibt kein zweites mehr (ein paralleles
+`led_muster.py` habe ich verworfen: es war eine zweite Wahrheit neben einer
+funktionierenden LED-Steuerung).
+
+Aufruf: python3 tests/test_led_morse.py
+Gegenprobe: python3 tests/gegenprobe_led_morse.py
+"""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(os.environ.get("CHIMERA_SRC") or ROOT / "src")))
+
+from chimera.display import led  # noqa: E402
+
+PASS = FAIL = 0
+
+
+def ok(m):
+    global PASS
+    PASS += 1
+    print(f"  ok    {m}")
+
+
+def bad(m):
+    global FAIL
+    FAIL += 1
+    print(f"  FAIL  {m}")
+
+
+def pruefe(ist, soll, was):
+    if ist == soll:
+        ok(f"{was}: {ist!r}")
+    else:
+        bad(f"{was}: {ist!r} (erwartet {soll!r})")
+
+
+ROT = (255, 0, 0)
+e = led.MORSE_EINHEIT_MS
+
+print("=== Tafel und Übersetzung ===")
+pruefe(len(led.MORSE), 36, "A-Z und 0-9")
+pruefe(led.MORSE["S"], "...", "S")
+pruefe(led.MORSE["O"], "---", "O")
+pruefe(led.morse_schritte("E")[0], (e, 3 * e), "Punkt, dann Zeichenpause")
+pruefe(led.morse_schritte("T")[0], (3 * e, 3 * e), "Strich ist drei Einheiten")
+pruefe(led.morse_schritte("I"), ((e, e), (e, 3 * e)), "Pause im Zeichen ist eine Einheit")
+pruefe(led.morse_schritte("E E")[0][1], 7 * e, "zwischen Wörtern sieben Einheiten")
+pruefe(led.morse_schritte("E E")[-1][1], 3 * e, "am Ende bleibt die Zeichenpause")
+try:
+    led.morse_schritte("%")
+    bad("unbekanntes Zeichen wurde verschluckt")
+except KeyError as exc:
+    pruefe("%" in str(exc), True, "unbekanntes Zeichen wird benannt")
+
+print("=== Muster aus Morse ===")
+m = led.morse("SOS")
+pruefe(m(0, ROT), ROT, "am Anfang an")
+pruefe(m(250, ROT), (0, 0, 0), "in der ersten Pause aus")
+pruefe(callable(led.MUSTER["morse_sos"]), True, "morse_sos steht in MUSTER")
+pruefe("doppelblitz" in led.MUSTER and "dreifachblitz" in led.MUSTER, True,
+       "Doppel- und Dreifachblitz sind Muster")
+# Jedem vorhandenen Muster dieselbe Signatur: (t_ms, farbe) -> Farbe.
+for name, f in led.MUSTER.items():
+    farbe = f(0, ROT)
+    pruefe(isinstance(farbe, tuple) and len(farbe) == 3, True, f"{name}: liefert eine Farbe")
+
+print("=== Das alte sos bleibt unberührt ===")
+pruefe(led.MUSTER["sos"] is led.sos, True, "sos ist weiter die eigene Funktion")
+
+print(f"\n  {PASS} ok, {FAIL} FAIL")
+sys.exit(0 if FAIL == 0 else 1)
