@@ -118,7 +118,7 @@ def main() -> int:
                  '                Ok(_) => return antwort_fehler("nicht_freigegeben",\n'
                  '                    "prozess_pausieren ist fuer dieses Ziel nicht freigegeben -- es wird nichts getan."),',
                  '                Ok(_) => {}',
-                 "Ablehnung heisst 'nicht_freigegeben'", ziel)
+                 "Ablehnung nicht erkannt", ziel)
 
         # G2: Die Ausnahme fuer Chimera selbst faellt weg.
         mutation("chimera-ausnahme",

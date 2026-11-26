@@ -34,6 +34,25 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`prozess_pausieren` hat endlich einen Aufrufer** (Befund 27.11.2026). Der
+  Ausführer konnte die Operation seit dem 26.11. (`pausieren`, Freigabe je
+  Ziel, Ausnahmen, `kill -STOP`/`-CONT`), die Freigabeliste kannte den Namen,
+  die Speicherwacht baute einen Vorschlag — **gerufen hat es niemand**: kein
+  Codepfad führte zu dieser Operation, das Werkzeug hing in der Luft
+  („gebaut ist erst, wenn verdrahtet ist"). Jetzt gibt es das Agenten-Werkzeug
+  `prozess_pausieren` (Ziel `pid:NNN`, `fortsetzen` ja/nein). Ohne
+  angenommenen Vorschlag antwortet der Ausführer `nicht_freigegeben` — das ist
+  der Normalfall, kein Fehler.
+  Beleg: `tests/test_prozess_pausieren.py` 18 ok (gegen den **laufenden**
+  Ausführer, nicht gegen eine nachgebaute Prüfung): Freigabe je Ziel,
+  Ausnahmen (`chimera*`, `systemd*`) auch **mit** Freigabe, Zielformat
+  (`ziel_fehlt`, `ziel_ungueltig`, nackte Zahl, `prozess_weg`), und `-CONT`
+  so geschützt wie `-STOP`. Ob ein Prozess wirklich steht, wird an seiner
+  Arbeit gemessen (ein Kindprozess schreibt im Takt), nicht am Rückgabetext.
+  Unter PRoot kommt `SIGSTOP` nicht an — das erkennt der Test an einer Probe
+  und zählt die Wirkung als „nicht messbar" (am Pi läuft dieselbe Prüfung
+  vollständig). `tests/gegenprobe_prozess_pausieren.py` 4/4 rot: jede der vier
+  Zusagen einzeln aus dem Quelltext entfernt und neu gebaut.
 - **Werkzeug `prozess_pausieren`** (smilez 26.11.2026: *„invasive Eingriffe nur
   auf Rückfrage und Freigabe durch HITL"*). Der Ausführer nimmt `ziel: "pid:NNN"`
   und optional `fortsetzen=true` (SIGCONT). Reihenfolge: **Freigabe fragen →
@@ -2166,6 +2185,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Sitzungs-Socket beantwortet einen Fehler in einer Brücke, statt die
+  Verbindung zu töten** (gefunden 27.11.2026 beim Testlauf). Die LED-Brücke
+  nimmt seit dem 26.11. auch Quelle und Muster an; die Test-Attrappe hatte die
+  alte Signatur. Der `TypeError` lief aus der Auftrags-Kette heraus — gefangen
+  wurde nur `OSError` —, der Client bekam **keine** Antwort und hielt den
+  Dienst für tot (der Test brach mit `'NoneType'` ab, statt den Grund zu
+  nennen). Jetzt fängt die Kette jeden Fehler, protokolliert ihn und antwortet
+  `"<op>" scheiterte: <Typ>: <Text>`.
+  Beleg: `tests/test_sitzung_socket.py` 46 ok.
+- **Sieben Testdateien waren seit dem 25.11. rot, ohne dass der Code kaputt
+  war** (CI-Lauf 45912631118, der erste Push seit 55 Commits). Vier Dateien
+  schrieben die Zahl der Ausdrücke mit **43** fest — seit dem 25.11. sind es
+  **46** (`THINKING`, `SPEICHER`, `HITZE`); zwei Stellen erwarteten für
+  `denkt` noch `CURIOUS`, obwohl laut Entscheidung vom 25.11. `THINKING` mit
+  Denkblase gezeigt wird. Die Zahl kommt jetzt aus
+  `data/moods-builtin.json`, geprüft wird, dass beim Laden kein Eintrag
+  verloren geht und die zugesagten Namen vorhanden sind.
+  Beleg: alle `tests/test_*.py` grün (0 rot), `tools/check-globals.py` sauber.
 - **Der Reiter „Telegram“ meldete einen abgelehnten Token als Erfolg** (Befund
   smilez 25.11.: *„ich trage den token richtig ein, es passiert nix … kommt
   nur @?“*): `api()` in `rahmen.html` wirft bei einem HTTP-Fehler **nicht**,
