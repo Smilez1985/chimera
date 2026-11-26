@@ -40,7 +40,16 @@ use std::io::Write;
 /// Werkzeuge, die freigegeben werden koennen. **Geschlossen**: was hier nicht
 /// steht, laesst sich nicht freigeben. Neue Werkzeuge kommen mit ihrem
 /// Aufrufer dazu, nicht auf Verdacht.
-pub const WERKZEUGE: &[&str] = &["web_suche", "web_abruf", "ssh", "run_command", "tailscale"];
+pub const WERKZEUGE: &[&str] = &[
+    "web_suche",
+    "web_abruf",
+    "ssh",
+    "run_command",
+    "tailscale",
+    // Pausieren eines Prozesses bei Speichernot (smilez, 26.11.2026). Wirkung
+    // nur nach Freigabe; die Ausnahmen prueft der Ausfuehrer selbst.
+    "prozess_pausieren",
+];
 
 /// Die drei Modi, in denen ein Werkzeug laufen kann. **Geschlossen**: ein
 /// unbekannter Modus wird abgelehnt, nicht auf die vorsichtige Seite gebogen --
