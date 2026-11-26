@@ -620,6 +620,29 @@ fn main() -> ExitCode {
             print!("{}", modul_vorlage::VARIABLEN_MD);
             ExitCode::SUCCESS
         }
+        // Nur zum Belegen: sichert /run und /tmp und sagt, was bewegt wurde.
+        // Schreibt NICHTS ausserhalb des Ziels und aendert keinen Dienst.
+        Some("--wacht-probe") => {
+            let ziel = args
+                .get(1)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/var/lib/chimera/sicherung"));
+            let quellen = vec![PathBuf::from("/run"), PathBuf::from("/tmp")];
+            match speicherwacht::sichern(&quellen, &ziel) {
+                Ok(getan) => {
+                    for s in &getan {
+                        println!("{}", speicherwacht::protokoll_zeile(s));
+                    }
+                    let bytes: u64 = getan.iter().map(|s| s.bytes).sum();
+                    println!("Sicherung: {} Dateien, {} Bytes, Ziel {}", getan.len(), bytes, ziel.display());
+                    ExitCode::SUCCESS
+                }
+                Err(f) => {
+                    melden(Stufe::Fehler, &format!("Sicherung gescheitert: {f}"));
+                    ExitCode::from(2)
+                }
+            }
+        }
         Some("--module-pruefen") => match args.get(1) {
             None => {
                 melden(Stufe::Fehler, "--module-pruefen braucht ein Verzeichnis.");
