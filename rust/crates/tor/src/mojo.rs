@@ -575,6 +575,21 @@ impl System for Echt {
         Some(roh as f64 / 1000.0)
     }
     fn kern_journal(&self, n: usize) -> Vec<String> {
+        // **dmesg, nicht journalctl -k** (am Pi gemessen, 26.11.): journald
+        // sammelt dort keine Kernel-Zeilen (`journalctl -k` = 1 Zeile), dmesg
+        // liefert 391. `kernel.dmesg_restrict` steht auf 0, der Dienst darf
+        // also selbst lesen -- kein root, kein Umweg ueber /dev/kmsg.
+        if let Some((ok, t)) = befehl("dmesg", &["--color=never"], FRIST) {
+            if !ok {
+                // dmesg abgelehnt (Rechte): dann der Rueckfall unten.
+            } else {
+            let zeilen: Vec<String> = t.lines().rev().take(n).map(String::from).collect();
+            if !zeilen.is_empty() {
+                return zeilen.into_iter().rev().collect();
+            }
+            }
+        }
+        // Rueckfall: wo dmesg fehlt, kann journald die Quelle sein.
         let n = n.to_string();
         befehl("journalctl", &["-k", "-n", &n, "--no-pager", "-o", "cat"], FRIST)
             .map(|(_, t)| t.lines().map(String::from).collect())
