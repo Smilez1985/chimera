@@ -324,7 +324,15 @@ class LedVerwalter:
         if g is None:
             return MUSTER["gedimmt"](jetzt_ms, glow)
         basis = g.inhalt if g.inhalt is not None else glow
-        return MUSTER.get(g.muster, fest)(jetzt_ms, tuple(basis))
+        # **Ueber muster() aufloesen**, nicht ueber MUSTER.get: sonst faellt
+        # "morse:OOM" still auf Dauerlicht zurueck. Am Pi gemessen (26.11.):
+        # die LED blieb 30 Abfragen lang konstant rot, weil hier nur die
+        # Tabelle gefragt wurde.
+        try:
+            zeichnen = _muster_aufloesen(g.muster)
+        except KeyError:
+            zeichnen = fest
+        return zeichnen(jetzt_ms, tuple(basis))
 
     # --- Anwenden ---------------------------------------------------------
 
