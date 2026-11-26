@@ -34,6 +34,9 @@ Farbe = tuple[int, int, int]
 # dieselbe Sache gemeint ist: Wer ``hitze`` auf die Zeile legt, legt es
 # auch auf die LED -- ein Katalog, zwei Darstellungen.
 QUELLEN: dict[str, int] = {
+    "panik":         130,  # Kernel Panic: rot, dauerdicht (hoeher als abschaltung)
+    "brand":         120,  # Halt and Catch Fire: rot, Namen morse
+    "oom":           110,  # OOM-Killer hat getoetet: rot, Namen morse
     "abschaltung":   100,  # geordnetes Herunterfahren: rot, fest
     "hitze":          90,  # Temperaturwarnung: orange, pulsierend
     "anbieter_weg":   80,  # Sprachmodell nicht erreichbar: orange, blinkend
@@ -219,6 +222,11 @@ MUSTER: dict[str, Callable[[int, Farbe], Farbe]] = {
 
 # Darstellung je Quelle: (Farbe oder None = Glow des Gesichts, Muster).
 DARSTELLUNG: dict[str, tuple[Farbe | None, str]] = {
+    # Die drei kritischen Zustaende buchstabieren ihren NAMEN (smilez,
+    # 26.11.2026) — kein Muster je Zustand, der Name ist das Muster.
+    "panik":        ((255, 0, 0), "morse:PANIK"),
+    "brand":        ((255, 40, 0), "morse:BRAND"),
+    "oom":          ((255, 0, 0), "morse:OOM"),
     "abschaltung":  ((255, 0, 0), "fest"),
     "hitze":        ((255, 120, 0), "puls"),
     "anbieter_weg": ((255, 120, 0), "blink"),
@@ -244,6 +252,11 @@ INSTALLER_ZUSTAENDE: dict[str, tuple[Farbe, str]] = {
     "neustart": ((0, 120, 255), "blink"),          # eingerichtet, wirkt nach Start
     "fehler":   ((230, 30, 30), "sos"),            # abgebrochen
 }
+
+#: Alias: der Parameter von `LedVerwalter.melden` heisst ebenfalls `muster` und
+#: verdeckt die Funktion gleichen Namens (TypeError am 26.11.).
+_muster_aufloesen = muster
+
 
 class LedVerwalter:
     """Hält die LED-Wünsche und setzt den Gewinner auf das Panel.
@@ -278,8 +291,14 @@ class LedVerwalter:
             raise KeyError(f"unbekannte LED-Quelle: {quelle!r} -- bekannt: {', '.join(sorted(QUELLEN))}")
         vorgabe_farbe, vorgabe_muster = DARSTELLUNG[quelle]
         m = muster or vorgabe_muster
-        if m not in MUSTER:
-            raise KeyError(f"unbekanntes LED-Muster: {m!r} -- bekannt: {', '.join(sorted(MUSTER))}")
+        # Ein Muster ist entweder ein Name aus MUSTER oder "morse:<Name>"
+        # (smilez, 26.11.2026): dann buchstabiert die LED den Zustandsnamen.
+        try:
+            _muster_aufloesen(m)
+        except KeyError:
+            raise KeyError(
+                f"unbekanntes LED-Muster: {m!r} -- bekannt: "
+                f"{', '.join(sorted(MUSTER))} oder 'morse:<Name>'") from None
         self._arbiter.setzen(
             Slot(quelle=quelle, prioritaet=QUELLEN[quelle],
                  inhalt=farbe if farbe is not None else vorgabe_farbe,
