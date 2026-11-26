@@ -424,6 +424,30 @@ class Toolbox:
         return (f"{a.get('meldung') or 'Vorschlag eingetragen'}. "
                 f"Er wirkt erst, wenn der Nutzer ihn im Modul \"Freigaben\" annimmt.")
 
+    def _prozess_pausieren(self, ziel: str, fortsetzen: bool = False) -> str:
+        """Einen fremden Prozess anhalten (SIGSTOP) oder weiterlaufen lassen.
+
+        Der **einzige** invasive Weg, den Chimera hat. Deshalb steht vor ihm
+        dreierlei, und keines davon hier: die **Freigabe** je Ziel fragt das
+        Gateway (der Ausführer fragt es, bevor er `kill` ruft), die
+        **Ausnahmen** (PID 1, `chimera*`, `systemd*`, Kernel-Threads, Prozesse
+        ohne Namen) prüft der Ausführer selbst, und das **Ziel** muss
+        `pid:NNN` sein — ein Name ist keine Freigabe.
+
+        Die Operation heisst auf der Leitung `pausieren`; der Werkzeugname in
+        der Freigabe heisst `prozess_pausieren`. Wer beides verwechselt, steht
+        vor einem „unbekannte Operation" und sucht an der falschen Stelle.
+
+        Ohne Annahme des Vorschlags im Modul „Freigaben" kommt hier ein
+        „Abgelehnt: … nicht freigegeben" zurück — das ist der Normalfall,
+        nicht ein Fehler.
+        """
+        ziel = str(ziel or "").strip()
+        if not ziel.startswith("pid:"):
+            return ("Abgelehnt: 'ziel' muss die Form 'pid:NNN' haben "
+                    f"(bekam {ziel!r}). Ein Prozessname ist kein Ziel.")
+        return self._frage("pausieren", ziel=ziel, fortsetzen=bool(fortsetzen))
+
     # --- Die Werkzeuge ----------------------------------------------------
 
     def _register_default(self) -> None:
