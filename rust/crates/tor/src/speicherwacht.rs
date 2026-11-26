@@ -262,11 +262,14 @@ pub fn protokoll_zeile(s: &Sicherung) -> String {
 pub fn vorschlag(v: &Verbraucher) -> (String, String, String) {
     (
         "prozess_pausieren".to_string(),
-        format!("{} {}", v.name, v.pid),
+        // Das Ziel darf **keinen Leerraum** enthalten (freigaben::vorschlag
+        // prueft das; am Pi gelernt: "python 1549301" wurde abgewiesen).
+        format!("pid:{}", v.pid),
         format!(
-            "{} haelt {} MB. Pausieren (SIGSTOP) gibt den Speicher nicht frei, \
-             verhindert aber weiteres Wachstum bis zur Entscheidung.",
+            "{} (PID {}) haelt {} MB. Pausieren (SIGSTOP) gibt den Speicher \
+             nicht frei, verhindert aber weiteres Wachstum bis zur Entscheidung.",
             v.name,
+            v.pid,
             v.rss_kb / 1024
         ),
     )
@@ -347,6 +350,8 @@ pub struct Bericht {
     pub verbraucher: Option<Verbraucher>,
     pub gesichert: usize,
     pub bytes: u64,
+    /// Warum die Sicherung nicht ging (None = sie lief).
+    pub fehler: Option<String>,
 }
 
 /// **Der nicht-invasive Teil eines Takts**: ist der Speicher unter der
@@ -362,11 +367,13 @@ pub fn tick(schwelle_mb: u64, mb: Option<u64>, proc: &Path, seiten_kb: u64,
         return None;
     }
     let quellen = vec![PathBuf::from("/run"), PathBuf::from("/tmp")];
-    let (gesichert, bytes) = match sichern(&quellen, ziel) {
-        Ok(g) => (g.len(), g.iter().map(|s| s.bytes).sum()),
-        Err(_) => (0, 0),
+    let (gesichert, bytes, fehler) = match sichern(&quellen, ziel) {
+        Ok(g) => (g.len(), g.iter().map(|s| s.bytes).sum(), None),
+        // **Nicht still (0,0)**: eine Sicherung, die nicht schreiben darf, ist
+        // ein Befund. Am Pi war das Ziel fuer den Dienst nicht beschreibbar.
+        Err(f) => (0, 0, Some(f)),
     };
-    Some(Bericht { mb, verbraucher: groesster(proc, seiten_kb), gesichert, bytes })
+    Some(Bericht { mb, verbraucher: groesster(proc, seiten_kb), gesichert, bytes, fehler })
 }
 
 #[cfg(test)]
@@ -466,6 +473,10 @@ pub fn starten(pfade: crate::daten::Pfade) {
                             b.mb, b.gesichert, b.bytes, wer
                         ),
                     );
+                    if let Some(f) = &b.fehler {
+                        melden(Stufe::Fehler, &format!(
+                            "Speicherwacht: Sicherung gescheitert ({f}) -- die tmpfs-Inhalte sind NICHT gesichert"));
+                    }
                     if neu_vorzuschlagen(letzter, b.verbraucher.as_ref()) {
                         if let Some(v) = &b.verbraucher {
                             let (werkzeug, ziel, notiz) = vorschlag(v);
@@ -479,8 +490,14 @@ pub fn starten(pfade: crate::daten::Pfade) {
                                     melden(Stufe::Info, &format!(
                                         "Speicherwacht: Vorschlag abgelegt ({werkzeug} {ziel}) -- es wird NICHTS ausgefuehrt"));
                                 }
+                                // **Kein Werkzeug vorhanden ist kein Fehler des
+                                // Aufrufs, sondern eine Luecke** (am Pi 26.11.:
+                                // "prozess_pausieren lasst sich nicht freigeben").
+                                // Sie wird benannt, nicht verschwiegen -- und
+                                // nicht durch ein falsches Werkzeug ersetzt
+                                // (run_command waere ein Freibrief).
                                 Err((code, text)) => melden(Stufe::Warnung, &format!(
-                                    "Speicherwacht: Vorschlag nicht abgelegt ({code}): {text}")),
+                                    "Speicherwacht: Pausieren nicht vorschlagbar ({code}): {text}.                                      Es wird nichts vorgeschlagen und nichts ausgefuehrt.")),
                             }
                         }
                     }

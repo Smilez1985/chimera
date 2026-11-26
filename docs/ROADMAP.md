@@ -41,6 +41,12 @@ Aus der Sitzung, in der Zustandsvorrang, Idle-Filler, Denkgesicht, die
 Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 **Gebautes steht im `CHANGELOG`**, hier nur der Rest.
 
+- **Werkzeug `prozess_pausieren` fehlt** (am Pi 26.11. gemessen): die Freigabe
+  kennt nur `web_suche`, `web_abruf`, `ssh`, `run_command`, `tailscale`. Die
+  Wacht baut ihren Vorschlag, kann ihn aber nicht ablegen — sie sagt das laut
+  und schlägt **nichts Falsches** vor (`run_command` wäre ein Freibrief). Es
+  braucht ein eigenes Werkzeug: Freigabe-Eintrag, Ausführung (SIGSTOP) über den
+  Ausführer, und die Ausnahme-Liste (PID 1, `chimera*`, `systemd*`).
 - **RAM-Wächter, eingreifender Teil** (DESIGN, Regel „Speicherwacht"): den
   größten Verbraucher benennen (RSS, Startbefehl), Vorschlag pausieren
   (SIGSTOP) oder beenden, **nur nach Freigabe**; ausgenommen PID 1,
