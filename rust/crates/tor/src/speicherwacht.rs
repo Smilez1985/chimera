@@ -168,3 +168,172 @@ mod tests {
         assert_eq!(beschreiben(&v), "python3 (PID 1234): 210 MB");
     }
 }
+
+// --- Sofortsicherung: nicht invasiv, ohne Rueckfrage -----------------------
+
+/// Was eine Sicherung bewegt hat — je Datei eine Zeile fuer das Protokoll.
+///
+/// smilez, 26.11.2026: *„logs und tempfs sollen aber sofort, vor User Antwort
+/// gesichert werden, da es kein invasiver Eingriff ist"*. Deshalb gibt es hier
+/// **keine** Schwelle und **keine** Rueckfrage: was in tmpfs liegt, ist beim
+/// naechsten Neustart weg.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sicherung {
+    pub quelle: String,
+    pub ziel: String,
+    pub bytes: u64,
+}
+
+/// Obergrenze je Datei. Ein 2-GB-Kern im tmpfs soll die Sicherung nicht
+/// auffressen — was darueber liegt, wird gemeldet und **uebersprungen**.
+pub const MAX_DATEI_BYTES: u64 = 8 * 1024 * 1024;
+
+/// Alles, was unter `quellen` an regulaeren Dateien liegt, nach `ziel`
+/// kopieren. Unterverzeichnisse bleiben Unterverzeichnisse.
+///
+/// Rueckgabe: was kopiert wurde. Nicht kopiert wird, was zu gross ist oder
+/// kein regulaeres File (Socket, FIFO, Geraet) — das steht im Protokoll des
+/// Aufrufers, nicht als stille Luecke hier.
+pub fn sichern(quellen: &[PathBuf], ziel: &Path) -> Result<Vec<Sicherung>, String> {
+    std::fs::create_dir_all(ziel)
+        .map_err(|e| format!("Sicherungsziel {} nicht anlegbar: {e}", ziel.display()))?;
+    let mut getan = Vec::new();
+    for quelle in quellen {
+        let name = quelle
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "tmpfs".into());
+        let unterziel = ziel.join(&name);
+        kopiere_baum(quelle, &unterziel, &mut getan, 0)?;
+    }
+    Ok(getan)
+}
+
+fn kopiere_baum(
+    quelle: &Path,
+    ziel: &Path,
+    getan: &mut Vec<Sicherung>,
+    tiefe: u32,
+) -> Result<(), String> {
+    // Tiefe begrenzen: /run und /tmp enthalten selten tiefe Baeume, und eine
+    // Schleife (Bind-Mount auf sich selbst) soll nicht endlos laufen.
+    if tiefe > 6 {
+        return Ok(());
+    }
+    let Ok(eintraege) = std::fs::read_dir(quelle) else {
+        return Ok(()); // nicht lesbar: kein Grund abzubrechen
+    };
+    std::fs::create_dir_all(ziel).map_err(|e| format!("{}: {e}", ziel.display()))?;
+    for eintrag in eintraege.flatten() {
+        let pfad = eintrag.path();
+        let name = eintrag.file_name();
+        let zielpfad = ziel.join(&name);
+        let Ok(typ) = eintrag.file_type() else { continue };
+        if typ.is_dir() {
+            kopiere_baum(&pfad, &zielpfad, getan, tiefe + 1)?;
+            continue;
+        }
+        if !typ.is_file() {
+            continue; // Socket/FIFO/Geraet: nicht kopierbar, nicht wichtig
+        }
+        let Ok(meta) = eintrag.metadata() else { continue };
+        if meta.len() > MAX_DATEI_BYTES {
+            continue; // zu gross: wird vom Aufrufer gemeldet
+        }
+        match std::fs::copy(&pfad, &zielpfad) {
+            Ok(bytes) => getan.push(Sicherung {
+                quelle: pfad.display().to_string(),
+                ziel: zielpfad.display().to_string(),
+                bytes,
+            }),
+            Err(_) => continue, // Rechte/verschwunden: kein Abbruch
+        }
+    }
+    Ok(())
+}
+
+/// Eine Zeile je Sicherung fuer das Protokoll.
+pub fn protokoll_zeile(s: &Sicherung) -> String {
+    format!("gesichert: {} -> {} ({} Bytes)", s.quelle, s.ziel, s.bytes)
+}
+
+/// Was die Wacht vorschlaegt, wenn der Speicher knapp ist. **Rein**: sie
+/// schlaegt vor, sie tut nichts. Die Annahme entscheidet der Nutzer.
+pub fn vorschlag(v: &Verbraucher) -> (String, String, String) {
+    (
+        "prozess_pausieren".to_string(),
+        format!("{} {}", v.name, v.pid),
+        format!(
+            "{} haelt {} MB. Pausieren (SIGSTOP) gibt den Speicher nicht frei, \
+             verhindert aber weiteres Wachstum bis zur Entscheidung.",
+            v.name,
+            v.rss_kb / 1024
+        ),
+    )
+}
+
+#[cfg(test)]
+mod sicherung_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("chimera-sich-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn sichert_dateien_und_unterordner() {
+        let d = tmp("baum");
+        let q = d.join("run");
+        std::fs::create_dir_all(q.join("chimera")).unwrap();
+        std::fs::write(q.join("a.log"), b"eins").unwrap();
+        std::fs::write(q.join("chimera/b.txt"), b"zwei!").unwrap();
+        let ziel = d.join("ziel");
+        let getan = sichern(&[q.clone()], &ziel).unwrap();
+        assert_eq!(getan.len(), 2);
+        assert_eq!(std::fs::read(ziel.join("run/a.log")).unwrap(), b"eins");
+        assert_eq!(std::fs::read(ziel.join("run/chimera/b.txt")).unwrap(), b"zwei!");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn zu_grosse_datei_wird_uebersprungen_nicht_abgebrochen() {
+        let d = tmp("gross");
+        let q = d.join("tmp");
+        std::fs::create_dir_all(&q).unwrap();
+        std::fs::write(q.join("klein.txt"), b"ok").unwrap();
+        let gross = q.join("riesig.bin");
+        std::fs::write(&gross, vec![0u8; (MAX_DATEI_BYTES + 1) as usize]).unwrap();
+        let ziel = d.join("ziel");
+        let getan = sichern(&[q.clone()], &ziel).unwrap();
+        assert_eq!(getan.len(), 1);
+        assert!(ziel.join("tmp/klein.txt").is_file());
+        assert!(!ziel.join("tmp/riesig.bin").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn fehlende_quelle_ist_kein_absturz() {
+        let d = tmp("fehlt");
+        let getan = sichern(&[d.join("gibtsnicht")], &d.join("ziel")).unwrap();
+        assert!(getan.is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn vorschlag_nennt_werkzeug_ziel_und_grund() {
+        let v = Verbraucher { pid: 8123, name: "python3".into(), rss_kb: 210 * 1024 };
+        let (w, z, g) = vorschlag(&v);
+        assert_eq!(w, "prozess_pausieren");
+        assert_eq!(z, "python3 8123");
+        assert!(g.contains("210 MB"), "{g}");
+    }
+
+    #[test]
+    fn protokollzeile_nennt_quelle_ziel_und_bytes() {
+        let s = Sicherung { quelle: "/run/a".into(), ziel: "/karte/a".into(), bytes: 42 };
+        assert_eq!(protokoll_zeile(&s), "gesichert: /run/a -> /karte/a (42 Bytes)");
+    }
+}
