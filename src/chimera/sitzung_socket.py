@@ -286,13 +286,17 @@ class SitzungsServer:
                     bruecke = getattr(self.session, "led_melden", None)
                     if bruecke is None:
                         antwort({"ok": False, "fehler": "keine LED-Bruecke"})
-                    elif bruecke(zustand, sekunden,
-                                 quelle=str(q.get("quelle", "") or ""),
-                                 muster=str(q.get("muster", "") or "")):
-                        antwort({"ok": True, "led": zustand})
                     else:
-                        antwort({"ok": False,
-                                 "fehler": f"LED-Zustand {zustand!r} nicht gesetzt"})
+                        qq = str(q.get("quelle", "") or "")
+                        mm = str(q.get("muster", "") or "")
+                        if not bruecke(zustand, sekunden, quelle=qq, muster=mm):
+                            antwort({"ok": False,
+                                     "fehler": f"LED {qq or zustand!r} nicht gesetzt"})
+                            continue
+                        stand = getattr(self.session, "led_stand", None)
+                        antwort({"ok": True, "quelle": qq or "installer",
+                                 "muster": mm or "",
+                                 "tastgrade": stand() if stand else []})
                 elif op == "anmelden":
                     seit = int(q.get("seit", 0))
                     angemeldet.append(abo)
