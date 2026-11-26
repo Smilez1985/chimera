@@ -41,6 +41,16 @@ Aus der Sitzung, in der Zustandsvorrang, Idle-Filler, Denkgesicht, die
 Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 **Gebautes steht im `CHANGELOG`**, hier nur der Rest.
 
+- **Zeichenpfad nach Rust** (eigenes Vorhaben, am 26.11. gemessen): der
+  Agent hält `numpy` (14 MB RSS samt OpenBLAS) nur für `to_rgb565` in
+  `displays/base.py` — 6,46 ms je Bild. Ausgelagert in den Gateway-Prozess
+  kostet die Rechnung nur 0,85 ms, aber der **Transport** schlägt alles:
+  201 KB RGB rein, 134 KB RGB565 raus, gemessen 35 ms je Bild (davon 11 ms
+  Lesen/JSON, ~24 ms base64, 1,78 ms Rechnung) — bei 15 Bildern/s unbrauchbar.
+  Deshalb bleibt numpy vorerst. Der Ausweg ist nicht eine andere Kodierung,
+  sondern **der ganze Zeichenpfad im Rust-Binary**: dann fällt der Transport
+  weg, mit ihm PIL und numpy. Voraussetzung: Bildaufbau (Mood-Felder,
+  Partikel, Gesicht) portieren.
 - **Werkzeug `prozess_pausieren` fehlt** (am Pi 26.11. gemessen): die Freigabe
   kennt nur `web_suche`, `web_abruf`, `ssh`, `run_command`, `tailscale`. Die
   Wacht baut ihren Vorschlag, kann ihn aber nicht ablegen — sie sagt das laut
