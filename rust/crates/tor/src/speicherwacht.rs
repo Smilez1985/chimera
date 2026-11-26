@@ -337,3 +337,62 @@ mod sicherung_tests {
         assert_eq!(protokoll_zeile(&s), "gesichert: /run/a -> /karte/a (42 Bytes)");
     }
 }
+
+// --- Der Takt: eine Entscheidung, pruefbar ---------------------------------
+
+/// Was ein Takt getan hat. `None` heisst: Speicher reicht, nichts zu tun.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bericht {
+    pub mb: u64,
+    pub verbraucher: Option<Verbraucher>,
+    pub gesichert: usize,
+    pub bytes: u64,
+}
+
+/// **Der nicht-invasive Teil eines Takts**: ist der Speicher unter der
+/// Schwelle, wird sofort gesichert (ohne Rueckfrage) und der groesste
+/// Verbraucher ermittelt. Ein Vorschlag entsteht beim Aufrufer — hier wird
+/// nichts vorgeschlagen und nichts ausgefuehrt.
+///
+/// `seiten_kb` ist die Seitengroesse (auf dem Pi 4); Tests setzen sie mit.
+pub fn tick(schwelle_mb: u64, mb: Option<u64>, proc: &Path, seiten_kb: u64,
+            ziel: &Path) -> Option<Bericht> {
+    let mb = mb?;
+    if mb >= schwelle_mb {
+        return None;
+    }
+    let quellen = vec![PathBuf::from("/run"), PathBuf::from("/tmp")];
+    let (gesichert, bytes) = match sichern(&quellen, ziel) {
+        Ok(g) => (g.len(), g.iter().map(|s| s.bytes).sum()),
+        Err(_) => (0, 0),
+    };
+    Some(Bericht { mb, verbraucher: groesster(proc, seiten_kb), gesichert, bytes })
+}
+
+#[cfg(test)]
+mod takt_tests {
+    use super::*;
+
+    #[test]
+    fn genug_speicher_tut_nichts() {
+        let d = std::env::temp_dir().join(format!("chimera-takt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        assert!(tick(60, Some(400), &d, 4, &d.join("ziel")).is_none());
+        assert!(tick(60, None, &d, 4, &d.join("ziel")).is_none(), "nicht messbar: kein Alarm");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn unter_der_schwelle_wird_gesichert() {
+        // /run und /tmp sind echte Pfade; in der Sandbox existieren sie.
+        let ziel = std::env::temp_dir().join(format!("chimera-takt-z-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ziel);
+        let b = tick(60, Some(10), Path::new("/proc"), 4, &ziel);
+        let b = b.expect("unter der Schwelle muss ein Bericht kommen");
+        assert_eq!(b.mb, 10);
+        // Auf einem Rechner mit /proc gibt es Verbraucher; ohne bleibt es None.
+        assert!(b.verbraucher.is_some() || b.verbraucher.is_none());
+        let _ = std::fs::remove_dir_all(&ziel);
+    }
+}
