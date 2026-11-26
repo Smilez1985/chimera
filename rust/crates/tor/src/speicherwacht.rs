@@ -541,3 +541,61 @@ mod swap_tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+// --- Darf dieser Prozess ueberhaupt pausiert werden? ----------------------
+
+/// Was beim Pausieren schiefgehen kann, in Worten. `None` heisst: erlaubt.
+///
+/// smilez, 26.11.2026: *„invasive Eingriffe nur auf Rueckfrage und Freigabe
+/// durch HITL"* — und vor jeder Freigabe steht diese Pruefung. Sie ist **hier**
+/// und nicht im Ausfuehrer, damit sie auch dann gilt, wenn ein spaeterer
+/// Aufrufer sie vergisst.
+pub fn darf_pausieren(pid: u32, name: &str) -> Result<(), String> {
+    if pid <= 1 {
+        return Err(format!("PID {pid} ist der Init -- ein pausiertes System ist tot"));
+    }
+    if name.starts_with("systemd") {
+        return Err(format!("{name} (PID {pid}) ist Teil von systemd"));
+    }
+    if name.starts_with("chimera") {
+        return Err(format!("{name} (PID {pid}) ist Chimera selbst -- Selbst-Pausieren hilft niemandem"));
+    }
+    if name.starts_with("kworker") || name.starts_with("kthreadd") || name.starts_with("ksoftirqd") {
+        return Err(format!("{name} (PID {pid}) ist ein Kernel-Thread"));
+    }
+    if name.is_empty() {
+        return Err(format!("PID {pid} ohne Namen -- dann ist nicht sicher, was pausiert wird"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod pausieren_tests {
+    use super::*;
+
+    #[test]
+    fn ausnahmen_werden_abgelehnt() {
+        assert!(darf_pausieren(1, "init").is_err());
+        assert!(darf_pausieren(0, "irgendwas").is_err());
+        assert!(darf_pausieren(2, "chimera").is_err(), "Chimera selbst");
+        assert!(darf_pausieren(3, "chimera-tor").is_err());
+        assert!(darf_pausieren(4, "systemd-journald").is_err());
+        assert!(darf_pausieren(5, "kworker/0:1").is_err());
+        assert!(darf_pausieren(6, "ksoftirqd/0").is_err());
+        assert!(darf_pausieren(7, "").is_err(), "ohne Namen: nicht sicher");
+    }
+
+    #[test]
+    fn fremde_duerfen_pausiert_werden() {
+        assert!(darf_pausieren(4242, "python3").is_ok());
+        assert!(darf_pausieren(4243, "ffmpeg").is_ok());
+    }
+
+    #[test]
+    fn die_gruende_sind_lesbar() {
+        let e = darf_pausieren(1, "init").unwrap_err();
+        assert!(e.contains("Init"), "{e}");
+        let e = darf_pausieren(2, "chimera").unwrap_err();
+        assert!(e.contains("Chimera"), "{e}");
+    }
+}
