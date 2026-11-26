@@ -396,3 +396,80 @@ mod takt_tests {
         let _ = std::fs::remove_dir_all(&ziel);
     }
 }
+
+// --- Der Faden im Dienst ---------------------------------------------------
+
+/// Verfuegbarer Speicher in MiB aus `/proc/meminfo` (MemAvailable).
+pub fn verfuegbar_mb(pfad: &Path) -> Option<u64> {
+    let t = std::fs::read_to_string(pfad).ok()?;
+    let zeile = t.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kb: u64 = zeile.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb / 1024)
+}
+
+/// Ist dieser Verbraucher schon vorgeschlagen? (Merker im Faden, damit nicht
+/// im 30-s-Takt derselbe Vorschlag neu entsteht.)
+pub fn neu_vorzuschlagen(letzter: Option<u32>, jetzt: Option<&Verbraucher>) -> bool {
+    match (letzter, jetzt) {
+        (_, None) => false,
+        (None, Some(_)) => true,
+        (Some(a), Some(v)) => a != v.pid,
+    }
+}
+
+/// Die Wacht im Dienst: alle 30 s messen; unter der Schwelle sofort sichern
+/// und **einen** Vorschlag ablegen. Es wird nichts ausgefuehrt — wer pausieren
+/// will, entscheidet der Nutzer ueber die Freigabe.
+pub fn starten(pfade: crate::daten::Pfade) {
+    use gemein::protokoll::{melden, Stufe};
+    const TAKT_S: u64 = 30;
+    const ZIEL: &str = "/var/lib/chimera/sicherung";
+    std::thread::Builder::new()
+        .name("speicherwacht".into())
+        .stack_size(256 * 1024)
+        .spawn(move || {
+            // Ein Zeichen, dass der Faden lebt: ohne diese Zeile sieht ein
+            // stiller Faden wie ein fehlender aus (Lehre 26.11.).
+            melden(Stufe::Info, &format!(
+                "Speicherwacht aktiv (Takt {TAKT_S} s, Schwelle {} MB, Sicherung nach {ZIEL})",
+                crate::mojo::SPEICHER_WARNUNG_MB));
+            let mut letzter: Option<u32> = None;
+            loop {
+                let mb = verfuegbar_mb(Path::new("/proc/meminfo"));
+                if let Some(b) = tick(crate::mojo::SPEICHER_WARNUNG_MB, mb, Path::new("/proc"), 4, Path::new(ZIEL)) {
+                    let wer = b
+                        .verbraucher
+                        .as_ref()
+                        .map(beschreiben)
+                        .unwrap_or_else(|| "kein Verbraucher messbar".into());
+                    melden(
+                        Stufe::Warnung,
+                        &format!(
+                            "Speicherwacht: {} MB verfuegbar, gesichert {} Dateien ({} Bytes); {}",
+                            b.mb, b.gesichert, b.bytes, wer
+                        ),
+                    );
+                    if neu_vorzuschlagen(letzter, b.verbraucher.as_ref()) {
+                        if let Some(v) = &b.verbraucher {
+                            let (werkzeug, ziel, notiz) = vorschlag(v);
+                            let jetzt = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_secs())
+                                .unwrap_or(0);
+                            match crate::freigaben::vorschlag(&pfade, &werkzeug, &ziel, &notiz, jetzt) {
+                                Ok(_) => {
+                                    letzter = Some(v.pid);
+                                    melden(Stufe::Info, &format!(
+                                        "Speicherwacht: Vorschlag abgelegt ({werkzeug} {ziel}) -- es wird NICHTS ausgefuehrt"));
+                                }
+                                Err((code, text)) => melden(Stufe::Warnung, &format!(
+                                    "Speicherwacht: Vorschlag nicht abgelegt ({code}): {text}")),
+                            }
+                        }
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_secs(TAKT_S));
+            }
+        })
+        .ok();
+}

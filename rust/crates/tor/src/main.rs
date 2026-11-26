@@ -516,6 +516,9 @@ fn main() -> ExitCode {
                     }
                     // Netzsuche (Regel 5k): gefundene Ollama-Server tragen sich selbst ein.
                     netzsuche::starten();
+                    // Speicherwacht (smilez, 26.11.2026): messen, sofort sichern,
+                    // EINEN Vorschlag -- eingreifen tut sie nicht.
+                    speicherwacht::starten(daten::Pfade::aus_umgebung());
                     // Web-Oberflaeche (Regel 5m): ohne Passwort-Hash bleibt sie zu (5j).
                     match web::konfig() {
                         web::Konfig::Falsch(f) => {
