@@ -34,6 +34,20 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Werkzeug `prozess_pausieren`** (smilez 26.11.2026: *„invasive Eingriffe nur
+  auf Rückfrage und Freigabe durch HITL"*). Der Ausführer nimmt `ziel: "pid:NNN"`
+  und optional `fortsetzen=true` (SIGCONT). Reihenfolge: **Freigabe fragen →
+  Name aus `/proc/<pid>/comm` → Ausnahmen prüfen → erst dann `kill`**. Abgelehnt
+  werden PID ≤ 1, `systemd*`, `chimera*` (Selbst-Pausieren hilft niemandem),
+  `kworker*/kthreadd*/ksoftirqd*` und PIDs ohne Namen — jeweils mit lesbarem
+  Grund. `speicherwacht::darf_pausieren()` prüft dieselben Regeln vor jedem
+  Vorschlag (3 Tests).
+  **Offen und bewusst nicht eigenmächtig gesetzt:** der Freigabe-Modus steht auf
+  `positivliste`, damit nimmt das Werkzeug keine Vorschläge an (am Pi gemeldet
+  als `modus_keine_vorschlaege`). smilez hat `offen_nach_vorschlag` entschieden;
+  das Umstellen scheiterte am 27.11. um 00:23 zweimal an der Dienst-Verbindung
+  (`Resource temporarily unavailable`, obwohl die Nutzlast klein war) — der
+  Befund steht in der ROADMAP.
 - **`rgb565` im Gateway** (smilez 26.11.2026: *„alles nach Rust und Python ganz
   weg"*): Op `rgb565` rechnet rohe RGB-Bytes in RGB565 (0,85 ms je Panel,
   gemessen; 8 Tests). Der Weg vom Agenten dorthin ist **gemessen und verworfen**:
