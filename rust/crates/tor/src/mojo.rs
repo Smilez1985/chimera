@@ -962,12 +962,31 @@ impl Pruefung for Kernel {
             }
         }
         if raus.is_empty() {
-            raus.push(Befund::gut(
-                "kernel",
-                "kernel.ok",
-                "journalctl -k",
-                "Kein OOM-Kill und keine Panic im Kernel-Protokoll",
-            ));
+            // **Leer ist nicht ok.** Auf dem Pi liefert `journalctl -k` nichts
+            // (26.11. gemessen) -- dann waere "alles gut" eine Behauptung ueber
+            // ein Protokoll, das gar nicht gelesen werden konnte.
+            if zeilen.is_empty() {
+                raus.push(Befund::problem(
+                    Schwere::Info,
+                    "kernel",
+                    "kernel.nicht_messbar",
+                    "journalctl -k",
+                    "Das Kernel-Protokoll ist nicht lesbar",
+                    Ursache::neu(
+                        "Das Kernel-Protokoll ist nicht lesbar",
+                        "journalctl -k lieferte keine Zeilen",
+                        "Protokollierung pruefen (journalctl -k, /proc/kmsg); ohne sie                          bleiben OOM und Panic unsichtbar.",
+                    ),
+                    None,
+                ));
+            } else {
+                raus.push(Befund::gut(
+                    "kernel",
+                    "kernel.ok",
+                    "journalctl -k",
+                    "Kein OOM-Kill und keine Panic im Kernel-Protokoll",
+                ));
+            }
         }
         raus
     }
@@ -2642,5 +2661,15 @@ mod tests {
         let f = Kernel.pruefen(&sp);
         assert!(f.iter().any(|x| x.code == "kernel.ok"));
         assert!(f.iter().all(|x| x.code != "kernel.oom" && x.code != "kernel.panik"));
+    }
+
+    #[test]
+    fn leeres_kernel_protokoll_ist_nicht_ok() {
+        // Am Pi liefert journalctl -k nichts; "alles gut" waere dann gelogen.
+        let mut sp = Spiel::gesund();
+        sp.kern = Vec::new();
+        let f = Kernel.pruefen(&sp);
+        assert!(f.iter().any(|x| x.code == "kernel.nicht_messbar"));
+        assert!(f.iter().all(|x| x.code != "kernel.ok"));
     }
 }
