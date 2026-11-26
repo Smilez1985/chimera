@@ -467,6 +467,11 @@ pub trait System {
         let _ = n;
         Vec::new()
     }
+    /// CPU-Temperatur in Grad Celsius. Vorgabe: None (nicht messbar) -- ein
+    /// Test soll nicht die Temperatur des laufenden Systems lesen.
+    fn temperatur_c(&self) -> Option<f64> {
+        None
+    }
     /// Wo `/proc` liegt. Vorgabe: das echte. Tests setzen einen nachgebauten Baum,
     /// damit die Verbrauchermessung nichts vom laufenden System liest.
     fn proc_wurzel(&self) -> std::path::PathBuf {
@@ -564,6 +569,11 @@ const FRIST_PAKETE: Duration = Duration::from_secs(600);
 pub struct Echt;
 
 impl System for Echt {
+    fn temperatur_c(&self) -> Option<f64> {
+        let t = std::fs::read_to_string("/sys/class/thermal/thermal_zone0/temp").ok()?;
+        let roh: i64 = t.trim().parse().ok()?;
+        Some(roh as f64 / 1000.0)
+    }
     fn kern_journal(&self, n: usize) -> Vec<String> {
         let n = n.to_string();
         befehl("journalctl", &["-k", "-n", &n, "--no-pager", "-o", "cat"], FRIST)
@@ -992,6 +1002,73 @@ impl Pruefung for Kernel {
     }
 }
 
+/// CPU-Temperatur: ab 70 Grad Warnung, ab 80 Grad ein Fehler.
+///
+/// smilez, 26.11.2026: *"Overheat ... halt and catch fire"*. Die Grenzen sind
+/// Vorsicht, keine Bauteilgrenze: der Pi drosselt ab 80, ein Dauerbetrieb dort
+/// verkuerzt die Lebensdauer.
+pub const TEMPERATUR_WARN_C: f64 = 70.0;
+pub const TEMPERATUR_ERROR_C: f64 = 80.0;
+
+pub struct Temperatur;
+
+impl Pruefung for Temperatur {
+    fn bereich(&self) -> &'static str {
+        "temperatur"
+    }
+    fn pruefen(&self, sys: &dyn System) -> Vec<Befund> {
+        let Some(c) = sys.temperatur_c() else {
+            // **Nicht messbar ist nicht ok** (Lehre vom Kernel-Protokoll).
+            return vec![Befund::problem(
+                Schwere::Info,
+                "temperatur",
+                "temperatur.nicht_messbar",
+                "thermal_zone0",
+                "Die CPU-Temperatur ist nicht lesbar",
+                Ursache::neu(
+                    "Die CPU-Temperatur ist nicht lesbar",
+                    "/sys/class/thermal/thermal_zone0/temp fehlt oder ist leer",
+                    "Temperatursensor pruefen (ls /sys/class/thermal); ohne ihn bleibt \
+                     Hitze unsichtbar.",
+                ),
+                None,
+            )];
+        };
+        let text = format!("CPU: {c:.1} Grad");
+        if c >= TEMPERATUR_ERROR_C {
+            vec![Befund::problem(
+                Schwere::Error,
+                "temperatur",
+                "temperatur.heiss",
+                "thermal_zone0",
+                &text,
+                Ursache::neu(
+                    "Die CPU ist zu heiss",
+                    &format!("{c:.1} Grad, Grenze {TEMPERATUR_ERROR_C:.0} Grad"),
+                    "Last senken (Dienste anhalten, Modelle verkleinern); Kuehlung pruefen.",
+                ),
+                None,
+            )]
+        } else if c >= TEMPERATUR_WARN_C {
+            vec![Befund::problem(
+                Schwere::Warn,
+                "temperatur",
+                "temperatur.warm",
+                "thermal_zone0",
+                &text,
+                Ursache::neu(
+                    "Die CPU wird warm",
+                    &format!("{c:.1} Grad, Warnschwelle {TEMPERATUR_WARN_C:.0} Grad"),
+                    "Last beobachten; bei Dauerlast Ursache suchen.",
+                ),
+                None,
+            )]
+        } else {
+            vec![Befund::gut("temperatur", "temperatur.ok", "thermal_zone0", &text)]
+        }
+    }
+}
+
 pub struct Speicher;
 
 impl Pruefung for Speicher {
@@ -1160,6 +1237,7 @@ pub fn pruefungen() -> Vec<Box<dyn Pruefung>> {
         Box::new(Karte::aus_umgebung()),
         Box::new(Speicher),
         Box::new(Kernel),
+        Box::new(Temperatur),
         Box::new(Netz),
     ]
 }
@@ -1706,6 +1784,8 @@ mod tests {
         proc: Option<std::path::PathBuf>,
         /// Kernel-Protokoll fuer `kern_journal` (leer: nichts).
         kern: Vec<String>,
+        /// CPU-Temperatur in Grad (None: nicht messbar).
+        temp: Option<f64>,
     }
 
     impl Spiel {
@@ -1730,6 +1810,9 @@ mod tests {
     }
 
     impl System for Spiel {
+        fn temperatur_c(&self) -> Option<f64> {
+            self.temp
+        }
         fn kern_journal(&self, n: usize) -> Vec<String> {
             self.kern.iter().take(n).cloned().collect()
         }
@@ -2671,5 +2754,23 @@ mod tests {
         let f = Kernel.pruefen(&sp);
         assert!(f.iter().any(|x| x.code == "kernel.nicht_messbar"));
         assert!(f.iter().all(|x| x.code != "kernel.ok"));
+    }
+
+    #[test]
+    fn temperatur_stufen_und_nicht_messbar() {
+        let mut sp = Spiel::gesund();
+        sp.temp = Some(55.0);
+        assert!(Temperatur.pruefen(&sp).iter().any(|x| x.code == "temperatur.ok"));
+        sp.temp = Some(72.0);
+        assert!(Temperatur.pruefen(&sp).iter().any(|x| x.code == "temperatur.warm"));
+        sp.temp = Some(84.0);
+        let f = Temperatur.pruefen(&sp);
+        let b = f.iter().find(|x| x.code == "temperatur.heiss").expect("kein Hitze-Befund");
+        assert!(matches!(b.schwere, Schwere::Error));
+        // Nicht messbar ist NICHT ok.
+        sp.temp = None;
+        let f = Temperatur.pruefen(&sp);
+        assert!(f.iter().any(|x| x.code == "temperatur.nicht_messbar"));
+        assert!(f.iter().all(|x| x.code != "temperatur.ok"));
     }
 }
