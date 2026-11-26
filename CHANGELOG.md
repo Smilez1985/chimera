@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Speicherwacht: messen, sofort sichern, fragen — nicht eingreifen** (smilez
+  26.11.2026: *„logs und tempfs sollen aber sofort, vor User Antwort gesichert
+  werden, da es kein invasiver Eingriff ist"* / *„invasive Eingriffe nur auf
+  Rückfrage und Freigabe durch HITL"*). `speicherwacht.rs` misst den größten
+  RSS-Verbraucher (`/proc/<pid>/statm` + `comm`, Ausnahmen PID 1, `chimera*`,
+  `systemd*`, `kworker*`), sichert `/run` und `/tmp` ohne Rückfrage
+  (Tiefe ≤ 6, ≤ 8 MB je Datei, Sockets ignoriert) und baut nur einen
+  **Vorschlag** (`prozess_pausieren`, Ziel `name pid`) — ausgeführt wird nichts.
+  Mojo nennt bei knappem Speicher den Verbraucher samt Vorschlag im Befund
+  (`speicher.knapp`), dazu die Befunde `kernel.oom`, `kernel.panik` und
+  `temperatur` (70 Warn / 80 Fehler); **nicht messbar ist nie „ok"**.
+  Beleg am Pi: `Sicherung: 385 Dateien, 9043375 Bytes`,
+  `temperatur: [ok] CPU: 41.9 Grad`, `kernel: [..] Kernel-Protokoll nicht lesbar`.
 - **Die LED buchstabiert Zustandsnamen in Morse** (smilez 26.11.2026: *„der Code
   soll den Namen des Fehlers, zB oom oder Kernel Error, in morse auf der Led
   ausgeben … nicht hard Codes"*). `morse_name()` übersetzt den Namen
