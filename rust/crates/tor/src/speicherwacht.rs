@@ -477,8 +477,18 @@ pub fn starten(pfade: crate::daten::Pfade) {
                     melden(
                         Stufe::Warnung,
                         &format!(
-                            "Speicherwacht: {} MB verfuegbar, gesichert {} Dateien ({} Bytes); {}",
-                            b.mb, b.gesichert, b.bytes, wer
+                            // "0 Dateien" hiess bisher zweierlei: nichts gefunden ODER
+                            // nicht faellig (10-Minuten-Regel). Am Pi (27.11.) stand
+                            // 371 Dateien im Ordner, waehrend das Log "0" meldete --
+                            // irrefuehrend. Jetzt steht es da.
+                            "Speicherwacht: {} MB verfuegbar, {}; {}",
+                            b.mb,
+                            if sichern_ja {
+                                format!("gesichert {} Dateien ({} Bytes)", b.gesichert, b.bytes)
+                            } else {
+                                "Sicherung nicht faellig (hoechstens alle 10 Minuten)".to_string()
+                            },
+                            wer
                         ),
                     );
                     if b.gesichert > 0 || b.fehler.is_some() {
