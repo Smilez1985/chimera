@@ -12,6 +12,7 @@ mod geheim;
 mod dienst;
 mod modul_vorlage;
 mod mojo;
+mod speicherwacht;
 mod netzsuche;
 mod neustart;
 mod ollama;
