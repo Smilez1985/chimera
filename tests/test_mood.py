@@ -286,14 +286,22 @@ bi = Path(__file__).resolve().parent.parent / "data" / "moods-builtin.json"
 if bi.exists():
     import json as _json
     data = _json.loads(bi.read_text(encoding="utf-8"))["moods"]
-    check("43 Moods", len(data), 43)
+    # Keine feste Zahl: sie war 43, seit dem 25.11.2026 sind es 46
+    # (THINKING, SPEICHER, HITZE). Eine feste Zahl faerbt jeden neuen
+    # Ausdruck rot, ohne dass etwas kaputt ist -- und deckt dann nichts
+    # mehr zu. Geprueft wird der Bestand, den das Programm zusichert.
+    check("Startbestand gross genug", len(data) >= 43, True)
+    for _pflicht in ("ROCK", "CHILL", "IDLE", "THINKING", "SPEICHER", "HITZE"):
+        present = any(e.get("name") == _pflicht for e in data)
+        ok(f"Startbestand kennt {_pflicht}") if present \
+            else bad(f"{_pflicht} fehlt im Startbestand")
     reg4 = Registry(capacity=500)
     bad_ones = []
     for entry in data:
         e, rp = reg4.add(entry, origin="builtin")
         if rp.drops:
             bad_ones.append((entry.get("name"), rp.drops))
-    check("alle aufgenommen", len(reg4), 43)
+    check("alle aufgenommen", len(reg4), len(data))
     ok("keiner beanstandet") if not bad_ones else bad(f"beanstandet: {bad_ones[:2]}")
     mixed = blend.mix(reg4.get("ROCK"), reg4.get("CHILL"), 0.5, name="ROCKCHILL")
     ok("zwei Startmoods mischbar") if mixed["name"] == "ROCKCHILL" else bad("Mischen fehlgeschlagen")
@@ -303,7 +311,7 @@ if bi.exists():
     # (flaches gegen verpacktes Format). Der Weg, den das Programm
     # wirklich nimmt, muss auch geprüft werden.
     geladen = Registry.load(bi, capacity=500)
-    check("load() liest die mitgelieferte Datei", len(geladen), 43)
+    check("load() liest die mitgelieferte Datei", len(geladen), len(data))
     ok("Namen kommen mit") if "CHILL" in geladen else bad("CHILL fehlt nach load()")
     # Gegenprobe: das verpackte Format (save) muss weiter gehen.
     import tempfile as _tf
@@ -311,7 +319,7 @@ if bi.exists():
         _p = Path(_td) / "rund.json"
         geladen.save(_p)
         zurueck = Registry.load(_p)
-        check("Rundlauf save→load", len(zurueck), 43)
+        check("Rundlauf save→load", len(zurueck), len(data))
         ok("Nutzungszähler überlebt") if all(
             zurueck.find(n) is not None for n in ("CHILL", "ROCK")) \
             else bad("Moods nach Rundlauf verschwunden")

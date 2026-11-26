@@ -43,7 +43,10 @@ by = {}
 for m in raw:
     v, _ = validate(m)
     by[v["name"]] = v
-check("43 Moods", len(by), 43)
+# Anzahl kommt aus der Datei: sie war 43, seit 25.11.2026 sind es 46
+# (THINKING, SPEICHER, HITZE). Geprueft wird, dass jeder Eintrag
+# gueltig ist und keiner unterwegs verloren geht.
+check("kein Ausdruck geht beim Pruefen verloren", len(by), len(raw))
 
 st = State()
 rr = NoisyRenderer(st, NullPanel())
