@@ -69,6 +69,10 @@ pub fn antworten(anfrage: &Value, stand: &Stand) -> Value {
     let op = anfrage.get("op").and_then(Value::as_str).unwrap_or("");
     match op {
         "ping" => json!({ "ok": true, "programm": "chimera-tor", "version": gemein::version() }),
+        // RGB565 rechnen, statt numpy im Agenten zu halten (smilez, 26.11.2026:
+        // "alles nach Rust"). Die Bildpunkte kommen base64-kodiert, das Ergebnis
+        // geht base64-kodiert zurueck -- JSON kann keine rohen Bytes tragen.
+        "rgb565" => rgb565_auftrag(anfrage),
         "status" => json!({
             "ok": true,
             "programm": "chimera-tor",
@@ -1234,3 +1238,61 @@ mod tests_auswahl {
         assert_eq!(namen(&unbekannt), ["a", "b"]);
     }
 }
+
+/// `op: rgb565` — rohe RGB-Bytes rein, RGB565-Bytes raus (je base64).
+///
+/// Die Rechnung ist winzig (0,85 ms fuer ein 240x280-Panel), der Transport ist
+/// der teure Teil: 201 KB je Bild. Deshalb wird hier nichts zwischengespeichert
+/// und nichts protokolliert -- nur gerechnet und zurueckgegeben.
+fn rgb565_auftrag(anfrage: &Value) -> Value {
+    let breite = anfrage.get("breite").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let hoehe = anfrage.get("hoehe").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let Some(rgb_b64) = anfrage.get("rgb").and_then(Value::as_str) else {
+        return json!({"ok": false, "fehler": {"text": "Feld \"rgb\" fehlt"}});
+    };
+    let Some(rgb) = base64_lesen(rgb_b64) else {
+        return json!({"ok": false, "fehler": {"text": "rgb ist kein base64"}});
+    };
+    match crate::pixel::rgb565(&rgb, breite, hoehe) {
+        Ok(out) => json!({"ok": true, "breite": breite, "hoehe": hoehe,
+                          "rgb565": base64_schreiben(&out)}),
+        Err(f) => json!({"ok": false, "fehler": {"text": f}}),
+    }
+}
+
+/// Standard-base64 (mit '='-Auffuellung). Klein halten: eine Abhaengigkeit
+/// fuer vier Zeilen Code waere unnoetig.
+fn base64_lesen(text: &str) -> Option<Vec<u8>> {
+    const TAB: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let mut puffer = 0u32;
+    let mut bits = 0u32;
+    for c in text.bytes() {
+        if c == b'=' || c == b'\n' || c == b'\r' {
+            continue;
+        }
+        let v = TAB.iter().position(|&t| t == c)? as u32;
+        puffer = (puffer << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((puffer >> bits) & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+fn base64_schreiben(daten: &[u8]) -> String {
+    const TAB: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(daten.len().div_ceil(3) * 4);
+    for stueck in daten.chunks(3) {
+        let b = [stueck[0], *stueck.get(1).unwrap_or(&0), *stueck.get(2).unwrap_or(&0)];
+        let n = ((b[0] as u32) << 16) | ((b[1] as u32) << 8) | b[2] as u32;
+        out.push(TAB[(n >> 18) as usize & 63] as char);
+        out.push(TAB[(n >> 12) as usize & 63] as char);
+        out.push(if stueck.len() > 1 { TAB[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if stueck.len() > 2 { TAB[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
