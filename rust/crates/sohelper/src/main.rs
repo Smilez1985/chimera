@@ -49,6 +49,26 @@ struct Einstellung {
     anfragen: u64,
 }
 
+
+/// Dieselben Ausnahmen wie `tor::speicherwacht::darf_pausieren` -- der
+/// Ausfuehrer hat kein tor-Crate zur Hand, und die Regel ist zu wichtig, um sie
+/// nur an einer Stelle zu haben, die der Ausfuehrer nicht sieht.
+fn chimera_wacht_pruefen(pid: u32, name: &str) -> Result<(), String> {
+    if pid <= 1 {
+        return Err(format!("PID {pid} ist der Init -- ein pausiertes System ist tot"));
+    }
+    if name.starts_with("systemd") {
+        return Err(format!("{name} (PID {pid}) ist Teil von systemd"));
+    }
+    if name.starts_with("chimera") {
+        return Err(format!("{name} (PID {pid}) ist Chimera selbst -- Selbst-Pausieren hilft niemandem"));
+    }
+    if name.starts_with("kworker") || name.starts_with("kthreadd") || name.starts_with("ksoftirqd") {
+        return Err(format!("{name} (PID {pid}) ist ein Kernel-Thread"));
+    }
+    Ok(())
+}
+
 fn main() {
     let mut socket: Option<PathBuf> = None;
     let mut arbeit: Option<PathBuf> = None;
@@ -406,6 +426,42 @@ fn bearbeite(
             "laufzeit_s": start.elapsed().as_secs(),
             "anfragen": nr,
         })),
+        // Prozess pausieren/fortsetzen -- nur nach Freigabe, nur mit
+        // Sicherheitspruefung davor (smilez, 26.11.2026: invasive Eingriffe nur
+        // auf Rueckfrage und Freigabe durch HITL).
+        "pausieren" => {
+            let Some(ziel) = wert.get("ziel").and_then(Value::as_str) else {
+                return antwort_fehler("ziel_fehlt", "pausieren braucht ein Feld \"ziel\" (pid:NNN).");
+            };
+            let Some(pid) = ziel.strip_prefix("pid:").and_then(|t| t.trim().parse::<u32>().ok()) else {
+                return antwort_fehler("ziel_ungueltig", &format!("{ziel:?} ist nicht 'pid:NNN'"));
+            };
+            let fortsetzen = wert.get("fortsetzen").and_then(Value::as_bool).unwrap_or(false);
+            match freigabe_fragen(tor, "prozess_pausieren", ziel) {
+                Ok(a) if a.get("erlaubt").and_then(Value::as_bool) == Some(true) => {}
+                Ok(_) => return antwort_fehler("nicht_freigegeben",
+                    "prozess_pausieren ist fuer dieses Ziel nicht freigegeben -- es wird nichts getan."),
+                Err(f) => return antwort_fehler("freigabe_nicht_lesbar", &f),
+            }
+            // Der Name kommt aus dem Prozess selbst; ohne ihn keine Entscheidung.
+            let name = std::fs::read_to_string(format!("/proc/{pid}/comm"))
+                .map(|t| t.trim().to_string()).unwrap_or_default();
+            if name.is_empty() {
+                return antwort_fehler("prozess_weg", &format!("PID {pid} gibt es nicht (kein /proc/{pid}/comm)"));
+            }
+            if let Err(grund) = chimera_wacht_pruefen(pid, &name) {
+                return antwort_fehler("ausgenommen", &grund);
+            }
+            let signal = if fortsetzen { "-CONT" } else { "-STOP" };
+            match std::process::Command::new("kill").arg(signal).arg(pid.to_string()).status() {
+                Ok(s) if s.success() => antwort_ok(json!({
+                    "text": format!("{} ({signal}) fuer {} (PID {})", if fortsetzen {"fortgesetzt"} else {"pausiert"}, name, pid),
+                    "pid": pid, "name": name,
+                })),
+                Ok(s) => antwort_fehler("kill_fehlgeschlagen", &format!("kill {signal} endete mit {s}")),
+                Err(e) => antwort_fehler("kill_nicht_startbar", &e.to_string()),
+            }
+        }
         "run" => {
             let Some(befehl) = wert.get("command").and_then(Value::as_str) else {
                 return antwort_fehler("befehl_fehlt", "run braucht ein Feld \"command\".");
