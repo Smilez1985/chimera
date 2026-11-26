@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die LED buchstabiert Zustandsnamen in Morse** (smilez 26.11.2026: *„der Code
+  soll den Namen des Fehlers, zB oom oder Kernel Error, in morse auf der Led
+  ausgeben … nicht hard Codes"*). `morse_name()` übersetzt den Namen
+  buchstabenweise (`oom` → `--- --- --`), `muster("morse:kernel_panik")` ist die
+  Naht für jede Quelle; `_` trennt **Wörter** (7 Einheiten), nicht Buchstaben.
+  Quellen `oom`, `kernel_panik`, `halt_and_catch_fire` zeigen ihren Namen;
+  `op "led"` kann Quelle und Muster von außen setzen und **nur lesen**
+  (Tastgrade der drei SoftPWM-Kanäle).
+  Beleg am Pi: `kernel_panik` gemessen als `…11111111111111 000 111 000…` —
+  Strich (14 Bilder), Pause, Punkt (3), Pause; Verhältnis 3:1.
+  Tests: `test_led` 64 ok, `test_led_morse` 40 ok, `gegenprobe_led` 11/11 rot.
 - **LED-Muster als Daten, mit Morse und SOS** (smilez 26.11.2026: *„led.py
   muss alle Farben kennen die diese Led anzeigen kann! und alle denkbaren
   Muster. auch sos und das Morsealphabet"*). Neues Modul
