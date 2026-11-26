@@ -145,6 +145,41 @@ def morse_schritte(text: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
     return tuple(schritte)
 
 
+def morse_name(name: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
+    """Den **Namen** eines Zustands in Morse auf die LED bringen.
+
+    smilez, 26.11.2026: *„der Code soll den Namen des Fehlers, zB oom oder
+    Kernel Error, in morse auf der Led ausgeben, dazu muss er den Namen des
+    moods nehmen und die Buchstaben einzeln in Aufrufe übersetzen … nicht
+    hard Codes"*.
+
+    Deshalb wird hier **kein** Muster je Zustand eingetragen: der Name selbst
+    wird buchstabenweise übersetzt (``OOM`` → ``--- --- --``). Ein neuer
+    Zustand braucht damit keine Zeile Code — er braucht nur einen Namen.
+    Zeichen, die die Tafel nicht kennt (Satzzeichen), werden **übergangen**;
+    bleibt nichts übrig, ist das ein Fehler mit Namen.
+    """
+    roh = str(name or "").strip().upper()
+    buchstaben = "".join(b for b in roh if b in MORSE or b == " ")
+    if not buchstaben.strip():
+        raise KeyError(f"{name!r} enthält kein Morsezeichen")
+    return morse(buchstaben, einheit_ms=einheit_ms)
+
+
+def muster(name: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
+    """Ein Muster zu einem Namen: bekannt aus ``MUSTER`` oder ``morse:<Name>``.
+
+    ``muster("hitze")`` holt den vorhandenen Eintrag, ``muster("morse:OOM")``
+    buchstabiert ``OOM``. Damit kann jede Quelle ihren Zustandsnamen
+    anzeigen, ohne dass für jeden Zustand ein Muster eingetragen wird.
+    """
+    if name in MUSTER:
+        return MUSTER[name]
+    if str(name).startswith("morse:"):
+        return morse_name(str(name)[len("morse:"):], einheit_ms=einheit_ms)
+    raise KeyError(f"unbekanntes Muster {name!r}")
+
+
 def morse(text: str, *, einheit_ms: int = MORSE_EINHEIT_MS) -> Callable[[int, Farbe], Farbe]:
     """Ein Muster aus einem Text bauen: ``morse("SOS")`` ist das Notzeichen."""
     schritte = morse_schritte(text, einheit_ms=einheit_ms)

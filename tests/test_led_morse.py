@@ -71,6 +71,31 @@ for name, f in led.MUSTER.items():
     farbe = f(0, ROT)
     pruefe(isinstance(farbe, tuple) and len(farbe) == 3, True, f"{name}: liefert eine Farbe")
 
+print("=== Ein NAME wird Buchstabe fuer Buchstabe uebersetzt ===")
+# smilez: der Fehlername selbst geht auf die LED, kein Muster je Zustand.
+pruefe(led.morse_schritte("OOM"), led.morse_schritte("O") + led.morse_schritte("O") + led.morse_schritte("M"),
+       "OOM ist O+O+M")
+f = led.morse_name("OOM")
+pruefe(f(0, ROT), ROT, "OOM: am Anfang an")
+pruefe(callable(led.morse_name("Kernel")), True, "auch Woerter gehen")
+# Satzzeichen kennt die Tafel nicht: sie werden uebergangen, nicht verschluckt
+# ohne Spur — bleibt nichts uebrig, gibt es einen Fehler mit Namen.
+pruefe(led.morse_schritte(led.morse_name("OOM!") and "OOM"), led.morse_schritte("OOM"), "Satzzeichen stoert nicht")
+try:
+    led.morse_name("!!!")
+    bad("Name ohne Morsezeichen wurde stillschweigend zu etwas")
+except KeyError as exc:
+    pruefe("!!!" in str(exc), True, "leerer Name wird benannt")
+
+print("=== muster(): bekannt oder morse:<Name> ===")
+pruefe(led.muster("puls") is led.puls, True, "bekanntes Muster unveraendert")
+pruefe(callable(led.muster("morse:OOM")), True, "morse:<Name> wird gebaut")
+try:
+    led.muster("gibtsnicht")
+    bad("unbekannter Name wurde still ersetzt")
+except KeyError as exc:
+    pruefe("gibtsnicht" in str(exc), True, "unbekanntes Muster wird benannt")
+
 print("=== Das alte sos bleibt unberührt ===")
 pruefe(led.MUSTER["sos"] is led.sos, True, "sos ist weiter die eigene Funktion")
 
