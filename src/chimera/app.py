@@ -234,7 +234,8 @@ class Chimera:
         from .bot.telegram import from_env
         return from_env(self.session, on_state=self._on_state)
 
-    def _led_melden(self, zustand: str, sekunden: float = 3.0) -> bool:
+    def _led_melden(self, zustand: str, sekunden: float = 3.0, *,
+                    quelle: str = "", muster: str = "") -> bool:
         """Einen Installer-Ausgang auf die LED legen.
 
         Gedacht fuer den Fall, in dem der Installer nichts zu tun hatte: Dann
@@ -246,19 +247,29 @@ class Chimera:
         Laufzeit ist die Anzeigedauer, danach faellt die LED auf den
         Grundzustand zurueck (Regel 7c: kurze Laufzeit statt Loeschen).
         """
-        from .display.led import INSTALLER_ZUSTAENDE
-        eintrag = INSTALLER_ZUSTAENDE.get(zustand)
-        if self.led is None or eintrag is None:
-            return False
-        farbe, muster = eintrag
+        from .display.led import INSTALLER_ZUSTAENDE, DARSTELLUNG, QUELLEN
+        # Zwei Wege (smilez, 26.11.2026): der Installer-Ausgang wie bisher,
+        # und eine **freie Quelle** mit eigenem Muster. Ohne den zweiten Weg
+        # liesse sich ein Zustand wie 'oom' von aussen nicht zeigen — es gibt
+        # keinen anderen Zugang zur LED, der Dienst haelt die Pins.
+        if quelle:
+            if self.led is None or quelle not in QUELLEN:
+                return False
+            farbe, vorgabe = DARSTELLUNG.get(quelle, (None, "fest"))
+            muster = muster or vorgabe
+        else:
+            eintrag = INSTALLER_ZUSTAENDE.get(zustand)
+            if self.led is None or eintrag is None:
+                return False
+            farbe, muster = eintrag
         import time as _t
         jetzt = int(_t.monotonic() * 1000)
         try:
-            self.led.melden("installer", jetzt_ms=jetzt,
+            self.led.melden(quelle or "installer", jetzt_ms=jetzt,
                             laufzeit_ms=int(max(0.5, sekunden) * 1000),
                             farbe=farbe, muster=muster)
-        except (KeyError, ValueError):
-            log.warning("LED-Zustand %r nicht meldbar", zustand)
+        except (KeyError, ValueError) as exc:
+            log.warning("LED-Zustand %r nicht meldbar: %s", zustand or quelle, exc)
             return False
         return True
 

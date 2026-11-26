@@ -286,7 +286,9 @@ class SitzungsServer:
                     bruecke = getattr(self.session, "led_melden", None)
                     if bruecke is None:
                         antwort({"ok": False, "fehler": "keine LED-Bruecke"})
-                    elif bruecke(zustand, sekunden):
+                    elif bruecke(zustand, sekunden,
+                                 quelle=str(q.get("quelle", "") or ""),
+                                 muster=str(q.get("muster", "") or "")):
                         antwort({"ok": True, "led": zustand})
                     else:
                         antwort({"ok": False,
