@@ -34,8 +34,8 @@ Farbe = tuple[int, int, int]
 # dieselbe Sache gemeint ist: Wer ``hitze`` auf die Zeile legt, legt es
 # auch auf die LED -- ein Katalog, zwei Darstellungen.
 QUELLEN: dict[str, int] = {
-    "panik":         130,  # Kernel Panic: rot, dauerdicht (hoeher als abschaltung)
-    "brand":         120,  # Halt and Catch Fire: rot, Namen morse
+    "kernel_panik":  130,  # Kernel Panic: rot, Namen morse
+    "halt_and_catch_fire": 120,  # Halt and Catch Fire: rot, Namen morse
     "oom":           110,  # OOM-Killer hat getoetet: rot, Namen morse
     "abschaltung":   100,  # geordnetes Herunterfahren: rot, fest
     "hitze":          90,  # Temperaturwarnung: orange, pulsierend
@@ -132,7 +132,9 @@ def morse_schritte(text: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
     Signal aus. Die Wortpause (7 Einheiten) gilt nur **zwischen** Wörtern.
     """
     schritte: list[tuple[int, int]] = []
-    woerter = str(text).upper().split()
+    # Unterstrich trennt Woerter, nicht Buchstaben (Namen wie
+    # "kernel_panik"): sonst waere er ein unbekanntes Zeichen.
+    woerter = str(text).upper().replace("_", " ").split()
     for wi, wort in enumerate(woerter):
         for bu in wort:
             if bu not in MORSE:
@@ -163,6 +165,10 @@ def morse_name(name: str, *, einheit_ms: int = MORSE_EINHEIT_MS):
     bleibt nichts übrig, ist das ein Fehler mit Namen.
     """
     roh = str(name or "").strip().upper()
+    # Der Morsecode lebt vom Abstand: ein Unterstrich trennt **Woerter** (7
+    # Einheiten), nicht Buchstaben. "kernel_panik" wird damit zu zwei Woertern
+    # mit Wortpause — sonst klebte L und P wie ein Zeichen aneinander.
+    roh = roh.replace("_", " ")
     buchstaben = "".join(b for b in roh if b in MORSE or b == " ")
     if not buchstaben.strip():
         raise KeyError(f"{name!r} enthält kein Morsezeichen")
@@ -224,8 +230,8 @@ MUSTER: dict[str, Callable[[int, Farbe], Farbe]] = {
 DARSTELLUNG: dict[str, tuple[Farbe | None, str]] = {
     # Die drei kritischen Zustaende buchstabieren ihren NAMEN (smilez,
     # 26.11.2026) — kein Muster je Zustand, der Name ist das Muster.
-    "panik":        ((255, 0, 0), "morse:PANIK"),
-    "brand":        ((255, 40, 0), "morse:BRAND"),
+    "kernel_panik": ((255, 0, 0), "morse:kernel_panik"),
+    "halt_and_catch_fire": ((255, 40, 0), "morse:halt_and_catch_fire"),
     "oom":          ((255, 0, 0), "morse:OOM"),
     "abschaltung":  ((255, 0, 0), "fest"),
     "hitze":        ((255, 120, 0), "puls"),
