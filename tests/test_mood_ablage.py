@@ -21,6 +21,9 @@ from chimera.mood.registry import Registry                # noqa: E402
 from chimera.render.avatar import State                   # noqa: E402
 
 BUILTIN = ROOT / "data" / "moods-builtin.json"
+# Die Zahl der mitgelieferten Ausdruecke kommt aus der Datei, nicht aus
+# einem Literal: sonst wird jeder neue Ausdruck zum roten Test.
+ANZAHL = len(json.loads(BUILTIN.read_text(encoding="utf-8"))["moods"])
 PASS = FAIL = 0
 
 
@@ -61,7 +64,7 @@ with tempfile.TemporaryDirectory() as td:
 
     print("== Bauen ==")
     reg, hinweise = A.lade(BUILTIN, td / "fehlt.json")
-    check("nur mitgeliefert", len(reg), 43)
+    check("nur mitgeliefert", len(reg), ANZAHL)
     check("kein Hinweis ohne eigene Datei", hinweise, [])
     roh = A.bauen(reg, "grummelig", von="CHILL",
                   felder={"mouth": {"style": "frown"}})
@@ -77,7 +80,7 @@ with tempfile.TemporaryDirectory() as td:
     print("== Anlegen und Behalten ==")
     eintrag, bericht = A.anlegen(reg, eigene, "grummelig", von="CHILL",
                                 felder={"mouth": {"style": "frown"}})
-    check("Nummer vergeben", eintrag.mood_id, 44)
+    check("Nummer vergeben", eintrag.mood_id, ANZAHL + 1)
     check("Herkunft", eintrag.origin, "generated")
     # Die Vorlage ist eine Referenz, keine Arbeitskopie: Wird sie veraendert,
     # heisst der eingebaute Ausdruck danach anders (Gegenprobe
@@ -88,13 +91,13 @@ with tempfile.TemporaryDirectory() as td:
     roh_datei = json.loads(eigene.read_text(encoding="utf-8"))
     namen = [m["mood"]["name"] for m in roh_datei["moods"]]
     check("nur der eigene steht in der Datei", namen, ["GRUMMELIG"])
-    check("next_id mitgeschrieben", roh_datei["next_id"], 45)
+    check("next_id mitgeschrieben", roh_datei["next_id"], ANZAHL + 2)
 
     reg2, hinweise2 = A.lade(BUILTIN, eigene)
     check("nach Neustart da", reg2.find("GRUMMELIG") is not None, True)
     check("Herkunft ueberlebt", reg2.find("GRUMMELIG").origin, "generated")
     check("Hinweis nennt die Zahl", hinweise2[0].startswith("Moods: 1"), True)
-    check("eingebaute bleiben", len(reg2), 44)
+    check("eingebaute bleiben", len(reg2), ANZAHL + 1)
 
     print("== Grenzen ==")
     wirft("eingebauter Name abgelehnt", A.anlegen, reg, eigene, "CHILL",
@@ -123,7 +126,7 @@ with tempfile.TemporaryDirectory() as td:
     kaputt = td / "kaputt.json"
     kaputt.write_text("{ das ist kein json", encoding="utf-8")
     regk, hinweisk = A.lade(BUILTIN, kaputt)
-    check("mitgelieferte bleiben", len(regk), 43)
+    check("mitgelieferte bleiben", len(regk), ANZAHL)
     check("Befund statt Absturz", "nicht lesbar" in hinweisk[0], True)
 
     print("== Face und Werkzeug ==")

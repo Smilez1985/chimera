@@ -596,13 +596,15 @@ def _mit_gesicht():
 print("== moods: die Liste der Ausdruecke ==")
 _tb = _mit_gesicht()
 _t = _tb.call("moods", {})
-check("moods nennt die Anzahl", "43 von 43" in _t, True)
+_n_moods = len(_tb.face.moods)  # Anzahl aus der Bibliothek, nicht als Literal:
+# sie war 43, seit 25.11.2026 sind es 46 (THINKING, SPEICHER, HITZE).
+check("moods nennt die Anzahl", f"{_n_moods} von {_n_moods}" in _t, True)
 for _n in ("ROCK", "CHILL", "IDLE"):
     check(f"moods nennt {_n}", f"- {_n}" in _t, True)
 check("moods nennt die Herkunft", "(eingebaut)" in _t, True)
 _t = _tb.call("moods", {"suche": "rock"})
 check("Filter findet ROCK", "- ROCK" in _t, True)
-check("Filter nennt die Menge", "1 von 43" in _t, True)
+check("Filter nennt die Menge", f"1 von {_n_moods}" in _t, True)
 check("leerer Filter ist eine Auskunft",
       "Kein Ausdruck passt" in _tb.call("moods", {"suche": "gibtsnicht"}), True)
 check("unbekannter Ausdruck verweist auf das Werkzeug",

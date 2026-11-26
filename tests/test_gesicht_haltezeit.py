@@ -91,7 +91,10 @@ face.show_state("wartet")
 pruefe(aktuell(state), "CHILL", "in der Ruhe steht der Ausdruck wieder")
 uhr.vor(3600)
 face.show_state("denkt")
-pruefe(aktuell(state), "CURIOUS", "auch nach einer Stunde: Zustand zuerst")
+# Seit 25.11.2026 zeigt "denkt" den Denk-Ausdruck THINKING (Denkblase mit
+# zwei Zahnrädern, Entscheidung smilez). CURIOUS ist nur noch der Rückfall,
+# wenn eine eigene Bibliothek THINKING nicht mitbringt.
+pruefe(aktuell(state), "THINKING", "auch nach einer Stunde: Zustand zuerst")
 face.show_state("wartet")
 pruefe(aktuell(state), "CHILL", "danach wieder der Ausdruck")
 

@@ -76,7 +76,9 @@ check("nach wartet steht weiter ROCK", st.mood_name, "ROCK")
 
 print("== ein Zustand löst das stehende Gesicht ab, danach kommt es zurück ==")
 face.show_state("denkt")
-check("denkt zeigt seinen Ausdruck", st.mood_name, "CURIOUS")
+# "denkt" zeigt seit 25.11.2026 THINKING (Denkblase); CURIOUS ist der
+# Rueckfall fuer ein Gesicht ohne THINKING in der Bibliothek.
+check("denkt zeigt seinen Ausdruck", st.mood_name, "THINKING")
 face.show_state("wartet")
 check("danach wieder ROCK", st.mood_name, "ROCK")
 face.show_state("spricht")
