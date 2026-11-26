@@ -440,7 +440,7 @@ pub fn neu_vorzuschlagen(letzter: Option<u32>, jetzt: Option<&Verbraucher>) -> b
 pub fn starten(pfade: crate::daten::Pfade) {
     use gemein::protokoll::{melden, Stufe};
     const TAKT_S: u64 = 30;
-    const ZIEL: &str = "/var/lib/chimera/sicherung";
+    const ZIEL: &str = "/opt/chimera/state/log/sicherung";
     // Die Schwelle ist fuer eine Messung uebersteuerbar (CHIMERA_SPEICHER_SCHWELLE_MB).
     // Ohne sie laesst sich der Pfad auf einem Geraet mit viel freiem Speicher
     // nur durch echtes Volllaufen pruefen -- und das riskiert einen OOM-Kill
