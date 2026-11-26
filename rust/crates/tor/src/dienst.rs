@@ -1296,3 +1296,32 @@ fn base64_schreiben(daten: &[u8]) -> String {
     out
 }
 
+
+#[cfg(test)]
+mod tempo_tests {
+    use super::*;
+
+    #[test]
+    fn rgb565_auftrag_tempo() {
+        // Wo geht die Zeit hin? 38.400 Zeichen base64 = 240x40 Bildpunkte.
+        let roh = vec![7u8; 240 * 40 * 3];
+        let b64 = base64_schreiben(&roh);
+        println!("base64-String: {} Zeichen", b64.len());
+        let t = std::time::Instant::now();
+        for _ in 0..10 {
+            let _ = base64_lesen(&b64).unwrap();
+        }
+        println!("base64_lesen:  {:.2} ms", t.elapsed().as_secs_f64() * 100.0);
+        let t = std::time::Instant::now();
+        for _ in 0..10 {
+            let _ = crate::pixel::rgb565(&roh, 240, 40).unwrap();
+        }
+        println!("rgb565:        {:.2} ms", t.elapsed().as_secs_f64() * 100.0);
+        let t = std::time::Instant::now();
+        for _ in 0..10 {
+            let a = json!({"op": "rgb565", "breite": 240, "hoehe": 40, "rgb": b64.clone()});
+            let _ = rgb565_auftrag(&a);
+        }
+        println!("ganze Op:      {:.2} ms", t.elapsed().as_secs_f64() * 100.0);
+    }
+}
