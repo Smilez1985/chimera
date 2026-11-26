@@ -34,6 +34,16 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **LED-Muster als Daten, mit Morse und SOS** (smilez 26.11.2026: *„led.py
+  muss alle Farben kennen die diese Led anzeigen kann! und alle denkbaren
+  Muster. auch sos und das Morsealphabet"*). Neues Modul
+  `display/led_muster.py`: Muster sind Listen aus `(an_ms, aus_ms)`, Morse
+  wird aus einer Tafel (A–Z, 0–9) erzeugt — `sos` **ist** `morse("SOS")`,
+  kein eigener Rhythmus. Unbekannte Zeichen und Muster werden **benannt**
+  abgelehnt, nie verschluckt oder ersetzt; `farben_pruefen()` sagt, ob die
+  Hardware die Farbe kann (einfarbige LED: nur an/aus).
+  Beleg: `tests/test_led_muster.py` 27 ok, `tests/gegenprobe_led_muster.py`
+  3/3 rot.
 - **Denkgesicht `THINKING` mit zwei gegenläufigen Zahnrädern** (smilez
   25.11.2026: *„es fehlt ein thinking mood mit drehenden zanrädern … 2
   gegenläufige über Kopf, in Denkblase möglich?"*). Neuer Ausdruck, neuer
