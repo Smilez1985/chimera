@@ -461,6 +461,11 @@ pub trait System {
     /// Wie oft eine Reparatur fuer diesen Gegenstand in der letzten Stunde nichts bewirkt hat.
     fn fehlversuche(&self, schluessel: &str) -> u32;
     fn fehlversuch_merken(&self, schluessel: &str);
+    /// Wo `/proc` liegt. Vorgabe: das echte. Tests setzen einen nachgebauten Baum,
+    /// damit die Verbrauchermessung nichts vom laufenden System liest.
+    fn proc_wurzel(&self) -> std::path::PathBuf {
+        std::path::PathBuf::from("/proc")
+    }
     /// Das Geraet neu starten. Der Vorgabewert verweigert den Neustart: Ein Test,
     /// der ihn nicht ausdruecklich erlaubt, darf kein Geraet durchstarten.
     fn neustart_ausloesen(&self) -> Result<(), String> {
@@ -915,6 +920,27 @@ impl Pruefung for Speicher {
             )],
             Some(mb) if mb < SPEICHER_WARNUNG_MB => {
                 let fehlt = SPEICHER_WARNUNG_MB - mb;
+                // **Wer** haelt den Speicher? Ohne diese Zeile muss der Leser
+                // selbst nachsehen, und die Wacht haette keinen Kandidaten
+                // (smilez, 26.11.2026: "den Prozess pausiert der RAM durch
+                // loops fuellt"). Ausnahmen stehen in speicherwacht.
+                let top = crate::speicherwacht::groesster(&sys.proc_wurzel(), 4);
+                let (beleg, weg) = match &top {
+                    Some(v) => (
+                        format!(
+                            "MemAvailable {mb} MB, Schwelle {SPEICHER_WARNUNG_MB} MB, es fehlen {fehlt} MB RAM; groesster Verbraucher: {}",
+                            crate::speicherwacht::beschreiben(v)
+                        ),
+                        format!(
+                            "Vorschlag: {} (PID {}) pausieren -- nur nach Freigabe. Alternativ Modelle oder Dienste verkleinern; Auslagerung (zram) hilft nur bei selten benutzten Seiten.",
+                            v.name, v.pid
+                        ),
+                    ),
+                    None => (
+                        format!("MemAvailable {mb} MB, Schwelle {SPEICHER_WARNUNG_MB} MB, es fehlen {fehlt} MB RAM; kein Verbraucher messbar"),
+                        "Speicherverbrauch der Prozesse ansehen (ps); Modelle oder Dienste verkleinern.".to_string(),
+                    ),
+                };
                 vec![Befund::problem(
                     Schwere::Warn,
                     "speicher",
@@ -923,8 +949,8 @@ impl Pruefung for Speicher {
                     &format!("Arbeitsspeicher (RAM): nur {mb} MB verfuegbar, {fehlt} MB unter der Schwelle von {SPEICHER_WARNUNG_MB} MB"),
                     Ursache::neu(
                         "Der Arbeitsspeicher (RAM) ist knapp, nicht die SD-Karte",
-                        &format!("MemAvailable {mb} MB, Schwelle {SPEICHER_WARNUNG_MB} MB, es fehlen {fehlt} MB RAM"),
-                        "Speicherverbrauch der Prozesse ansehen (ps); den groessten Verbraucher pruefen; Modelle oder Dienste verkleinern. Auslagerung (zram) hilft nur bei selten benutzten Seiten.",
+                        &beleg,
+                        &weg,
                     ),
                     None,
                 )]
@@ -1584,6 +1610,8 @@ mod tests {
         karte_fehler: HashMap<String, &'static str>,
         /// Pfad -> freier Platz in MB (leer: reichlich).
         platz: HashMap<String, u64>,
+        /// Wurzel fuer die Verbrauchermessung (None: echtes /proc).
+        proc: Option<std::path::PathBuf>,
     }
 
     impl Spiel {
@@ -1608,6 +1636,9 @@ mod tests {
     }
 
     impl System for Spiel {
+        fn proc_wurzel(&self) -> std::path::PathBuf {
+            self.proc.clone().unwrap_or_else(|| std::path::PathBuf::from("/proc"))
+        }
         fn zustand(&self, unit: &str) -> Option<UnitZustand> {
             self.units.borrow().get(unit).cloned()
         }
@@ -2467,5 +2498,44 @@ mod tests {
         let (ohne_tests, _) = q.split_once("// -------------------------------------------------------------------- Tests").expect("Trennzeile vor den Tests");
         let bad: Vec<_> = ohne_tests.lines().enumerate().filter(|(_, l)| !l.is_ascii()).map(|(i, _)| i + 1).collect();
         assert!(bad.is_empty(), "Nicht-ASCII in Zeilen {bad:?}");
+    }
+
+    #[test]
+    fn knapper_speicher_nennt_den_groessten_verbraucher() {
+        // smilez, 26.11.2026: der Befund soll sagen, WER den Speicher haelt —
+        // und den Vorschlag nennen, aber nicht ausfuehren.
+        let d = std::env::temp_dir().join(format!("chimera-swv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let proc = d.join("proc");
+        let p1 = proc.join("4242");
+        std::fs::create_dir_all(&p1).unwrap();
+        std::fs::write(p1.join("comm"), "python3\n").unwrap();
+        std::fs::write(p1.join("statm"), "1000 5000 0 0 0 0 0\n").unwrap();
+        // Ausnahme: groesser, darf aber nicht genannt werden.
+        let p2 = proc.join("1");
+        std::fs::create_dir_all(&p2).unwrap();
+        std::fs::write(p2.join("comm"), "init\n").unwrap();
+        std::fs::write(p2.join("statm"), "1 900000 0 0 0 0 0\n").unwrap();
+
+        let mut sp = Spiel::gesund();
+        sp.mb = Some(10); // unter der Schwelle
+        sp.proc = Some(proc.clone());
+        let f = Speicher.pruefen(&sp);
+        let befund = f.iter().find(|x| x.code == "speicher.knapp").expect("Befund fehlt");
+        let beleg = befund.ursache.as_ref().unwrap().beleg.clone();
+        let weg = befund.ursache.as_ref().unwrap().weg.clone();
+        assert!(beleg.contains("python3 (PID 4242)"), "{beleg}");
+        assert!(!beleg.contains("init"), "Ausnahme darf nicht genannt werden: {beleg}");
+        assert!(weg.contains("nur nach Freigabe"), "{weg}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn genug_speicher_nennt_keinen_verbraucher() {
+        let mut sp = Spiel::gesund();
+        sp.mb = Some(400);
+        let f = Speicher.pruefen(&sp);
+        assert!(f.iter().all(|x| x.code != "speicher.knapp"));
     }
 }
