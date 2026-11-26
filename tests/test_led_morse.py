@@ -112,5 +112,13 @@ except KeyError as exc:
 print("=== Das alte sos bleibt unberührt ===")
 pruefe(led.MUSTER["sos"] is led.sos, True, "sos ist weiter die eigene Funktion")
 
+print("=== Der Renderpfad muss 'morse:<Name>' aufloesen ===")
+# Ohne diesen Test blieb die Mutation "MUSTER.get(g.muster, fest)" gruen: dann
+# faellt der Name still auf Dauerlicht zurueck (am Pi gemessen, 26.11.).
+v = led.LedVerwalter()
+v.melden("oom", jetzt_ms=0, laufzeit_ms=60000, farbe=ROT, muster="morse:kernel_panik")
+werte = {v.farbe(t, glow=(10, 20, 30))[0] for t in range(0, 1400, 100)}
+pruefe(len(werte) > 1, True, "im Morse-Namen wechselt die Farbe (kein Dauerlicht)")
+
 print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

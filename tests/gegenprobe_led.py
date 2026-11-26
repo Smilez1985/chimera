@@ -15,6 +15,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TEST = REPO / "tests" / "test_led.py"
+#: Die Morse-Zusagen stehen in einer eigenen Datei — die Gegenprobe muss BEIDE
+#: fahren, sonst bleiben Mutationen an der Morse gruen (26.11. gesehen).
+TESTS = (REPO / "tests" / "test_led.py", REPO / "tests" / "test_led_morse.py")
 PASS = FAIL = 0
 
 
@@ -32,8 +35,13 @@ def bad(m):
 
 def lauf(src: Path) -> tuple[int, str]:
     env = dict(os.environ, PYTHONPATH=str(src), CHIMERA_SRC=str(src))
-    r = subprocess.run([sys.executable, str(TEST)], env=env, capture_output=True, text=True)
-    return r.returncode, r.stdout + r.stderr
+    rc, aus = 0, ""
+    for datei in TESTS:
+        r = subprocess.run([sys.executable, str(datei)], env=env,
+                           capture_output=True, text=True)
+        rc = rc or r.returncode
+        aus += r.stdout + r.stderr
+    return rc, aus
 
 
 def mutation(name: str, datei: str, alt: str, neu: str, erwartet: str) -> None:
@@ -107,6 +115,27 @@ mutation("taste-stumm", "chimera/app.py",
          "                            laufzeit_ms=TASTE_QUITTUNG_MS)",
          "            pass",
          "Tastendruck: LED-Quelle taste")
+
+# --- Morse (smilez, 26.11.2026) -----------------------------------------
+# M8: ein unbekanntes Zeichen wird verschluckt -> ein Tippfehler saehe wie ein
+# anderes Signal aus.
+mutation("morse-verschluckt", "chimera/display/led.py",
+         "                raise KeyError(f\"kein Morsezeichen für {bu!r}\")",
+         "                continue",
+         "unbekanntes Zeichen")
+
+# M9: der Unterstrich trennt keine Woerter mehr -> L und P kleben aneinander.
+mutation("morse-unterstrich", "chimera/display/led.py",
+         '    woerter = str(text).upper().replace("_", " ").split()',
+         '    woerter = str(text).upper().replace("_", "").split()',
+         "Unterstrich und Leerzeichen wirken gleich")
+
+# M10: der Renderpfad fragt wieder nur die Tabelle -> 'morse:OOM' faellt still
+# auf Dauerlicht zurueck (am Pi genau so gemessen).
+mutation("morse-im-renderpfad", "chimera/display/led.py",
+         "            zeichnen = _muster_aufloesen(g.muster)",
+         "            zeichnen = MUSTER.get(g.muster, fest)",
+         "im Morse-Namen wechselt die Farbe")
 
 print()
 print(f"Ergebnis: {PASS} ok, {FAIL} fehlgeschlagen")
