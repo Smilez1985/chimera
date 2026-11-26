@@ -48,6 +48,12 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   antwortet jede Op; `freigabe_setzen` hat den Modus gesetzt und die Wacht
   ihren Vorschlag abgelegt. **Lehre:** vor „das Gegenüber ist kaputt" erst den
   eigenen Client prüfen — dieselbe Klasse wie die 448-ms-Messung.
+- **Rückfrage an smilez: `/tmp`-Deckel** — `/tmp` ist eine tmpfs mit 8,3 GB
+  Obergrenze auf 462 MB RAM. Vorschlag 128 MB über den Installer; ohne Deckel
+  füllt ein einzelner Fehlgriff den Speicher samt Auslagerung.
+- **`geraeteaustausch` 1.19.25 aus der Ablage holen**, sobald s25 veröffentlicht
+  (Sommer 02:45/12:00, Altlasten ersetzen, Retry mit Erfolgskontrolle,
+  `pause.py wecker`). Hier läuft 1.19.19; die Nacht hat damit getragen.
 - **Sicherung sieht die tmpfs nicht** (gemessen 27.11. 00:28): `chimera-tor`
   läuft mit `PrivateTmp=yes` — im Namensraum des Dienstes ist `/tmp` **leer**
   (0 Einträge), während es als root 7 Dateien enthält. `/run` dagegen ist
