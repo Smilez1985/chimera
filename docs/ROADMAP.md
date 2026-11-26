@@ -41,12 +41,13 @@ Aus der Sitzung, in der Zustandsvorrang, Idle-Filler, Denkgesicht, die
 Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 **Gebautes steht im `CHANGELOG`**, hier nur der Rest.
 
-- **Dienst-Socket bricht bei manchen Ops ab** (am Pi, 27.11. 00:23): zwei
-  kleine Anfragen (`freigabe_setzen`, `freigabe_vorschlag`) endeten mit
-  „Verbindung beendet: Resource temporarily unavailable", während `ping` und
-  `rgb565` auf demselben Socket antworten. Ursache ungeklärt — deshalb steht der
-  Freigabe-Modus für `prozess_pausieren` weiterhin auf `positivliste`, obwohl
-  `offen_nach_vorschlag` entschieden ist.
+- **Dienst-Socket: kein Fehler, ein vergessenes `flush()`** (geklärt 27.11.
+  00:25): die Abbrüche („Resource temporarily unavailable") kamen von meinem
+  Messclient — `socket.makefile("rwb")` in Python ist ein *gepufferter*
+  RWPair, dessen Schreibpuffer ohne `flush()` nie hinausgeht. Mit `flush()`
+  antwortet jede Op; `freigabe_setzen` hat den Modus gesetzt und die Wacht
+  ihren Vorschlag abgelegt. **Lehre:** vor „das Gegenüber ist kaputt" erst den
+  eigenen Client prüfen — dieselbe Klasse wie die 448-ms-Messung.
 - **Zeichenpfad nach Rust** (eigenes Vorhaben, am 26.11. gemessen): der
   Agent hält `numpy` (14 MB RSS samt OpenBLAS) nur für `to_rgb565` in
   `displays/base.py` — 6,46 ms je Bild. Ausgelagert in den Gateway-Prozess
