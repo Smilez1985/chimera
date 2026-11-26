@@ -720,6 +720,13 @@ auf Rückfrage und Freigabe durch HITL"*.
   über `_on_state` an Gesicht, Statuszeile und LED. Schwellenwechsel werden
   protokolliert.
 
+**Gemessen am 26.11.2026 (Pi):** die Umwandlung nach RGB565 kostet mit numpy
+6,46 ms je Bild (155/s), in reinem Python 238 ms (4,2/s), in Rust 0,85 ms. Der
+Weg über den Gateway-Socket ist trotzdem untauglich: 35 ms je Bild (11 ms
+Lesen/JSON, ~24 ms base64, 1,78 ms Rechnung). **Ein Bild über eine Leitung zu
+schicken ist teurer als es zu rechnen** — deshalb bleibt numpy im Agenten, bis
+der ganze Zeichenpfad im Rust-Binary liegt (ROADMAP „Zeichenpfad nach Rust").
+
 **Noch nicht gebaut (ROADMAP):** der eingreifende Teil. Die Zusage steht
 hier, damit sie nicht als Nebenwirkung entsteht:
 

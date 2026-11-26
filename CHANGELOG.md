@@ -34,6 +34,12 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`rgb565` im Gateway** (smilez 26.11.2026: *„alles nach Rust und Python ganz
+  weg"*): Op `rgb565` rechnet rohe RGB-Bytes in RGB565 (0,85 ms je Panel,
+  gemessen; 8 Tests). Der Weg vom Agenten dorthin ist **gemessen und verworfen**:
+  35 ms je Bild über den Socket (11 ms Lesen, ~24 ms base64) — bei 15 Bildern/s
+  unbrauchbar. numpy bleibt deshalb im Agenten, bis der Zeichenpfad ganz nach
+  Rust wandert (ROADMAP).
 - **Speicherwacht: messen, sofort sichern, fragen — nicht eingreifen** (smilez
   26.11.2026: *„logs und tempfs sollen aber sofort, vor User Antwort gesichert
   werden, da es kein invasiver Eingriff ist"* / *„invasive Eingriffe nur auf
