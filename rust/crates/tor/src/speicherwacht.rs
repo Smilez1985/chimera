@@ -402,9 +402,19 @@ mod takt_tests {
 /// Verfuegbarer Speicher in MiB aus `/proc/meminfo` (MemAvailable).
 pub fn verfuegbar_mb(pfad: &Path) -> Option<u64> {
     let t = std::fs::read_to_string(pfad).ok()?;
-    let zeile = t.lines().find(|l| l.starts_with("MemAvailable:"))?;
-    let kb: u64 = zeile.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kb / 1024)
+    let feld = |name: &str| -> Option<u64> {
+        t.lines().find(|l| l.starts_with(name))?.split_whitespace().nth(1)?.parse().ok()
+    };
+    let avail = feld("MemAvailable:")? / 1024;
+    // **Swap rausrechnen** (smilez, 26.11.2026): Auslagerung ist ein
+    // OOM-Schutz, aber kein freier Speicher. Wer 200 MB ausgelagert hat, sieht
+    // sonst ein ruhiges MemAvailable, waehrend das Geraet kriecht. Ehrlich ist
+    // "verfuegbar minus ausgelagert" -- dann faengt die Warnung in dem Moment
+    // an, in dem ausgelagert wird.
+    let swap_gesamt = feld("SwapTotal:").unwrap_or(0) / 1024;
+    let swap_frei = feld("SwapFree:").unwrap_or(0) / 1024;
+    let ausgelagert = swap_gesamt.saturating_sub(swap_frei);
+    Some(avail.saturating_sub(ausgelagert))
 }
 
 /// Ist dieser Verbraucher schon vorgeschlagen? (Merker im Faden, damit nicht
@@ -424,6 +434,14 @@ pub fn starten(pfade: crate::daten::Pfade) {
     use gemein::protokoll::{melden, Stufe};
     const TAKT_S: u64 = 30;
     const ZIEL: &str = "/var/lib/chimera/sicherung";
+    // Die Schwelle ist fuer eine Messung uebersteuerbar (CHIMERA_SPEICHER_SCHWELLE_MB).
+    // Ohne sie laesst sich der Pfad auf einem Geraet mit viel freiem Speicher
+    // nur durch echtes Volllaufen pruefen -- und das riskiert einen OOM-Kill
+    // (26.11. genau so erlebt: 280 MB Ballast blieben ueber der Schwelle).
+    let schwelle = std::env::var("CHIMERA_SPEICHER_SCHWELLE_MB")
+        .ok()
+        .and_then(|t| t.trim().parse::<u64>().ok())
+        .unwrap_or(crate::mojo::SPEICHER_WARNUNG_MB);
     std::thread::Builder::new()
         .name("speicherwacht".into())
         .stack_size(256 * 1024)
@@ -431,12 +449,11 @@ pub fn starten(pfade: crate::daten::Pfade) {
             // Ein Zeichen, dass der Faden lebt: ohne diese Zeile sieht ein
             // stiller Faden wie ein fehlender aus (Lehre 26.11.).
             melden(Stufe::Info, &format!(
-                "Speicherwacht aktiv (Takt {TAKT_S} s, Schwelle {} MB, Sicherung nach {ZIEL})",
-                crate::mojo::SPEICHER_WARNUNG_MB));
+                "Speicherwacht aktiv (Takt {TAKT_S} s, Schwelle {schwelle} MB, Sicherung nach {ZIEL})"));
             let mut letzter: Option<u32> = None;
             loop {
                 let mb = verfuegbar_mb(Path::new("/proc/meminfo"));
-                if let Some(b) = tick(crate::mojo::SPEICHER_WARNUNG_MB, mb, Path::new("/proc"), 4, Path::new(ZIEL)) {
+                if let Some(b) = tick(schwelle, mb, Path::new("/proc"), 4, Path::new(ZIEL)) {
                     let wer = b
                         .verbraucher
                         .as_ref()
@@ -472,4 +489,27 @@ pub fn starten(pfade: crate::daten::Pfade) {
             }
         })
         .ok();
+}
+
+#[cfg(test)]
+mod swap_tests {
+    use super::*;
+
+    #[test]
+    fn swap_wird_abgezogen() {
+        let d = std::env::temp_dir().join(format!("chimera-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("meminfo");
+        // 300 MB verfuegbar, davon 120 MB ausgelagert -> ehrlich 180 MB.
+        std::fs::write(&f, "MemTotal: 462000 kB\nMemAvailable: 307200 kB\nSwapTotal: 409600 kB\nSwapFree: 286720 kB\n").unwrap();
+        assert_eq!(verfuegbar_mb(&f), Some(180));
+        // Nichts ausgelagert: unveraendert.
+        std::fs::write(&f, "MemAvailable: 307200 kB\nSwapTotal: 409600 kB\nSwapFree: 409600 kB\n").unwrap();
+        assert_eq!(verfuegbar_mb(&f), Some(300));
+        // Ohne Swap-Felder bleibt MemAvailable.
+        std::fs::write(&f, "MemAvailable: 102400 kB\n").unwrap();
+        assert_eq!(verfuegbar_mb(&f), Some(100));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
