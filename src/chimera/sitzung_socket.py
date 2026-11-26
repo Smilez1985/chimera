@@ -282,6 +282,15 @@ class SitzungsServer:
                     # haelt die Pins -- der Installer kann das Panel nicht
                     # selbst anfassen, wenn er nichts zu tun hatte.
                     zustand = str(q.get("zustand", "")).strip()
+                    # **Nur lesen**: ohne quelle und ohne zustand werden nur die
+                    # Tastgrade zurueckgegeben und nichts gesetzt. Sonst startet
+                    # jede Messabfrage das Muster bei t=0 und man misst
+                    # Anfangsphasen statt einer Folge (am 26.11. passiert).
+                    if not zustand and not str(q.get("quelle", "") or "").strip():
+                        stand = getattr(self.session, "led_stand", None)
+                        antwort({"ok": True, "nur_lesen": True,
+                                 "tastgrade": stand() if stand else []})
+                        continue
                     sekunden = float(q.get("sekunden", 3) or 3)
                     bruecke = getattr(self.session, "led_melden", None)
                     if bruecke is None:
