@@ -49,10 +49,19 @@ def _mem_verfuegbar_mb(pfad: str = "/proc/meminfo") -> int | None:
     und wuerde falschen Alarm ausloesen.
     """
     try:
+        werte = {}
         with open(pfad, "r", encoding="ascii", errors="replace") as f:
             for zeile in f:
-                if zeile.startswith("MemAvailable:"):
-                    return int(zeile.split()[1]) // 1024
+                for name in ("MemAvailable:", "SwapTotal:", "SwapFree:"):
+                    if zeile.startswith(name):
+                        werte[name] = int(zeile.split()[1]) // 1024
+        if "MemAvailable:" not in werte:
+            return None
+        # **Swap rausrechnen** (smilez, 26.11.2026): ausgelagerte Seiten sind
+        # kein freier Speicher; sonst zeigt das Gesicht Ruhe, waehrend die
+        # Anzeige schon warnt (oder umgekehrt).
+        ausgelagert = max(0, werte.get("SwapTotal:", 0) - werte.get("SwapFree:", 0))
+        return max(0, werte["MemAvailable:"] - ausgelagert)
     except (OSError, ValueError, IndexError):
         return None
     return None
