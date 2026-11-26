@@ -42,12 +42,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `kworker*/kthreadd*/ksoftirqd*` und PIDs ohne Namen — jeweils mit lesbarem
   Grund. `speicherwacht::darf_pausieren()` prüft dieselben Regeln vor jedem
   Vorschlag (3 Tests).
-  **Offen und bewusst nicht eigenmächtig gesetzt:** der Freigabe-Modus steht auf
-  `positivliste`, damit nimmt das Werkzeug keine Vorschläge an (am Pi gemeldet
-  als `modus_keine_vorschlaege`). smilez hat `offen_nach_vorschlag` entschieden;
-  das Umstellen scheiterte am 27.11. um 00:23 zweimal an der Dienst-Verbindung
-  (`Resource temporarily unavailable`, obwohl die Nutzlast klein war) — der
-  Befund steht in der ROADMAP.
+  Freigabe-Modus auf Wunsch von smilez auf `offen_nach_vorschlag` gesetzt
+  (27.11. 00:25) — die Wacht legt seither **einen** Vorschlag mit Ziel und
+  Begründung ab und führt weiterhin **nichts** aus; die Annahme entscheidet der
+  Nutzer. Die vorherigen Abbrüche waren ein fehlendes `flush()` in meinem
+  Messclient, kein Fehler des Dienstes (Lehre in der ROADMAP).
 - **`rgb565` im Gateway** (smilez 26.11.2026: *„alles nach Rust und Python ganz
   weg"*): Op `rgb565` rechnet rohe RGB-Bytes in RGB565 (0,85 ms je Panel,
   gemessen; 8 Tests). Der Weg vom Agenten dorthin ist **gemessen und verworfen**:
