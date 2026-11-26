@@ -87,6 +87,19 @@ try:
 except KeyError as exc:
     pruefe("!!!" in str(exc), True, "leerer Name wird benannt")
 
+print("=== Namen mit Unterstrich: Worttrennung bleibt Worttrennung ===")
+# smilez, 26.11.2026: kernel_panik, nicht PANIK; halt_and_catch_fire, nicht BRAND.
+# Der Abstand macht den Code — "_" muss Wortpause (7 Einheiten) sein, sonst
+# kleben L und P aneinander.
+kp = led.morse_schritte("kernel_panik")
+pruefe(max(a for _, a in kp), 7 * e, "laengste Pause ist die Wortpause")
+pruefe(led.morse_schritte("kernel_panik") == led.morse_schritte("KERNEL PANIK"), True,
+       "Unterstrich und Leerzeichen wirken gleich")
+pruefe(led.muster("morse:kernel_panik")(0, ROT), ROT, "kernel_panik beginnt mit Strich")
+pruefe(callable(led.muster("morse:halt_and_catch_fire")), True, "halt_and_catch_fire geht")
+pruefe("kernel_panik" in led.DARSTELLUNG and "halt_and_catch_fire" in led.DARSTELLUNG, True,
+       "beide Quellen stehen in DARSTELLUNG")
+
 print("=== muster(): bekannt oder morse:<Name> ===")
 pruefe(led.muster("puls") is led.puls, True, "bekanntes Muster unveraendert")
 pruefe(callable(led.muster("morse:OOM")), True, "morse:<Name> wird gebaut")
