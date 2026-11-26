@@ -239,19 +239,27 @@ print("== LED über den Socket (Abschluss des Installers) ==")
 # Vorgabe smilez (3.11.): Auch ein Lauf, der nichts zu tun hatte, meldet
 # seinen Ausgang -- der Dienst haelt die Pins, also setzt er die LED.
 gemeldet = []
-sess.led_melden = lambda zustand, sekunden=3.0: (gemeldet.append((zustand, sekunden)), True)[1]
+# Die Bruecke nimmt seit dem 26.11.2026 auch Quelle und Muster an
+# (LED-Muster als Daten). Eine Attrappe mit der alten Signatur wirft
+# TypeError — und der Test las dann None. Genau dafuer gibt es jetzt
+# den Fehlerbehandler im Socket, aber die Attrappe muss trotzdem stimmen.
+def _led(zustand, sekunden=3.0, quelle="", muster=""):
+    gemeldet.append((zustand, sekunden, quelle, muster))
+    return True
+
+sess.led_melden = _led
 z = Client(pfad)
 z.senden(op="led", zustand="nichts")
 _a = z.lesen()
 check("led: bestaetigt", _a.get("ok"), True)
-check("led: Ausgang kommt an", gemeldet, [("nichts", 3.0)])
+check("led: Ausgang kommt an", gemeldet, [("nichts", 3.0, "", "")])
 z.senden(op="led", zustand="ok", sekunden=5)
 check("led: Sekunden kommen an", z.lesen().get("ok"), True)
-check("led: eigene Dauer", gemeldet[-1], ("ok", 5.0))
+check("led: eigene Dauer", gemeldet[-1], ("ok", 5.0, "", ""))
 sess.led_melden = None
 z.senden(op="led", zustand="ok")
 check("led: ohne Bruecke ein Fehler", z.lesen().get("ok"), False)
-sess.led_melden = lambda zustand, sekunden=3.0: False
+sess.led_melden = lambda zustand, sekunden=3.0, quelle="", muster="": False
 z.senden(op="led", zustand="gibtsnicht")
 check("led: unbekannter Ausgang ein Fehler", z.lesen().get("ok"), False)
 z.s.close()

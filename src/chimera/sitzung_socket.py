@@ -214,171 +214,179 @@ class SitzungsServer:
                     antwort({"ok": False, "fehler": f"ungültig: {exc}"})
                     continue
                 op = q.get("op")
-                if op == "ping":
-                    antwort({"ok": True, "nr": self.session.nr})
-                elif op == "status":
-                    antwort({"ok": True, "nr": self.session.nr,
-                             "busy": self.session.busy_channel})
-                elif op == "gesicht":
-                    # Die Anzeige ansprechen, ohne dass der Dienst die Sitzung
-                    # bedient -- der Installer setzt so das Update-Gesicht,
-                    # bevor er die Dienste anhaelt (Roadmap, Update-Anzeige).
-                    name = str(q.get("name", "")).strip()
-                    if not name:
-                        antwort({"ok": False, "fehler": "name fehlt"})
-                    elif self.session.gesicht(name):
-                        antwort({"ok": True, "gesicht": name})
-                    else:
-                        antwort({"ok": False,
-                                 "fehler": f"Gesicht {name} nicht gesetzt"})
-                elif op in ("avatar_lesen", "avatar_setzen", "ausdruecke",
-                            "vorschau"):
-                    # Avatar-Einstellungen und Vorschau (DESIGN, Regel
-                    # „Avatar-Einstellungen"). Der Dienst ist der einzige
-                    # Schreiber; das Gateway fragt hier und prueft vorher das
-                    # Recht. Ohne Bruecke wird der Grund genannt, nicht die
-                    # Vorgabe gezeigt.
-                    bruecke = getattr(self.session, "avatar_bruecke", None)
-                    if bruecke is None:
-                        antwort({"ok": False,
-                                 "fehler": "keine Avatar-Bruecke — ohne Dienst "
-                                           "keine Einstellungen"})
-                        continue
-                    if op == "avatar_lesen":
-                        antwort({"ok": True, "avatar": bruecke.avatar_lesen()})
-                    elif op == "ausdruecke":
-                        antwort({"ok": True,
-                                 "ausdruecke": bruecke.ausdruecke()})
-                    elif op == "vorschau":
-                        name = str(q.get("name") or "").strip()
+                try:
+                    if op == "ping":
+                        antwort({"ok": True, "nr": self.session.nr})
+                    elif op == "status":
+                        antwort({"ok": True, "nr": self.session.nr,
+                                 "busy": self.session.busy_channel})
+                    elif op == "gesicht":
+                        # Die Anzeige ansprechen, ohne dass der Dienst die Sitzung
+                        # bedient -- der Installer setzt so das Update-Gesicht,
+                        # bevor er die Dienste anhaelt (Roadmap, Update-Anzeige).
+                        name = str(q.get("name", "")).strip()
                         if not name:
                             antwort({"ok": False, "fehler": "name fehlt"})
+                        elif self.session.gesicht(name):
+                            antwort({"ok": True, "gesicht": name})
                         else:
-                            antwort(bruecke.vorschau(name))
-                    else:
-                        feld = str(q.get("feld") or "").strip()
-                        ok, meldung = bruecke.avatar_setzen(feld, q.get("wert"))
-                        antwort({"ok": ok, "meldung": meldung,
-                                 "avatar": bruecke.avatar_lesen()
-                                 if ok else None})
-                elif op in ("audio_lesen", "audio_setzen"):
-                    # Audio-Einstellungen (DESIGN, Regel „Einstellungen am
-                    # Gerät"): Mikrofon und Lautsprecher samt Lautstärke.
-                    # Geschaltet wird beim Dienst, der den Schalter besitzt.
-                    bruecke = getattr(self.session, "audio_bruecke", None)
-                    if bruecke is None:
-                        antwort({"ok": False,
-                                 "fehler": "keine Audio-Bruecke — ohne Dienst "
-                                           "keine Audio-Einstellungen"})
-                        continue
-                    if op == "audio_lesen":
-                        antwort({"ok": True, "audio": bruecke.audio_lesen()})
-                    else:
-                        feld = str(q.get("feld") or "").strip()
-                        antwort(bruecke.audio_setzen(
-                            feld, q.get("wert"), str(q.get("was") or "")))
-                elif op == "led":
-                    # Abschluss des Installers auf die LED legen. Der Dienst
-                    # haelt die Pins -- der Installer kann das Panel nicht
-                    # selbst anfassen, wenn er nichts zu tun hatte.
-                    zustand = str(q.get("zustand", "")).strip()
-                    # **Nur lesen**: ohne quelle und ohne zustand werden nur die
-                    # Tastgrade zurueckgegeben und nichts gesetzt. Sonst startet
-                    # jede Messabfrage das Muster bei t=0 und man misst
-                    # Anfangsphasen statt einer Folge (am 26.11. passiert).
-                    if not zustand and not str(q.get("quelle", "") or "").strip():
-                        stand = getattr(self.session, "led_stand", None)
-                        antwort({"ok": True, "nur_lesen": True,
-                                 "tastgrade": stand() if stand else []})
-                        continue
-                    sekunden = float(q.get("sekunden", 3) or 3)
-                    bruecke = getattr(self.session, "led_melden", None)
-                    if bruecke is None:
-                        antwort({"ok": False, "fehler": "keine LED-Bruecke"})
-                    else:
-                        qq = str(q.get("quelle", "") or "")
-                        mm = str(q.get("muster", "") or "")
-                        if not bruecke(zustand, sekunden, quelle=qq, muster=mm):
                             antwort({"ok": False,
-                                     "fehler": f"LED {qq or zustand!r} nicht gesetzt"})
+                                     "fehler": f"Gesicht {name} nicht gesetzt"})
+                    elif op in ("avatar_lesen", "avatar_setzen", "ausdruecke",
+                                "vorschau"):
+                        # Avatar-Einstellungen und Vorschau (DESIGN, Regel
+                        # „Avatar-Einstellungen"). Der Dienst ist der einzige
+                        # Schreiber; das Gateway fragt hier und prueft vorher das
+                        # Recht. Ohne Bruecke wird der Grund genannt, nicht die
+                        # Vorgabe gezeigt.
+                        bruecke = getattr(self.session, "avatar_bruecke", None)
+                        if bruecke is None:
+                            antwort({"ok": False,
+                                     "fehler": "keine Avatar-Bruecke — ohne Dienst "
+                                               "keine Einstellungen"})
                             continue
-                        stand = getattr(self.session, "led_stand", None)
-                        antwort({"ok": True, "quelle": qq or "installer",
-                                 "muster": mm or "",
-                                 "tastgrade": stand() if stand else []})
-                elif op == "anmelden":
-                    seit = int(q.get("seit", 0))
-                    angemeldet.append(abo)
-                    rest = self.session.subscribe(abo, seit)
-                    antwort({"ok": True, "nr": self.session.nr})
-                    for ev in rest:
-                        abo(ev)
-                    threading.Thread(target=schreiber, daemon=True).start()
-                elif op == "neu":
-                    tuer = str(q.get("tuer") or "").strip()
-                    if not tuer:
-                        antwort({"ok": False, "fehler": "tuer nötig"})
-                        continue
-                    self.session.neu(tuer)
-                    antwort({"ok": True})
-                elif op == "wechseln":
-                    tuer = str(q.get("tuer") or "").strip()
-                    if not tuer or self.session.ablage is None:
-                        antwort({"ok": False, "fehler": "tuer nötig / keine Ablage"})
-                        continue
-                    try:
-                        neu = self.session.wechseln(str(q.get("uebergabe") or ""), tuer)
-                    except Exception as exc:              # noqa: BLE001
-                        antwort({"ok": False, "fehler": str(exc)})
-                        continue
-                    antwort({"ok": True, "sitzung": neu})
-                elif op == "sitzungen":
-                    if self.session.ablage is None:
-                        antwort({"ok": False, "fehler": "keine Ablage"})
+                        if op == "avatar_lesen":
+                            antwort({"ok": True, "avatar": bruecke.avatar_lesen()})
+                        elif op == "ausdruecke":
+                            antwort({"ok": True,
+                                     "ausdruecke": bruecke.ausdruecke()})
+                        elif op == "vorschau":
+                            name = str(q.get("name") or "").strip()
+                            if not name:
+                                antwort({"ok": False, "fehler": "name fehlt"})
+                            else:
+                                antwort(bruecke.vorschau(name))
+                        else:
+                            feld = str(q.get("feld") or "").strip()
+                            ok, meldung = bruecke.avatar_setzen(feld, q.get("wert"))
+                            antwort({"ok": ok, "meldung": meldung,
+                                     "avatar": bruecke.avatar_lesen()
+                                     if ok else None})
+                    elif op in ("audio_lesen", "audio_setzen"):
+                        # Audio-Einstellungen (DESIGN, Regel „Einstellungen am
+                        # Gerät"): Mikrofon und Lautsprecher samt Lautstärke.
+                        # Geschaltet wird beim Dienst, der den Schalter besitzt.
+                        bruecke = getattr(self.session, "audio_bruecke", None)
+                        if bruecke is None:
+                            antwort({"ok": False,
+                                     "fehler": "keine Audio-Bruecke — ohne Dienst "
+                                               "keine Audio-Einstellungen"})
+                            continue
+                        if op == "audio_lesen":
+                            antwort({"ok": True, "audio": bruecke.audio_lesen()})
+                        else:
+                            feld = str(q.get("feld") or "").strip()
+                            antwort(bruecke.audio_setzen(
+                                feld, q.get("wert"), str(q.get("was") or "")))
+                    elif op == "led":
+                        # Abschluss des Installers auf die LED legen. Der Dienst
+                        # haelt die Pins -- der Installer kann das Panel nicht
+                        # selbst anfassen, wenn er nichts zu tun hatte.
+                        zustand = str(q.get("zustand", "")).strip()
+                        # **Nur lesen**: ohne quelle und ohne zustand werden nur die
+                        # Tastgrade zurueckgegeben und nichts gesetzt. Sonst startet
+                        # jede Messabfrage das Muster bei t=0 und man misst
+                        # Anfangsphasen statt einer Folge (am 26.11. passiert).
+                        if not zustand and not str(q.get("quelle", "") or "").strip():
+                            stand = getattr(self.session, "led_stand", None)
+                            antwort({"ok": True, "nur_lesen": True,
+                                     "tastgrade": stand() if stand else []})
+                            continue
+                        sekunden = float(q.get("sekunden", 3) or 3)
+                        bruecke = getattr(self.session, "led_melden", None)
+                        if bruecke is None:
+                            antwort({"ok": False, "fehler": "keine LED-Bruecke"})
+                        else:
+                            qq = str(q.get("quelle", "") or "")
+                            mm = str(q.get("muster", "") or "")
+                            if not bruecke(zustand, sekunden, quelle=qq, muster=mm):
+                                antwort({"ok": False,
+                                         "fehler": f"LED {qq or zustand!r} nicht gesetzt"})
+                                continue
+                            stand = getattr(self.session, "led_stand", None)
+                            antwort({"ok": True, "quelle": qq or "installer",
+                                     "muster": mm or "",
+                                     "tastgrade": stand() if stand else []})
+                    elif op == "anmelden":
+                        seit = int(q.get("seit", 0))
+                        angemeldet.append(abo)
+                        rest = self.session.subscribe(abo, seit)
+                        antwort({"ok": True, "nr": self.session.nr})
+                        for ev in rest:
+                            abo(ev)
+                        threading.Thread(target=schreiber, daemon=True).start()
+                    elif op == "neu":
+                        tuer = str(q.get("tuer") or "").strip()
+                        if not tuer:
+                            antwort({"ok": False, "fehler": "tuer nötig"})
+                            continue
+                        self.session.neu(tuer)
+                        antwort({"ok": True})
+                    elif op == "wechseln":
+                        tuer = str(q.get("tuer") or "").strip()
+                        if not tuer or self.session.ablage is None:
+                            antwort({"ok": False, "fehler": "tuer nötig / keine Ablage"})
+                            continue
+                        try:
+                            neu = self.session.wechseln(str(q.get("uebergabe") or ""), tuer)
+                        except Exception as exc:              # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                            continue
+                        antwort({"ok": True, "sitzung": neu})
+                    elif op == "sitzungen":
+                        if self.session.ablage is None:
+                            antwort({"ok": False, "fehler": "keine Ablage"})
+                        else:
+                            antwort({"ok": True, **self.session.ablage.sitzungen()})
+                    elif op == "lesen":
+                        sid = str(q.get("sitzung") or "")
+                        try:
+                            # Nur das Stück, nicht der ganze Verlauf (14.11.):
+                            # rückwärts lesen und zählen, ohne alle Einträge zu
+                            # bauen. Gleiche Auswahl wie ``seite`` (dort steht sie
+                            # als Vertrag, hier ist sie die Umsetzung).
+                            stueck = self.session.ablage.lesen_seite(
+                                sid, q.get("max"), q.get("vor"))
+                            gesamt = self.session.ablage.anzahl(sid)
+                            antwort({"ok": True, "gesamt": gesamt,
+                                     "eintraege": stueck})
+                        except Exception as exc:              # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                    elif op == "frage":
+                        tuer = str(q.get("tuer") or "").strip()
+                        text = str(q.get("text") or "").strip()
+                        if not tuer or not text:
+                            antwort({"ok": False, "fehler": "tuer und text nötig"})
+                            continue
+                        ziel = str(q.get("sitzung") or HAUPT)
+                        # Türen kennen nur „haupt“; eine ältere ID (auch die
+                        # frühere Hauptsitzung) wird umgeleitet (Regel 5s).
+                        umgeleitet = ziel not in (HAUPT, self.session.hauptsitzung())
+                        if umgeleitet:
+                            self.session.emit("umgeleitet", tuer,
+                                              f"Eingabe an {ziel} "
+                                              "→ Hauptsitzung")
+                        antwort({"ok": True, "umgeleitet": umgeleitet})
+                        # Die Wahl der Tuer (Anbieter/Modell/Denkstufe) geht mit
+                        # -- fehlt sie, gilt die Reihenfolge des Anbieters (5h).
+                        wahl = {k: str(q.get(k)).strip()
+                                for k in ("anbieter", "modell", "denken")
+                                if str(q.get(k) or "").strip()}
+                        threading.Thread(
+                            target=self.session.ask,
+                            args=(text, self._kanal(tuer), str(q.get("ref") or "")),
+                            kwargs=wahl,
+                            daemon=True,
+                            name="sitzung-frage").start()
                     else:
-                        antwort({"ok": True, **self.session.ablage.sitzungen()})
-                elif op == "lesen":
-                    sid = str(q.get("sitzung") or "")
-                    try:
-                        # Nur das Stück, nicht der ganze Verlauf (14.11.):
-                        # rückwärts lesen und zählen, ohne alle Einträge zu
-                        # bauen. Gleiche Auswahl wie ``seite`` (dort steht sie
-                        # als Vertrag, hier ist sie die Umsetzung).
-                        stueck = self.session.ablage.lesen_seite(
-                            sid, q.get("max"), q.get("vor"))
-                        gesamt = self.session.ablage.anzahl(sid)
-                        antwort({"ok": True, "gesamt": gesamt,
-                                 "eintraege": stueck})
-                    except Exception as exc:              # noqa: BLE001
-                        antwort({"ok": False, "fehler": str(exc)})
-                elif op == "frage":
-                    tuer = str(q.get("tuer") or "").strip()
-                    text = str(q.get("text") or "").strip()
-                    if not tuer or not text:
-                        antwort({"ok": False, "fehler": "tuer und text nötig"})
-                        continue
-                    ziel = str(q.get("sitzung") or HAUPT)
-                    # Türen kennen nur „haupt“; eine ältere ID (auch die
-                    # frühere Hauptsitzung) wird umgeleitet (Regel 5s).
-                    umgeleitet = ziel not in (HAUPT, self.session.hauptsitzung())
-                    if umgeleitet:
-                        self.session.emit("umgeleitet", tuer,
-                                          f"Eingabe an {ziel} "
-                                          "→ Hauptsitzung")
-                    antwort({"ok": True, "umgeleitet": umgeleitet})
-                    # Die Wahl der Tuer (Anbieter/Modell/Denkstufe) geht mit
-                    # -- fehlt sie, gilt die Reihenfolge des Anbieters (5h).
-                    wahl = {k: str(q.get(k)).strip()
-                            for k in ("anbieter", "modell", "denken")
-                            if str(q.get(k) or "").strip()}
-                    threading.Thread(
-                        target=self.session.ask,
-                        args=(text, self._kanal(tuer), str(q.get("ref") or "")),
-                        kwargs=wahl,
-                        daemon=True,
-                        name="sitzung-frage").start()
-                else:
-                    antwort({"ok": False, "fehler": f"unbekannte op {op!r}"})
+                        antwort({"ok": False, "fehler": f"unbekannte op {op!r}"})
+                except Exception as exc:              # noqa: BLE001 — Auskunft statt toter Verbindung
+                    # Ein Fehler in einer Bruecke (falsche Signatur, TypeError) lief
+                    # frueher aus der Schleife heraus: der Client bekam gar keine
+                    # Antwort und hielt den Dienst fuer tot. Jetzt kommt der Grund.
+                    log.exception("Auftrag %r scheiterte", op)
+                    antwort({"ok": False,
+                             "fehler": f"{op!r} scheiterte: {type(exc).__name__}: {exc}"})
         except OSError:
             pass
         finally:
