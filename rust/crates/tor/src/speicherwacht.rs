@@ -361,18 +361,22 @@ pub struct Bericht {
 ///
 /// `seiten_kb` ist die Seitengroesse (auf dem Pi 4); Tests setzen sie mit.
 pub fn tick(schwelle_mb: u64, mb: Option<u64>, proc: &Path, seiten_kb: u64,
-            ziel: &Path) -> Option<Bericht> {
+            ziel: &Path, sichern_ja: bool) -> Option<Bericht> {
     let mb = mb?;
     if mb >= schwelle_mb {
         return None;
     }
     let quellen = vec![PathBuf::from("/run"), PathBuf::from("/tmp")];
-    let (gesichert, bytes, fehler) = match sichern(&quellen, ziel) {
+    // **Nicht im 30-s-Takt kopieren**: 362 Dateien je Takt waeren Dauerlast auf
+    // der SD-Karte (am Pi 26.11. gesehen). Gesichert wird beim Eintritt in die
+    // Warnung und danach hoechstens alle 10 Minuten.
+    let (gesichert, bytes, fehler) = if !sichern_ja { (0, 0, None) } else {
+    match sichern(&quellen, ziel) {
         Ok(g) => (g.len(), g.iter().map(|s| s.bytes).sum(), None),
         // **Nicht still (0,0)**: eine Sicherung, die nicht schreiben darf, ist
         // ein Befund. Am Pi war das Ziel fuer den Dienst nicht beschreibbar.
         Err(f) => (0, 0, Some(f)),
-    };
+    } };
     Some(Bericht { mb, verbraucher: groesster(proc, seiten_kb), gesichert, bytes, fehler })
 }
 
@@ -385,8 +389,8 @@ mod takt_tests {
         let d = std::env::temp_dir().join(format!("chimera-takt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(tick(60, Some(400), &d, 4, &d.join("ziel")).is_none());
-        assert!(tick(60, None, &d, 4, &d.join("ziel")).is_none(), "nicht messbar: kein Alarm");
+        assert!(tick(60, Some(400), &d, 4, &d.join("ziel"), true).is_none());
+        assert!(tick(60, None, &d, 4, &d.join("ziel"), true).is_none(), "nicht messbar: kein Alarm");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -395,7 +399,7 @@ mod takt_tests {
         // /run und /tmp sind echte Pfade; in der Sandbox existieren sie.
         let ziel = std::env::temp_dir().join(format!("chimera-takt-z-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ziel);
-        let b = tick(60, Some(10), Path::new("/proc"), 4, &ziel);
+        let b = tick(60, Some(10), Path::new("/proc"), 4, &ziel, true);
         let b = b.expect("unter der Schwelle muss ein Bericht kommen");
         assert_eq!(b.mb, 10);
         // Auf einem Rechner mit /proc gibt es Verbraucher; ohne bleibt es None.
@@ -458,9 +462,13 @@ pub fn starten(pfade: crate::daten::Pfade) {
             melden(Stufe::Info, &format!(
                 "Speicherwacht aktiv (Takt {TAKT_S} s, Schwelle {schwelle} MB, Sicherung nach {ZIEL})"));
             let mut letzter: Option<u32> = None;
+            let mut letzte_sicherung: Option<std::time::Instant> = None;
             loop {
                 let mb = verfuegbar_mb(Path::new("/proc/meminfo"));
-                if let Some(b) = tick(schwelle, mb, Path::new("/proc"), 4, Path::new(ZIEL)) {
+                let sichern_ja = letzte_sicherung
+                    .map(|t: std::time::Instant| t.elapsed().as_secs() >= 600)
+                    .unwrap_or(true);
+                if let Some(b) = tick(schwelle, mb, Path::new("/proc"), 4, Path::new(ZIEL), sichern_ja) {
                     let wer = b
                         .verbraucher
                         .as_ref()
@@ -473,6 +481,9 @@ pub fn starten(pfade: crate::daten::Pfade) {
                             b.mb, b.gesichert, b.bytes, wer
                         ),
                     );
+                    if b.gesichert > 0 || b.fehler.is_some() {
+                        letzte_sicherung = Some(std::time::Instant::now());
+                    }
                     if let Some(f) = &b.fehler {
                         melden(Stufe::Fehler, &format!(
                             "Speicherwacht: Sicherung gescheitert ({f}) -- die tmpfs-Inhalte sind NICHT gesichert"));
