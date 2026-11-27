@@ -38,7 +38,9 @@ CHIMERA_STEP="26-tmp"; export CHIMERA_STEP
 log "/tmp-Deckel (${CHIMERA_TMP_MB} MiB)"
 log ""
 
-if ! is_dry_run && [ "$(id -u)" != 0 ]; then
+# Im Trockenlauf und mit gesetzter Wurzel (Tests) wird nichts am echten
+# System geaendert -- dann braucht es auch keine Verwalterrechte.
+if ! is_dry_run && [ -z "${CHIMERA_ROOT:-}" ] && [ "$(id -u)" != 0 ]; then
 	err "Die fstab zu aendern geht nur als Verwalter."
 	err "  sudo sh $0"
 	log_close 2; exit 2
