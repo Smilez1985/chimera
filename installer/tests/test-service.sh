@@ -289,5 +289,34 @@ CHIMERA_DATEN_LOESCHEN=1 CHIMERA_LOGS_LOESCHEN=1 lauf service_rueckbau
 hat_nicht "vorher da: kein userdel" "$F/spur" "userdel"
 hat "vorher da: Nutzer existiert noch" "$F/nutzer" "chimera"
 
+
+# --- 9. Die schreibbaren Orte des Agenten (27.11.2026) -------------------
+# Der Installer legt an, was der Agent selbst schreiben soll -- und nur, was
+# fehlt: eine vorhandene GRUNDLAGEN.md ist sein Gedaechtnis und bleibt.
+printf '\n=== Schreibbare Orte des Agenten ===\n'
+feld orte
+lauf service_einrichten "$PY" "$REPO"
+check "Orte: rc 0" "$(cat "$F/rc")" 0
+for _d in gedaechtnis arbeit skills; do
+	_p="$R$NUTZERBEREICH/data/$_d"
+	if [ -d "$_p" ]; then ok "Ort angelegt: $_d"; else bad "Ort fehlt: $_d"; fi
+	check "Ort $_d: Rechte 770" "$(command stat -c %a "$_p")" 770
+	check "Ort $_d: Besitzer aus der Spur" \
+		"$(grep " $_p\$" "$F/chown" | tail -1 | cut -d' ' -f1)" "chimera:chimera"
+done
+GL="$R$NUTZERBEREICH/data/gedaechtnis/GRUNDLAGEN.md"
+if [ -f "$GL" ]; then ok "GRUNDLAGEN.md angelegt"; else bad "GRUNDLAGEN.md fehlt"; fi
+check "GRUNDLAGEN.md: Rechte 660" "$(command stat -c %a "$GL")" 660
+hat "GRUNDLAGEN.md: Startinhalt aus der Vorlage" "$GL" "# Grundlagen"
+
+# Zweiter Lauf darf sie NICHT ueberschreiben -- sie ist Gedaechtnis.
+printf '\n/* eigene Notiz des Agenten */\n' >>"$GL"
+cp "$GL" "$F/gl-vorher"
+lauf service_einrichten "$PY" "$REPO"
+check "zweiter Lauf: rc 0" "$(cat "$F/rc")" 0
+if cmp -s "$F/gl-vorher" "$GL"; then ok "zweiter Lauf: GRUNDLAGEN.md unveraendert"
+else bad "zweiter Lauf: GRUNDLAGEN.md wurde ueberschrieben"; fi
+hat "zweiter Lauf: sagt, dass sie bleibt" "$F/aus" "liegt schon"
+
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

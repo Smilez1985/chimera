@@ -82,7 +82,10 @@ SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 IPAddressDeny=any
 # Er darf das venv benutzen (Interpreter, Pakete), den Schluessel nicht.
 InaccessiblePaths=$CHIMERA_CONFIG
-ExecStart=$(sohelper_programm) --arbeit $CHIMERA_SOHELPER_ARBEIT
+# Zwei Verzeichnisse, zwei Zwecke (smilez, 27.11.2026): --arbeit ist der
+# Arbeitsordner des AGENTEN (dort schreibt er, dort liest er), --schluessel
+# ist der Schluesselordner des Ausfuehrers -- den sieht der Agent nie.
+ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --schluessel $CHIMERA_SOHELPER_ARBEIT/ssh
 Restart=on-failure
 RestartSec=5
 # Exitcode 2 heisst "Aufruf falsch" -- ein Neustart hilft nicht.
@@ -90,14 +93,15 @@ RestartPreventExitStatus=2
 NoNewPrivileges=yes
 RestrictSUIDSGID=yes
 ProtectSystem=strict
-ProtectHome=yes
+# read-only, nicht yes: der Arbeitsordner liegt unter /home (Regel 10r).
+ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
-# Schreiben nur im eigenen Arbeitsordner (ProtectSystem=strict sperrt alles
-# andere). Befehle, die er ausfuehrt, laufen in diesem Ordner.
-ReadWritePaths=$CHIMERA_SOHELPER_ARBEIT
+# Schreiben nur in zwei Baeumen: der Arbeitsordner des Agenten und der
+# eigene Schluesselordner. ProtectSystem=strict sperrt alles andere.
+ReadWritePaths=$CHIMERA_DATA/arbeit $CHIMERA_SOHELPER_ARBEIT
 EOF
 }
 

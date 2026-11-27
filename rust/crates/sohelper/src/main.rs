@@ -72,6 +72,11 @@ fn chimera_wacht_pruefen(pid: u32, name: &str) -> Result<(), String> {
 fn main() {
     let mut socket: Option<PathBuf> = None;
     let mut arbeit: Option<PathBuf> = None;
+    // Wo die SSH-Schluessel liegen. Getrennt von --arbeit, weil der Agent
+    // seinen Arbeitsordner sieht und beschreiben darf -- die Schluessel
+    // gehen ihn nichts an (smilez, 27.11.2026: "den Schluessel Ordner des
+    // ausfuehrers sollte er by Design aber gar nicht sehen").
+    let mut schluessel: Option<PathBuf> = None;
     let mut tor: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -117,6 +122,7 @@ fn main() {
                 std::process::exit(0);
             }
             "--arbeit" => arbeit = args.next().map(PathBuf::from),
+            "--schluessel" => schluessel = args.next().map(PathBuf::from),
             // Wo das Gateway zu erreichen ist (Vorgabe: der Dienstpfad, oder
             // CHIMERA_TOR_SOCKET aus der Umgebung). Fuer Tests und Sandbox.
             "--tor" => tor = args.next().map(PathBuf::from),
@@ -134,6 +140,8 @@ fn main() {
         eprintln!("Arbeitsverzeichnis fehlt: {}", arbeit.display());
         std::process::exit(2);
     }
+    // Vorgabe aus Kompatibilitaet: <arbeit>/ssh (so war es vor der Trennung).
+    let schluessel = schluessel.unwrap_or_else(|| arbeit.join("ssh"));
 
     // Der Socket kommt von systemd (Socket-Aktivierung) oder aus --socket.
     // Dieselbe Funktion wie beim Gateway: Ein alter, verwaister Socket wird
@@ -164,6 +172,9 @@ fn main() {
         match strom {
             Ok(s) => {
                 let arbeit = st.arbeit.clone();
+                // Je Verbindung klonen: der Faden uebernimmt seinen eigenen
+                // Pfad (sonst waere er nach der ersten Verbindung weg).
+                let schluessel = schluessel.clone();
                 let tor = st.tor.clone();
                 let grenzen = st.grenzen.clone();
                 let start = st.start;
@@ -172,7 +183,7 @@ fn main() {
                 // Ein Faden je Verbindung: Ein langer Befehl darf die
                 // Antwort auf "bist du da?" nicht blockieren.
                 std::thread::spawn(move || {
-                    let _ = bedienen(s, &arbeit, &tor, &grenzen, start, nr);
+                    let _ = bedienen(s, &arbeit, &schluessel, &tor, &grenzen, start, nr);
                 });
             }
             Err(e) => eprintln!("<4>Verbindung nicht angenommen: {e}"),
@@ -216,8 +227,10 @@ fn pingen(pfad: &Path) -> i32 {
     }
 }
 
-fn bedienen(    strom: UnixStream,
+fn bedienen(
+    strom: UnixStream,
     arbeit: &Path,
+    schluessel: &Path,
     tor: &Path,
     grenzen: &Grenzen,
     start: Instant,
@@ -229,7 +242,7 @@ fn bedienen(    strom: UnixStream,
     // jemand sie sieht.
     let (erste, fds, rest) = erste_nachricht(&strom)?;
     let mut schreiber = strom.try_clone()?;
-    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &bearbeite(&erste, arbeit, tor, grenzen, start, nummer, &fds)) {
+    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &bearbeite(&erste, arbeit, &schluessel, tor, grenzen, start, nummer, &fds)) {
         eprintln!("<4>Antwort nicht geschrieben: {e}");
         return Ok(());
     }
@@ -247,7 +260,7 @@ fn bedienen(    strom: UnixStream,
         };
         // Weitere Deskriptoren nimmt der Ausführer nicht an: Rechte gibt es
         // einmal je Auftrag (eine Nachricht, ein Ziel).
-        let a = bearbeite(&wert, arbeit, tor, grenzen, start, nummer, &[]);
+        let a = bearbeite(&wert, arbeit, &schluessel, tor, grenzen, start, nummer, &[]);
         if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &a) {
             eprintln!("<4>Antwort nicht geschrieben: {e}");
             return Ok(());
@@ -332,6 +345,7 @@ fn antwort_fehler(code: &str, text: &str) -> Value {
 fn bearbeite(
     wert: &Value,
     arbeit: &Path,
+    schluessel: &Path,
     tor: &Path,
     grenzen: &Grenzen,
     start: Instant,
@@ -371,7 +385,7 @@ fn bearbeite(
                     return antwort_fehler("abgelehnt", &e.0);
                 }
             };
-            let (keydir, known_hosts) = sohelper::ssh::ordner(arbeit);
+            let (keydir, known_hosts) = sohelper::ssh::ordner(&schluessel);
             if !keydir.join(&auftrag.schluessel).is_file() {
                 gemein::fdpass::schliessen(fd);
                 return antwort_fehler(
@@ -692,10 +706,10 @@ fn ssh_ausfuehren(
 /// **Ein** Verbindungsaufbau für alles: Passwort-Anmeldung, `~/.ssh` anlegen,
 /// die eine Zeile eintragen, Rechte setzen, fertig. Hostschlüssel fällt dabei
 /// als Nebenprodukt ab (eigene `known_hosts`) und geht zurück.
-fn aufnahme_ausfuehren(aufnahme: &sohelper::ssh::Aufnahme, passwort: &str, arbeit: &Path, fd: RawFd, grenzen: &Grenzen) -> Value {
+fn aufnahme_ausfuehren(aufnahme: &sohelper::ssh::Aufnahme, passwort: &str, schluessel: &Path, fd: RawFd, grenzen: &Grenzen) -> Value {
     let _wache = SSH_SPERRE.lock().unwrap_or_else(|g| g.into_inner());
-    let (keydir, _) = sohelper::ssh::ordner(arbeit);
-    let ssh_ordner = keydir.parent().unwrap_or(arbeit).to_path_buf();
+    let (keydir, _) = sohelper::ssh::ordner(schluessel);
+    let ssh_ordner = keydir.parent().unwrap_or(schluessel).to_path_buf();
     let known_hosts = ssh_ordner.join("known_hosts.aufnahme");
     let passwort_datei = ssh_ordner.join(".passwort");
     let uebergabe = ssh_ordner.join("uebergabe.sock");
@@ -1081,6 +1095,7 @@ mod tests {
         let a = bearbeite(
             &json!({"op": "run", "command": "echo sollte-nicht-laufen"}),
             &ordner,
+            &ordner.join("ssh"),
             &fehlt,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1101,6 +1116,7 @@ mod tests {
         let a = bearbeite(
             &json!({"op": "run", "command": "echo hallo"}),
             &ordner,
+            &ordner.join("ssh"),
             &pfad,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1123,6 +1139,7 @@ mod tests {
         let a = bearbeite(
             &json!({"op": "run", "command": "echo hallo"}),
             &ordner,
+            &ordner.join("ssh"),
             &pfad,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1143,6 +1160,7 @@ mod tests {
             let a = bearbeite(
                 &json!({"op": "run", "command": befehl}),
                 &ordner,
+                &ordner.join("ssh"),
                 &pfad,
                 &einstellungen(&ordner),
                 Instant::now(),
