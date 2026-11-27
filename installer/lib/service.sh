@@ -414,9 +414,16 @@ service_agent_basis() {
 	if [ -f "$_sab_datei" ]; then
 		info "GRUNDLAGEN.md liegt schon -- bleibt, wie sie ist."
 	elif [ -f "$_sab_vorlage" ]; then
+		# Der Name des Besitzers steht NICHT im Repo (es ist oeffentlich) --
+		# die Vorlage traegt den Platzhalter @BESITZER@, hier wird er
+		# ersetzt. Ohne Angabe bleibt es eine neutrale Umschreibung; ein
+		# Installer, der einen Namen errät, waere schlimmer als keiner.
+		: "${CHIMERA_BESITZER:=der Besitzer dieses Geräts}"
 		# Ueber eine Nebendatei: ein Abbruch mittendrin hinterlaesst keine
 		# halbe Grundlage, die der Agent dann als Wahrheit liest.
-		cp "$_sab_vorlage" "$_sab_datei.neu" || { err "GRUNDLAGEN.md nicht kopierbar"; return 2; }
+		awk -v b="$CHIMERA_BESITZER" '{ gsub(/@BESITZER@/, b); print }' \
+			"$_sab_vorlage" >"$_sab_datei.neu" || {
+			err "GRUNDLAGEN.md nicht schreibbar"; return 2; }
 		chmod 660 "$_sab_datei.neu"
 		mv -f "$_sab_datei.neu" "$_sab_datei" || { err "GRUNDLAGEN.md nicht anlegbar"; return 2; }
 		info "GRUNDLAGEN.md angelegt (Startinhalt aus installer/vorlagen/)."

@@ -3,7 +3,8 @@
 Zwei Arten von Notizen, und der Unterschied ist wesentlich:
 
 * **Dauerhaftes** (``GRUNDLAGEN.md``) — vom Nutzer gepflegt, für den
-  Agenten **nur lesbar**. Konventionen, Vorlieben, Dinge die gelten.
+  **schreibbar** (nur anhaengen, nicht umsortieren). Konventionen, Vorlieben,
+  Dinge die gelten -- vom Besitzer und vom Agenten gemeinsam gepflegt.
 * **Tageslogs** (``JJJJ-MM-TT.md``) — schreibt der Agent selbst. Was
   heute passiert ist, Befunde, offene Punkte.
 
@@ -131,7 +132,14 @@ class Memory:
 
         perm = self.permanent()
         if perm:
-            parts.append(f"## Grundlagen (gilt dauerhaft, nur lesbar)\n\n{perm}")
+            # Nicht mehr "nur lesbar" (smilez, 27.11.2026): der Agent darf
+            # anhaengen. Der Satz sagt ihm, was er darf -- und was er nicht
+            # darf (umsortieren kostet den Zwischenspeicher).
+            # EIN f-String: auseinandergezogen waere {perm} nicht ersetzt
+            # worden (Falle, 27.11.2026 beim ersten Versuch).
+            parts.append(
+                "## Grundlagen (dauerhaft, vom Besitzer und von mir gepflegt; "
+                f"ich haenge an, ich sortiere nicht um)\n\n{perm}")
 
         for day, text in self.recent():
             lines = text.splitlines()
