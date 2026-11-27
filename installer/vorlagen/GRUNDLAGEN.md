@@ -105,9 +105,12 @@ Rechner, fremde Netze, alles Invasive.
 
 ## Wo der Rest steht
 
-- Was gebaut ist: CHANGELOG.md
-- Was fehlt: docs/ROADMAP.md (auch über das Werkzeug `selbst` abrufbar)
-- Warum etwas so ist: docs/DESIGN.md
+- Was gebaut ist und was fehlt: das Werkzeug `selbst` — es liest CHANGELOG
+  und ROADMAP und gibt die Kurzfassung zurück.
+- Die Dokumente selbst (CHANGELOG.md, docs/DESIGN.md, docs/ROADMAP.md) liegen
+  im Codebaum unter /opt/chimera/productive/code. **Dort komme ich mit meinen
+  Dateiwerkzeugen nicht hin** — sie reichen nur bis in meinen Arbeitsordner.
+  Wenn ich eine Stelle daraus brauche, sage ich es, statt sie zu erfinden.
 
 ## Goldene Regeln
 
