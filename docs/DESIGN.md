@@ -2760,6 +2760,64 @@ bleiben, wo sie sind (Regel 8c).
 
 ---
 
+### Regel „GitHub" — ein Token beim Gateway, weil dort das Netz ist (smilez, 27.11.2026)
+
+*„nein, kein deploy Key, chimera soll auf Git das machen können was du tust"* —
+also committen, pushen, Pull Requests und Issues, nicht nur einen Zweig
+beschreiben.
+
+**Die Abweichung von der SSH-Regel ist bewusst und benannt.** Bei der
+Fernausführung gilt „Netz beim Gateway, Schlüssel beim Ausführer, keiner hat
+beides". Für GitHub geht das nicht: git öffnet seine Verbindungen selbst, ein
+HTTPS-Push nimmt keinen Deskriptor an, und die REST-API (PR, Issue) spricht
+ohnehin nur HTTPS. Deshalb liegt das Token **beim Gateway** — dort, wo das Netz
+ist. Der Preis ist bekannt: wer das Gateway übernimmt, kann das Token
+mitnehmen. Er wird begrenzt, nicht geleugnet:
+
+- **Fein granuliert, ein Repository, Ablaufdatum.** Kein Classic-Token mit
+  `repo`-Scope. Empfohlen: `Contents: write` + `Pull requests: write` +
+  `Issues: write`, 90 Tage, danach neu eintragen (das Modul sagt es rechtzeitig).
+- **Das Token steht in keiner Antwort und keinem Protokoll** — `stand` nennt
+  Konto und Rechte, nie den Wert (dieselbe Regel wie beim Telegram-Token).
+- **Der Agent sieht es nie.** Er hat kein Netz (`IPAddressDeny`) und bekommt
+  nur Antworten des Gateways.
+
+**Was Chimera tun darf — und was nicht.** Vorbild ist der Umgang, den der
+Nutzer selbst mit seinem Repo pflegt:
+
+| Operation | Erlaubt | Freigabe |
+|---|---|---|
+| `status`, `diff`, `log` | lesen im Arbeitsbaum | frei |
+| `add`, `commit` | lokal, Betreff und Text vom Agenten | frei, Identität fest |
+| `push` auf einen **eigenen Zweig** | ja | je Ziel (`repository`/`zweig`) |
+| Pull Request anlegen | ja, gegen `entwicklung` | je Ziel |
+| Issue anlegen, kommentieren | ja | je Ziel |
+| `push` auf `main`/`master`/`entwicklung`/`v*` | **nein**, nie | — |
+| `--force`, `-c`, Aliase, `--upload-pack` | **nein**, nie | — |
+| Merge, Tag, Release, Repo-Einstellungen | **nein** | — |
+
+Die Verbote stehen im **Code** (argv wird gebaut, nicht durchgereicht), nicht
+als Bitte im Prompt — dieselbe Regel wie bei `run_command`.
+
+**Der Arbeitsbaum** ist `data/arbeit/repo` — ein Klon im Arbeitsordner des
+Agenten, nicht `/opt/chimera/productive/code`: der gehört dem Installer, hat
+keine Historie und wird bei jedem Lauf getauscht. Was er pusht, wirkt auf dem
+Gerät erst mit dem nächsten Installerlauf; das steht in der Antwort des
+Werkzeugs, sonst hält er den Push für eine Auslieferung.
+
+**Was noch fehlt (offene Punkte, nicht geraten):**
+
+1. **Wer klont und zieht?** Der erste Klon braucht Netz → Gateway. Danach
+   gehört der Ordner dem Agenten (770 `chimera:chimera`, Gateway in der
+   Gruppe). `pull` auf demselben Zweig ist ein Konfliktfall — Vorgabe: nur
+   `push`, Aktualisieren ist Sache des Installers.
+2. **Zwei Prozesse, ein Baum.** `add`/`commit` könnten lokal beim Ausführer
+   laufen (er hat den Baum, kein Netz); `push` und die API beim Gateway. Das
+   braucht eine Sperre (`flock`), damit nicht zwei git-Prozesse denselben
+   Index schreiben.
+3. **Was passiert bei Konflikt?** Wenn der Zweig weitergelaufen ist, bricht
+   `push` ab. Der Agent meldet das und schlägt vor — er rebasedt nicht selbst.
+
 ### Architekturregel 5r — Websuche ist ein Werkzeug des Gateways, kein freier Netzzugang
 
 **Für den Agenten gibt es genau ein Werkzeug:** `web_suche` (Anfrage,
