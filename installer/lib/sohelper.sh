@@ -93,8 +93,12 @@ RestartPreventExitStatus=2
 NoNewPrivileges=yes
 RestrictSUIDSGID=yes
 ProtectSystem=strict
-# read-only, nicht yes: der Arbeitsordner liegt unter /home (Regel 10r).
-ProtectHome=read-only
+# /home bleibt unsichtbar; nur der Arbeitsordner wird hereingehaengt
+# (gemessen 27.11.: mit ProtectHome=tmpfs + BindPaths sieht der Ausfuehrer
+# genau diesen einen Ordner -- kein Home, keine Schluessel, und der Ordner
+# ist ueber seine Zusatzgruppe auch beschreibbar).
+ProtectHome=tmpfs
+BindPaths=$CHIMERA_DATA/arbeit
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
