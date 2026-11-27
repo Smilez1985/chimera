@@ -442,7 +442,7 @@ service_agent_basis() {
 		# die Vorlage traegt den Platzhalter @BESITZER@, hier wird er
 		# ersetzt. Ohne Angabe bleibt es eine neutrale Umschreibung; ein
 		# Installer, der einen Namen errät, waere schlimmer als keiner.
-		: "${CHIMERA_BESITZER:=der Besitzer dieses Geräts}"
+		: "${CHIMERA_BESITZER:=Der Besitzer dieses Geräts}"
 		# Ueber eine Nebendatei: ein Abbruch mittendrin hinterlaesst keine
 		# halbe Grundlage, die der Agent dann als Wahrheit liest.
 		awk -v b="$CHIMERA_BESITZER" '{ gsub(/@BESITZER@/, b); print }' \

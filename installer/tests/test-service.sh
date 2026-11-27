@@ -311,7 +311,7 @@ hat "GRUNDLAGEN.md: Startinhalt aus der Vorlage" "$GL" "# Grundlagen"
 # Der Name des Besitzers steht NICHT im oeffentlichen Repo: die Vorlage traegt
 # einen Platzhalter, der Installer setzt ihn ein.
 hat_nicht "GRUNDLAGEN.md: kein Platzhalter mehr" "$GL" "@BESITZER@"
-hat "GRUNDLAGEN.md: neutraler Besitzer ohne Namen" "$GL" "der Besitzer dieses Geräts entscheidet"
+hat "GRUNDLAGEN.md: neutraler Besitzer ohne Namen" "$GL" "Der Besitzer dieses Geräts entscheidet"
 
 # Zweiter Lauf darf sie NICHT ueberschreiben -- sie ist Gedaechtnis.
 printf '\n/* eigene Notiz des Agenten */\n' >>"$GL"
