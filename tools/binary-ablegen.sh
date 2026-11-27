@@ -119,9 +119,46 @@ case "$COMMIT" in
 	*[!0-9a-zA-Z._-]*) err "Commit '$COMMIT' hat unerwartete Zeichen."; exit 2 ;;
 esac
 
+# Statisch gelinkt? Ein dynamisch gegen musl gebautes Binary laeuft auf der
+# Entwicklungsmaschine (Alpine ist musl) und **nicht** auf dem Geraet
+# (DietPi/Debian hat kein ld-musl-aarch64.so.1) -- die Laufprobe hier ist
+# dann gruen und der Fehler faellt erst beim Installer auf. Genau das ist am
+# 27.11.2026 passiert (siehe DESIGN, "Gebaut wird nie auf dem Geraet":
+# Ziel aarch64-unknown-linux-musl, statisch).
+hat_interp() { # $1 Datei -> 0 = PT_INTERP vorhanden (dynamisch)
+	_hi_f="$1"
+	[ "$(od -An -tx1 -j 0 -N 4 "$_hi_f" 2>/dev/null | tr -d ' \n')" = "7f454c46" ] || return 2
+	[ "$(od -An -tu1 -j 5 -N 1 "$_hi_f" 2>/dev/null | tr -d ' ')" = "1" ] || return 2
+	if [ "$(od -An -tu1 -j 4 -N 1 "$_hi_f" | tr -d ' ')" = "2" ]; then
+		_hi_off=$(od -An -tu8 -j 32 -N 8 "$_hi_f" | tr -d ' ')
+		_hi_ent=$(od -An -tu2 -j 54 -N 2 "$_hi_f" | tr -d ' ')
+		_hi_num=$(od -An -tu2 -j 56 -N 2 "$_hi_f" | tr -d ' ')
+	else
+		_hi_off=$(od -An -tu4 -j 28 -N 4 "$_hi_f" | tr -d ' ')
+		_hi_ent=$(od -An -tu2 -j 42 -N 2 "$_hi_f" | tr -d ' ')
+		_hi_num=$(od -An -tu2 -j 44 -N 2 "$_hi_f" | tr -d ' ')
+	fi
+	case "$_hi_num" in ''|*[!0-9]*) return 2 ;; esac
+	[ "$_hi_num" -gt 0 ] || return 2
+	_hi_i=0
+	while [ "$_hi_i" -lt "$_hi_num" ]; do
+		_hi_pos=$((_hi_off + _hi_i * _hi_ent))
+		[ "$(od -An -tu4 -j "$_hi_pos" -N 4 "$_hi_f" | tr -d ' ')" = "3" ] && return 0
+		_hi_i=$((_hi_i + 1))
+	done
+	return 1
+}
+# `set -e` bricht sonst beim Rueckgabewert 1 (statisch = der Normalfall) ab.
+hat_interp "$BIN" && _hi_rc=0 || _hi_rc=$?
+case "$_hi_rc" in
+	0) err "$BIN ist dynamisch gelinkt (PT_INTERP) -- auf dem Geraet fehlt der Interpreter."
+	   err "  Bauen mit: RUSTFLAGS='-C target-feature=+crt-static' cargo build --release -p <crate>"
+	   exit 1 ;;
+	2) err "$BIN ist kein lesbares Little-Endian-ELF -- nicht ablegbar."; exit 1 ;;
+esac
+
 # Laufprobe: ein Binary, das nie gestartet wurde, ist eine Behauptung (Regel 14).
-if [ "$PROBE" = 1 ]; then
-	chmod 755 "$BIN" 2>/dev/null || true
+if [ "$PROBE" = 1 ]; then	chmod 755 "$BIN" 2>/dev/null || true
 	_ist="$("$BIN" --version 2>/dev/null || true)"
 	if [ "$_ist" != "$PROG $SOLL_V" ]; then
 		err "Binary meldet '${_ist:-nichts}' statt '$PROG $SOLL_V'."
