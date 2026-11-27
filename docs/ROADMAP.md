@@ -48,9 +48,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   antwortet jede Op; `freigabe_setzen` hat den Modus gesetzt und die Wacht
   ihren Vorschlag abgelegt. **Lehre:** vor „das Gegenüber ist kaputt" erst den
   eigenen Client prüfen — dieselbe Klasse wie die 448-ms-Messung.
-- **Rückfrage an smilez: `/tmp`-Deckel** — `/tmp` ist eine tmpfs mit 8,3 GB
-  Obergrenze auf 462 MB RAM. Vorschlag 128 MB über den Installer; ohne Deckel
-  füllt ein einzelner Fehlgriff den Speicher samt Auslagerung.
 - **`geraeteaustausch` 1.19.25 aus der Ablage holen**, sobald s25 veröffentlicht
   (Sommer 02:45/12:00, Altlasten ersetzen, Retry mit Erfolgskontrolle,
   `pause.py wecker`). Hier läuft 1.19.19; die Nacht hat damit getragen.
@@ -113,10 +110,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   Farben und alle Muster samt Morse/SOS; Wächter sichert Protokolle und tmpfs
   **sofort und ohne Rückfrage**, invasiv nur mit Freigabe, handelnd ohne
   Wartezeit nur bei drohendem Schaden).
-- **`/tmp`-Deckel am Pi**: 8,3 GB tmpfs auf 462 MB RAM. Vorschlag 128 MB
-  über den Installer; Auslagerung (`/var/swap` 16 GiB, zram 355 MiB) ist
-  vorhanden, die echte RAM-Grenze bleibt der Maßstab. **Noch nicht
-  entschieden.**
 
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 

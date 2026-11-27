@@ -727,6 +727,15 @@ Lesen/JSON, ~24 ms base64, 1,78 ms Rechnung). **Ein Bild über eine Leitung zu
 schicken ist teurer als es zu rechnen** — deshalb bleibt numpy im Agenten, bis
 der ganze Zeichenpfad im Rust-Binary liegt (ROADMAP „Zeichenpfad nach Rust").
 
+**`/tmp`-Deckel (entschieden 27.11.2026): hart 128 MiB.** Gemessen am Pi:
+eine tmpfs mit `size=128M` nimmt genau 128 MiB auf, danach ENOSPC — `size=`
+begrenzt die Dateigröße, nicht die Lage der Seiten. „Was drüber geht, geht in
+den Swap" ist mit tmpfs **nicht** zu haben; die harte Variante ist deshalb
+bewusst gewählt und nicht aus Versehen. Modul 26 ändert nur die fstab-Zeile,
+merkt die alte für den Rückbau und weist die Wirkung in `/proc/mounts` nach —
+der Rückgabewert von `mount` ist keine Wirkung. Wer den Deckel ändern will,
+ändert `CHIMERA_TMP_MB` und diese Regel, in dieser Reihenfolge.
+
 **Gebaut und verdrahtet (27.11.2026):** das Pausieren. Der Weg ist
 vollständig — Freigabe je Ziel, Ausnahmen im Ausführer, dann `kill -STOP`
 bzw. `-CONT`; gerufen wird es über das Agenten-Werkzeug `prozess_pausieren`

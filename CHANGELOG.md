@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`/tmp` ist auf 128 MiB gedeckelt — hart** (Entscheidung smilez 27.11.2026:
+  *„Deckel auf 128 MB"*, nach der Messung bewusst die harte Variante). Auf dem
+  Pi war `/tmp` eine tmpfs mit **8,2 GiB** Obergrenze auf **462 MiB** RAM: ein
+  einzelner Fehlgriff füllte RAM und Auslagerung, und der OOM-Killer traf
+  irgendwen statt den Verursacher. Neues Modul 26 (`installer/lib/tmp.sh`,
+  `installer/steps/26-tmp.sh`) ändert **nur die fstab-Zeile** (alle anderen
+  Optionen bleiben), merkt die alte Zeile im Manifest, hängt `/tmp` sofort neu
+  ein (`mount -o remount`) und **liest in `/proc/mounts` nach**, statt dem
+  Rückgabewert von `mount` zu glauben. Ist `/tmp` keine tmpfs, wird nichts
+  angefasst. Gegenstück: `uninstaller/steps/26-remove-tmp.sh`.
+  **Messung, die die Entscheidung trägt** (Pi, 27.11.): eine tmpfs mit
+  `size=128M` nimmt genau 134 217 728 Byte auf, danach ENOSPC — `size=`
+  begrenzt die Dateigröße, **nicht** die Lage der Seiten. „Was drüber geht,
+  geht in den Swap" ist mit tmpfs nicht zu haben; das ist der Grund, warum der
+  Deckel hart ist und warum das hier steht.
+  Beleg am Pi: `findmnt /tmp` → `size=131072k`, fstab → `size=128M`, Dienste
+  aktiv, Installer „14 Modul(e), ohne Fehler" (`install-20261127-014128.log`).
+  Tests: `installer/tests/test-tmp.sh` 40 ok, `counter-check-tmp.sh` 5/5 rot.
 - **`prozess_pausieren` hat endlich einen Aufrufer** (Befund 27.11.2026). Der
   Ausführer konnte die Operation seit dem 26.11. (`pausieren`, Freigabe je
   Ziel, Ausnahmen, `kill -STOP`/`-CONT`), die Freigabeliste kannte den Namen,
