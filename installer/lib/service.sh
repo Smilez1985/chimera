@@ -411,9 +411,33 @@ service_agent_basis() {
 		fi
 	done
 
+	# Ein Vermerk, welche Vorlagenfassung zuletzt eingesetzt wurde. Damit ist
+	# "unangetastet" messbar: stimmt der Inhalt noch mit dem Vermerk ueberein,
+	# darf eine neue Starterfassung ihn ersetzen; hat der Agent oder der
+	# Besitzer daran geschrieben, bleibt sie stehen. Ohne Vermerk gilt sie als
+	# angefasst -- nie ueberschreiben, was jemand gepflegt hat.
+	_sab_vermerk="$(rootpath "$CHIMERA_STATE/grundlagen-vorlage.sha")"
+	# Eigene Summenfunktion: lib/network.sh wird von diesem Modul nicht
+	# geladen (und eine Abhaengigkeit nur fuer sha256 waere Umweg).
+	_sab_summe() { [ -r "$1" ] || return 1; sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+	_sab_vsha="$(_sab_summe "$_sab_vorlage" || true)"
+
 	if [ -f "$_sab_datei" ]; then
-		info "GRUNDLAGEN.md liegt schon -- bleibt, wie sie ist."
-	elif [ -f "$_sab_vorlage" ]; then
+		_sab_ist="$(_sab_summe "$_sab_datei" || true)"
+		_sab_alt="$(cat "$_sab_vermerk" 2>/dev/null || true)"
+		if [ -n "$_sab_vsha" ] && [ -n "$_sab_alt" ] && \
+		   [ "$_sab_ist" = "$_sab_alt" ] && [ "$_sab_ist" != "$_sab_vsha" ]; then
+			info "GRUNDLAGEN.md ist unangetastet -- neue Starterfassung wird eingesetzt."
+			_sab_neu=1
+		else
+			info "GRUNDLAGEN.md liegt schon -- bleibt, wie sie ist."
+			_sab_neu=0
+		fi
+	else
+		_sab_neu=1
+	fi
+
+	if [ "$_sab_neu" = 1 ] && [ -f "$_sab_vorlage" ]; then
 		# Der Name des Besitzers steht NICHT im Repo (es ist oeffentlich) --
 		# die Vorlage traegt den Platzhalter @BESITZER@, hier wird er
 		# ersetzt. Ohne Angabe bleibt es eine neutrale Umschreibung; ein
@@ -426,8 +450,18 @@ service_agent_basis() {
 			err "GRUNDLAGEN.md nicht schreibbar"; return 2; }
 		chmod 660 "$_sab_datei.neu"
 		mv -f "$_sab_datei.neu" "$_sab_datei" || { err "GRUNDLAGEN.md nicht anlegbar"; return 2; }
-		info "GRUNDLAGEN.md angelegt (Startinhalt aus installer/vorlagen/)."
-	else
+		info "GRUNDLAGEN.md geschrieben (Startinhalt aus installer/vorlagen/)."
+		# Vermerk erst nach dem Schreiben: stimmt er nicht, gilt die Datei
+		# beim naechsten Lauf als angefasst und wird in Ruhe gelassen.
+		# Der Vermerk haelt die Summe der GESCHRIEBENEN Datei (die Vorlage
+		# wird beim Einsetzen veraendert -- der Platzhalter faellt weg).
+		_sab_geschrieben="$(_sab_summe "$_sab_datei" || true)"
+		if [ -n "$_sab_geschrieben" ]; then
+			mkdir -p "$(dirname "$_sab_vermerk")" 2>/dev/null
+			printf '%s\n' "$_sab_geschrieben" >"$_sab_vermerk" 2>/dev/null || \
+				warn "Vorlagen-Vermerk nicht schreibbar ($CHIMERA_STATE)."
+		fi
+	elif [ ! -f "$_sab_datei" ]; then
 		warn "Vorlage fehlt ($_sab_vorlage) -- GRUNDLAGEN.md bleibt aus."
 		return 1
 	fi
