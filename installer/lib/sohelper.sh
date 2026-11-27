@@ -228,6 +228,12 @@ sohelper_einrichten() {
 	log ""
 
 	log "Nachweis"
+	# Die Startgrenze zuruecksetzen: Wer eine Unit zweimal mit einem Fehler
+	# startet, trifft "start request repeated too quickly" -- und der dritte,
+	# reparierte Lauf scheitert dann an der Sperre statt am Fehler. Am Pi
+	# passiert (27.11.): der Ausfuehrer lief, der Nachweis meldete trotzdem
+	# "antwortet nicht".
+	systemctl reset-failed "$CHIMERA_SOHELPER_DIENSTUNIT" >/dev/null 2>&1 || true
 	# Ein echter Aufruf: er startet den Ausfuehrer per Socket-Aktivierung.
 	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_SOHELPER_SOCKET")" >/dev/null 2>&1; then
 		err "Der Ausfuehrer antwortet nicht auf $CHIMERA_SOHELPER_SOCKET."
