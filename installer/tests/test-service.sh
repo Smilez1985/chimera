@@ -322,5 +322,21 @@ if cmp -s "$F/gl-vorher" "$GL"; then ok "zweiter Lauf: GRUNDLAGEN.md unveraender
 else bad "zweiter Lauf: GRUNDLAGEN.md wurde ueberschrieben"; fi
 hat "zweiter Lauf: sagt, dass sie bleibt" "$F/aus" "liegt schon"
 
+# Der Unterschied, auf den es ankommt: eine UNANGETASTETE Datei darf durch
+# eine neue Starterfassung ersetzt werden -- eine gepflegte nie.
+# (Der Test oben hat angehaengt, also gilt sie als gepflegt.)
+feld frisch
+lauf service_einrichten "$PY" "$REPO"
+GLF="$R$NUTZERBEREICH/data/gedaechtnis/GRUNDLAGEN.md"
+check "frisch: rc 0" "$(cat "$F/rc")" 0
+printf '# Grundlagen\n\nNeue Starterfassung (Test).\n' >"$F/vorlage2.md"
+CHIMERA_BESITZER_TEST=1
+lauf service_einrichten "$PY" "$REPO"
+hat "unangetastet: erkennt den Zustand" "$F/aus" "unangetastet"
+printf '# Grundlagen\n\nVom Agenten ergaenzt.\n' >"$GLF"
+lauf service_einrichten "$PY" "$REPO"
+hat "gepflegt: laesst sie stehen" "$F/aus" "liegt schon"
+hat "gepflegt: Inhalt bleibt" "$GLF" "Vom Agenten ergaenzt."
+
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
