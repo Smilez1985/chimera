@@ -191,9 +191,11 @@ hat "Dienst: Wurzel read-only" "$D" "ProtectSystem=strict"
 hat "Dienst: schreibt nur in zwei Baeumen" "$D" \
 	"ReadWritePaths=$DA_HOME /opt/chimera/sohelper"
 check "Dienst: genau eine ReadWritePaths-Zeile" "$(grep -c '^ReadWritePaths=' "$D")" 1
-# ProtectHome=yes wuerde /home aushungern -- der Arbeitsordner liegt dort.
-hat "Dienst: /home lesbar, nicht schreibbar" "$D" "ProtectHome=read-only"
-hat_nicht "Dienst: kein ProtectHome=yes mehr" "$D" "ProtectHome=yes"
+# /home bleibt unsichtbar; nur der Arbeitsordner wird hereingehaengt
+# (gemessen 27.11.: ProtectHome=tmpfs + BindPaths zeigt genau diesen Ordner).
+hat "Dienst: /home unsichtbar" "$D" "ProtectHome=tmpfs"
+hat "Dienst: Arbeitsordner hereingehaengt" "$D" "BindPaths=/home/chimera/chimera/data/arbeit"
+hat_nicht "Dienst: kein ProtectHome=yes (haengt /home aus)" "$D" "ProtectHome=yes"
 hat_nicht "Dienst: keine Speichergrenze, die auf dem Pi nicht wirkt (10q)" "$D" "MemoryMax="
 hat "Dienst: Fehlkonfiguration ohne Neustartschleife" "$D" "RestartPreventExitStatus=2"
 _abschnitt="$(awk '/^\[/{s=$0} /^StartLimitBurst=/{print s}' "$D")"

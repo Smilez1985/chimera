@@ -375,7 +375,6 @@ service_dienst_env() {
 # er versioniert ist und nicht im Skript steht (Regel 10g).
 service_agent_basis() {
 	_sab_u="$CHIMERA_DIENSTNUTZER"
-	_sab_neu=0
 	_sab_datei="$(rootpath "$CHIMERA_DATA/gedaechtnis/GRUNDLAGEN.md")"
 	# Die Vorlage liegt neben diesem Baum (installer/vorlagen/). Ueber $0
 	# aufgeloest: Schritt und Test liegen beide eine Ebene unter installer/;
@@ -385,12 +384,12 @@ service_agent_basis() {
 
 	if is_dry_run; then
 		for _sab_d in gedaechtnis arbeit skills; do
-			info "[wuerde anlegen] $CHIMERA_DATA/$_sab_d (700 $_sab_u)"
+			info "[wuerde anlegen] $CHIMERA_DATA/$_sab_d (770 $_sab_u)"
 		done
 		if [ -f "$_sab_datei" ]; then
 			info "[wuerde lassen] GRUNDLAGEN.md (liegt schon)"
 		elif [ -f "$_sab_vorlage" ]; then
-			info "[wuerde anlegen] GRUNDLAGEN.md aus installer/vorlagen/ (600 $_sab_u)"
+			info "[wuerde anlegen] GRUNDLAGEN.md aus installer/vorlagen/ (660 $_sab_u)"
 		else
 			warn "Vorlage fehlt: $_sab_vorlage -- GRUNDLAGEN.md bliebe leer."
 		fi
@@ -401,10 +400,10 @@ service_agent_basis() {
 		_sab_p="$(rootpath "$CHIMERA_DATA/$_sab_d")"
 		mkdir -p "$_sab_p" || { err "nicht anlegbar: $CHIMERA_DATA/$_sab_d"; return 2; }
 		chown "$_sab_u:$_sab_u" "$_sab_p" 2>/dev/null
-		# 770, nicht 700: Der Ausführer läuft als eigener Nutzer und schreibt
-		# im Auftrag des Agenten (write_file) -- er erreicht den Ordner über
-		# seine Zusatzgruppe (SupplementaryGroups=$CHIMERA_DIENSTNUTZER),
-		# nicht über root.
+		# 770, nicht 700: Der Ausführer laeuft als eigener Nutzer und schreibt
+		# im Auftrag des Agenten (write_file). Er erreicht den Ordner ueber
+		# seine Zusatzgruppe (SupplementaryGroups=$CHIMERA_DIENSTNUTZER) und
+		# einen BindPaths in seinen Namensraum -- siehe lib/sohelper.sh.
 		chmod 770 "$_sab_p"
 		if [ "$(stat -c '%U %a' "$_sab_p" 2>/dev/null)" != "$_sab_u 770" ]; then
 			err "Rechte nicht gesetzt: $CHIMERA_DATA/$_sab_d (ist: $(stat -c '%U %a' "$_sab_p" 2>/dev/null))"
@@ -420,7 +419,6 @@ service_agent_basis() {
 		cp "$_sab_vorlage" "$_sab_datei.neu" || { err "GRUNDLAGEN.md nicht kopierbar"; return 2; }
 		chmod 660 "$_sab_datei.neu"
 		mv -f "$_sab_datei.neu" "$_sab_datei" || { err "GRUNDLAGEN.md nicht anlegbar"; return 2; }
-		_sab_neu=1
 		info "GRUNDLAGEN.md angelegt (Startinhalt aus installer/vorlagen/)."
 	else
 		warn "Vorlage fehlt ($_sab_vorlage) -- GRUNDLAGEN.md bleibt aus."
@@ -432,12 +430,10 @@ service_agent_basis() {
 		err "Rechte nicht gesetzt: GRUNDLAGEN.md (ist: $(stat -c '%U %a' "$_sab_datei" 2>/dev/null))"
 		return 2
 	fi
-	# **Nicht** ins Manifest (smilez, hier bewusst): GRUNDLAGEN.md ist Inhalt,
-	# kein Installationsartefakt. Ein Rueckbau, der `datei`-Eintraege loescht,
+	# **Nicht** ins Manifest (bewusst): GRUNDLAGEN.md ist Inhalt, kein
+	# Installationsartefakt. Ein Rueckbau, der `datei`-Eintraege loescht,
 	# wuerde sonst das Gedaechtnis des Agenten mitnehmen -- auch bei einem
-	# Rueckbau, der die Daten behalten soll. Die Ordner folgen der Regel fuer
-	# CHIMERA_DATA (CHIMERA_DATEN_LOESCHEN); die Datei folgt ihnen.
-	: "$_sab_neu"
+	# Rueckbau, der die Daten behalten soll.
 	return 0
 }
 
