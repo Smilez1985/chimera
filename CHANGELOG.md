@@ -2185,6 +2185,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Ein dynamisch gelinktes Binary kommt nicht mehr ins Repo** (Fund 27.11.2026,
+  bei der Ablage des Ausführers). `cargo build --release` baut in Alpine zwar
+  gegen musl, aber **dynamisch** — das läuft auf dem Entwicklungsrechner
+  (Alpine *ist* musl) und nicht auf dem Gerät: der Installer am Pi brach mit
+  „Binary meldet nichts" ab, im Repo lag ein unbrauchbares Binary. Die
+  Laufprobe im Ablege-Werkzeug war grün, weil sie in der falschen Umgebung
+  lief. `tools/binary-ablegen.sh` liest jetzt die Programmkopf-Tabelle
+  (PT_INTERP, reines BusyBox-`od`) und lehnt ein dynamisches ELF mit dem
+  Bauhinweis ab (`RUSTFLAGS='-C target-feature=+crt-static'`).
+  Beleg: statisches Binary → abgelegt; `/bin/ls` → abgelehnt.
 - **Der Sitzungs-Socket beantwortet einen Fehler in einer Brücke, statt die
   Verbindung zu töten** (gefunden 27.11.2026 beim Testlauf). Die LED-Brücke
   nimmt seit dem 26.11. auch Quelle und Muster an; die Test-Attrappe hatte die
