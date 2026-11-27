@@ -4375,8 +4375,9 @@ Alle fünf sind unabhängig voneinander und einzeln testbar.
    geprüft, das die Anfrage **wirklich bedient** — bei Router-Fallback
    sonst gegen das falsche Fenster.
 
-4. **Rangordnung im Gedächtnis.** Dauerhafte, nutzergepflegte Notizen
-   sind für den Agenten **read-only**; Tageslogs schreibt er selbst.
+4. **Rangordnung im Gedächtnis.** Dauerhafte Notizen (`GRUNDLAGEN.md`)
+   pflegen Nutzer und Agent **gemeinsam** — der Agent hängt an, sortiert
+   nicht um (27.11.2026); Tageslogs schreibt allein er.
    Beide werden mit der Ansage injiziert, dass es Hintergrundkontext ist
    und die letzte Nutzernachricht Vorrang hat — sonst nimmt das Modell
    abgeschlossene Aufgaben wieder auf.
@@ -4415,7 +4416,7 @@ Entschieden am 16.10.2026. Ersetzt das Verdichten in `agent/loop.py` (`_compact(
 ### Architekturregel 8c — Das Gedächtnis verdichtet sich nach oben, und nichts fällt dabei heraus
 
 data/gedaechtnis/
-      GRUNDLAGEN.md          vom Nutzer, für den Agenten nur lesbar (wie heute)
+      GRUNDLAGEN.md          vom Nutzer UND vom Agenten gepflegt (siehe unten)
       tage/JJJJ-MM-TT.md     Tagesprotokoll, am Tagesende verdichtet
       monate/JJJJ-MM.md      aus den Tagen des Monats
       jahre/JJJJ.md          aus den Monaten des Jahres
@@ -4446,6 +4447,17 @@ data/gedaechtnis/
 - **Eingespeist wird:** `GRUNDLAGEN.md`, `memory.md` und die Zusammen-
   fassungen der letzten Tage, mit dem Hinweistext aus 8 (Hintergrund,
   keine Aufgabenliste).
+- **`GRUNDLAGEN.md` ist schreibbar** (Entscheidung smilez, 27.11.2026 —
+  ersetzt „vom Nutzer, für den Agenten nur lesbar"): Der Agent darf sie
+  fortschreiben, **nur anhängen**. Umsortieren ist ihm untersagt, weil
+  DeepSeek einen Präfix-Zwischenspeicher hat: eine Änderung am Anfang kostet
+  den ganzen Prompt neu. Der Nutzer darf alles. Der **Installer legt sie an
+  und überschreibt sie nie** — ein Installerlauf darf kein Gedächtnis löschen;
+  die Vorlage liegt in `installer/vorlagen/`.
+- **Der Name des Besitzers steht nicht im Repo** (es ist öffentlich). Die
+  Vorlage trägt `@BESITZER@`, der Installer setzt `CHIMERA_BESITZER` ein;
+  ohne Angabe bleibt eine neutrale Umschreibung stehen. Ein Installer, der
+  einen Namen errät, wäre schlimmer als keiner.
 - **Nichts fällt heraus:** Die Quellen werden **nie gelöscht**.
   Verdichtet wird nach oben, die unteren Stufen bleiben auf der Platte
   und über das Werkzeug `erinnern` durchsuchbar.
