@@ -80,20 +80,19 @@ const EINGEBAUT: &[Eingebaut] = &[
         manifest: include_str!("../web/module/wahl/manifest.json"),
         dateien: &[("wahl.js", "text/javascript; charset=utf-8", include_str!("../web/module/wahl/wahl.js"))],
     },
+    // Telegram, Fernzugriff und GitHub in EINEM Reiter (smilez, 27.11.2026):
+    // drei Orte fuer dieselbe Handlung waren drei Orte zum Nachsehen. Die
+    // Abschnitte bleiben einzeln berechtigt (telegram-*, ssh-*, github-*).
     Eingebaut {
-        name: "ssh",
-        manifest: include_str!("../web/module/ssh/manifest.json"),
-        dateien: &[("ssh.js", "text/javascript; charset=utf-8", include_str!("../web/module/ssh/ssh.js"))],
+        name: "schluessel",
+        manifest: include_str!("../web/module/schluessel/manifest.json"),
+        dateien: &[("schluessel.js", "text/javascript; charset=utf-8",
+                    include_str!("../web/module/schluessel/schluessel.js"))],
     },
     Eingebaut {
         name: "konten",
         manifest: include_str!("../web/module/konten/manifest.json"),
         dateien: &[("konten.js", "text/javascript; charset=utf-8", include_str!("../web/module/konten/konten.js"))],
-    },
-    Eingebaut {
-        name: "telegram",
-        manifest: include_str!("../web/module/telegram/manifest.json"),
-        dateien: &[("telegram.js", "text/javascript; charset=utf-8", include_str!("../web/module/telegram/telegram.js"))],
     },
     Eingebaut {
         name: "netz",
@@ -185,7 +184,8 @@ pub struct Modul {
 /// eintragen**, wenn das Gateway ein neues Recht kennt. Ein Recht, das nicht in
 /// dieser Liste steht, verwirft das Modul -- sonst wuerde ein Tippfehler im
 /// Manifest still ein wirkungsloses Recht verlangen.
-pub const RECHTE: &[&str] = &["chat", "status", "anbieter-lesen", "anbieter-schreiben", "wahl-lesen", "wahl-schreiben", "freigaben-lesen", "freigaben-schreiben", "ssh-lesen", "ssh-schreiben", "telegram-lesen", "telegram-schreiben", "netz-lesen", "netz-schreiben", "anzeige-lesen", "anzeige-schreiben", "einstellungen-lesen", "einstellungen-schreiben"];
+pub const RECHTE: &[&str] = &["chat", "status", "anbieter-lesen", "anbieter-schreiben", "wahl-lesen", "wahl-schreiben", "freigaben-lesen", "freigaben-schreiben", "ssh-lesen", "ssh-schreiben", "telegram-lesen", "telegram-schreiben",
+    "github-lesen", "github-schreiben", "netz-lesen", "netz-schreiben", "anzeige-lesen", "anzeige-schreiben", "einstellungen-lesen", "einstellungen-schreiben"];
 
 fn name_ok(s: &str) -> bool {
     !s.is_empty() && s.len() <= 32 && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -587,6 +587,7 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
         (_, p) if p.starts_with("/api/freigaben/") => freigaben_api(z, a, &p["/api/freigaben/".len()..]),
         (_, p) if p.starts_with("/api/ssh/") => ssh_api(z, a, &p["/api/ssh/".len()..]),
         (_, p) if p.starts_with("/api/telegram/") => telegram_api(z, a, &p["/api/telegram/".len()..]),
+        (_, p) if p.starts_with("/api/github/") => github_api(z, a, &p["/api/github/".len()..]),
         (_, p) if p.starts_with("/api/netz/") => netz_api(z, a, &p["/api/netz/".len()..]),
         (_, p) if p.starts_with("/api/anzeige/") => anzeige_api(z, a, &p["/api/anzeige/".len()..]),
         (_, p) if p.starts_with("/api/einstellungen/") => einstellungen_api(z, a, &p["/api/einstellungen/".len()..]),
@@ -1172,6 +1173,58 @@ fn netz_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
 /// Der Token wird **nie** zurückgegeben — weder an die Oberfläche noch in eine
 /// Fehlermeldung (er steckt in der URL, siehe `telegram::Api::ohne_token`).
 /// Ohne Netz ist das hier eine Auskunft, kein Absturz.
+/// `/api/github/...` -- Token, Ziel und Stand der GitHub-Ablage.
+///
+/// Dieselbe Form wie `telegram_api`: erst das Recht, dann die Methode, dann
+/// die Arbeit. Der Token geht **nur hinein**: `stand` nennt Konto und Rechte,
+/// nie den Wert.
+fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
+    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (recht, nur_post) = match was {
+        "stand" => ("github-lesen", false),
+        "token" | "ziel" | "loeschen" => ("github-schreiben", true),
+        _ => return fehler(404, "nicht gefunden"),
+    };
+    if !schreibrecht_vergeben(&m, recht) {
+        return fehler(403, &format!("kein Modul hat das Recht '{recht}'"));
+    }
+    if nur_post != (a.methode == "POST") {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    let p = &z.stand.daten;
+    match was {
+        "stand" => json_antwort(200, json!({"ok": true, "stand": crate::github_einstellung::stand(p)})),
+        "loeschen" => match crate::github_einstellung::loeschen(p) {
+            Ok(weg) => json_antwort(200, json!({"ok": true, "geloescht": weg})),
+            Err(text) => fehler(400, &text),
+        },
+        _ => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v @ Value::Object(_)) => v,
+                _ => return fehler(400, "kein JSON-Objekt"),
+            };
+            if was == "token" {
+                let token = v["token"].as_str().unwrap_or("");
+                match crate::github_einstellung::token_setzen(p, token) {
+                    Ok(w) => json_antwort(200, json!({
+                        "ok": true,
+                        "konto": w["konto"].clone(),
+                        "scopes": w["scopes"].clone(),
+                    })),
+                    Err(text) => fehler(400, &text),
+                }
+            } else {
+                let repo = v["repo"].as_str().unwrap_or("");
+                let zweig = v["zweig"].as_str().unwrap_or("");
+                match crate::github_einstellung::ziel_setzen(p, repo, zweig) {
+                    Ok(w) => json_antwort(200, json!({"ok": true, "repo": w["repo"].clone(), "zweig": w["zweig"].clone()})),
+                    Err(text) => fehler(400, &text),
+                }
+            }
+        }
+    }
+}
+
 fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
     let (m, _) = module_erkennen(z.modul_dir.as_deref());
     let (recht, nur_post) = match was {
