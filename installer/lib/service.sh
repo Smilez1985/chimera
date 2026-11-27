@@ -357,10 +357,12 @@ service_dienst_env() {
 	return 0
 }
 
-# Die schreibbaren Orte des Agenten -- Ordner UND Startinhalt (smilez,
-# 27.11.2026: "Grundlagen.md und alle Files die das llm schreiben soll muessen
-# vom Installer mit entsprechenden benutzerrechten angelegt werden, ebenso der
-# workspace / scratchpad").
+# Die schreibbaren Orte des Agenten -- Ordner UND Startinhalt.
+#
+# Entscheidung des Nutzers (27.11.2026): GRUNDLAGEN.md und alles, was der
+# Agent selbst schreiben koennen soll, legt der INSTALLER an -- mit den Rechten
+# des Dienstnutzers, nicht des Verwalters. Dasselbe gilt fuer den
+# Arbeitsordner (Scratchpad) und fuer skills/.
 #
 # Angelegt wird hier nur, was FEHLT:
 #   <.v>/gedaechtnis/            700 Dienstnutzer -- Tagesnotizen und GRUNDLAGEN.md

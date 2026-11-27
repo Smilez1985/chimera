@@ -2762,9 +2762,9 @@ bleiben, wo sie sind (Regel 8c).
 
 ### Regel „GitHub" — ein Token beim Gateway, weil dort das Netz ist (smilez, 27.11.2026)
 
-*„nein, kein deploy Key, chimera soll auf Git das machen können was du tust"* —
-also committen, pushen, Pull Requests und Issues, nicht nur einen Zweig
-beschreiben.
+Entscheidung des Nutzers (27.11.2026): **keine Deploy-Keys**. Chimera soll auf
+GitHub denselben Umfang haben wie er selbst — committen, pushen, Pull Requests
+und Issues, nicht nur einen Zweig beschreiben.
 
 **Die Abweichung von der SSH-Regel ist bewusst und benannt.** Bei der
 Fernausführung gilt „Netz beim Gateway, Schlüssel beim Ausführer, keiner hat
