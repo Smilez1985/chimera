@@ -1,0 +1,9 @@
+{
+  "name": "schluessel",
+  "titel": {"de": "Schlüsselverwaltung", "en": "Credentials"},
+  "symbol": "🔐",
+  "reihenfolge": 70,
+  "einstieg": "schluessel.js",
+  "element": "chimera-schluessel",
+  "rechte": ["telegram-lesen", "telegram-schreiben", "ssh-lesen", "ssh-schreiben", "github-lesen", "github-schreiben"]
+}

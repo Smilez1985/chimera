@@ -330,7 +330,9 @@ mod sicherung_tests {
         let v = Verbraucher { pid: 8123, name: "python3".into(), rss_kb: 210 * 1024 };
         let (w, z, g) = vorschlag(&v);
         assert_eq!(w, "prozess_pausieren");
-        assert_eq!(z, "python3 8123");
+        // Ziel ohne Leerraum: das Gateway weist "name pid" ab, seit der
+        // Vorschlag ueber die Freigabe laeuft (Fund am Pi, 26.11.2026).
+        assert_eq!(z, "pid:8123");
         assert!(g.contains("210 MB"), "{g}");
     }
 

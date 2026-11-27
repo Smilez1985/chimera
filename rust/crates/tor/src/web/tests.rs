@@ -167,7 +167,7 @@ fn ok_manifest(n: &str) -> String {
 fn das_eingebaute_chatmodul_ist_gueltig_und_erkannt() {
     let (m, f) = module_erkennen(None);
     assert!(f.is_empty(), "{f:?}");
-    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "ssh", "telegram", "netz", "status", "einstellungen"]);
+    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen"]);
     assert!(m.iter().all(|x| x.eingebaut));
 }
 
@@ -178,13 +178,14 @@ fn ein_neues_verzeichnis_erscheint_im_menue_ohne_codeaenderung() {
     std::fs::write(d.join("zusatz/manifest.json"), ok_manifest("zusatz")).unwrap();
     let (m, f) = module_erkennen(Some(&d));
     assert!(f.is_empty(), "{f:?}");
-    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "ssh", "telegram", "netz", "status", "einstellungen", "zusatz"]);
+    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "zusatz"]);
     let z = zustand(Some(d), "/x".into());
     let c = anmelden(&z);
     let r = behandle(&z, &a("GET", "/api/module", &c, b""));
     let v: Value = serde_json::from_slice(&r.body).unwrap();
-    // Zwoelf eingebaute plus das nachgelegte "zusatz".
-    assert_eq!(v["module"].as_array().unwrap().len(), 13);
+    // Elf eingebaute (seit 27.11.: Telegram und Fernzugriff sind ein Reiter
+    // "Schluesselverwaltung") plus das nachgelegte "zusatz".
+    assert_eq!(v["module"].as_array().unwrap().len(), 12);
 }
 
 #[test]
@@ -198,7 +199,7 @@ fn ein_kaputtes_manifest_verwirft_nur_dieses_modul_und_wird_gemeldet() {
     std::fs::create_dir_all(d.join("leer")).unwrap(); // Verzeichnis ohne Manifest
     let (m, f) = module_erkennen(Some(&d));
     let namen: Vec<_> = m.iter().map(|x| x.name.as_str()).collect();
-    assert_eq!(namen, vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "ssh", "telegram", "netz", "status", "einstellungen", "gut"]);
+    assert_eq!(namen, vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "gut"]);
     assert_eq!(f.len(), 4, "{f:?}");
 }
 
@@ -208,7 +209,7 @@ fn ein_nachgelegtes_modul_ersetzt_kein_eingebautes() {
     std::fs::create_dir_all(d.join("chat")).unwrap();
     std::fs::write(d.join("chat/manifest.json"), ok_manifest("chat")).unwrap();
     let (m, f) = module_erkennen(Some(&d));
-    assert_eq!(m.len(), 12);
+    assert_eq!(m.len(), 11);
     assert!(m.iter().all(|x| x.eingebaut));
     assert_eq!(f.len(), 1);
 }
@@ -222,7 +223,7 @@ fn die_reihenfolge_kommt_aus_dem_manifest() {
             format!(r#"{{"name":"{n}","titel":"T","element":"x-{n}","einstieg":"a.js","rechte":[],"reihenfolge":{r}}}"#)).unwrap();
     }
     let (m, _) = module_erkennen(Some(&d));
-    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["b-zuerst", "chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "ssh", "telegram", "netz", "status", "einstellungen", "a-zuletzt"]);
+    assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["b-zuerst", "chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "a-zuletzt"]);
 }
 
 #[test]
@@ -1133,20 +1134,33 @@ fn die_gespeicherte_wahl_gilt_wenn_das_fenster_nichts_gewaehlt_hat() {
 // --- Telegram einrichten (Modul "Telegram", 14.11.2026) ---
 
 #[test]
-fn das_telegram_modul_wird_ausgeliefert_und_hat_seine_rechte() {
-    let z = zustand(None, tmp("tg-modul").join("s.sock"));
+fn die_schluesselverwaltung_haelt_telegram_fernzugriff_und_github() {
+    // Telegram, Fernzugriff und GitHub sind SEIT 27.11.2026 ein Reiter.
+    // Geprueft wird deshalb das eine Modul -- und dass seine Rechte alle drei
+    // Abschnitte abdecken (ein Abschnitt ohne Recht waere eine offene Tuer).
+    let z = zustand(None, tmp("schl-modul").join("s.sock"));
     let c = anmelden(&z);
     let r = behandle(&z, &a("GET", "/api/module", &c, b""));
     assert_eq!(r.status, 200);
     let v: Value = serde_json::from_slice(&r.body).unwrap();
     let m = v["module"].as_array().unwrap();
-    let tg = m.iter().find(|x| x["name"] == "telegram").expect("Modul fehlt im Menü");
-    assert_eq!(tg["titel"]["de"], "Telegram");
-    assert!(tg["rechte"].as_array().unwrap().iter().any(|r| r == "telegram-schreiben"));
+    let s = m.iter().find(|x| x["name"] == "schluessel").expect("Modul fehlt im Menü");
+    assert_eq!(s["titel"]["de"], "Schlüsselverwaltung");
+    for recht in ["telegram-schreiben", "ssh-schreiben", "github-schreiben"] {
+        assert!(
+            s["rechte"].as_array().unwrap().iter().any(|r| r == recht),
+            "Recht {recht} fehlt im Manifest"
+        );
+    }
+    // Die beiden alten Reiter gibt es nicht mehr.
+    assert!(m.iter().all(|x| x["name"] != "telegram" && x["name"] != "ssh"));
 
-    let r = behandle(&z, &a("GET", "/module/telegram/telegram.js", &c, b""));
+    let r = behandle(&z, &a("GET", "/module/schluessel/schluessel.js", &c, b""));
     assert_eq!(r.status, 200, "die JS-Datei fehlt im Binary");
-    assert!(String::from_utf8_lossy(&r.body).contains("chimera-telegram"));
+    let js = String::from_utf8_lossy(&r.body);
+    for marke in ["chimera-schluessel", "chimera-telegram", "chimera-ssh", "chimera-github"] {
+        assert!(js.contains(marke), "Baustein {marke} fehlt");
+    }
 }
 
 #[test]
