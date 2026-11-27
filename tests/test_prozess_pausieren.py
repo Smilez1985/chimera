@@ -74,7 +74,13 @@ def binary() -> Path | None:
     ):
         if kandidat and Path(kandidat).is_file():
             p = Path(kandidat)
-            p.chmod(0o755)
+            try:
+                # Nur wenn noetig und erlaubt: am Geraet gehoert das Binary
+                # root, der Test laeuft als dietpi (27.11. gelernt).
+                if not os.access(p, os.X_OK):
+                    p.chmod(0o755)
+            except OSError:
+                pass
             return p
     return None
 
