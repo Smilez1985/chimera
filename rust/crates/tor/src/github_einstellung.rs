@@ -250,7 +250,7 @@ mod tests {
     fn stand_verraet_den_token_nicht() {
         let p = p("stand");
         let e = Einstellung {
-            token: "github_pat_GEHEIM".into(),
+            token: "github_pat_REDACTED".into(),
             konto: "Smilez1985".into(),
             ..Default::default()
         };
@@ -258,7 +258,7 @@ mod tests {
         let s = stand(&p);
         assert_eq!(s["gesetzt"], true);
         assert_eq!(s["konto"], "Smilez1985");
-        assert!(!s.to_string().contains("GEHEIM"), "Token im Stand: {s}");
+        assert!(!s.to_string().contains("REDACTED"), "Token im Stand: {s}");
     }
 
     #[test]
