@@ -40,14 +40,49 @@ VERSION_SOLL="$(tr -d ' \t\r\n' <"$REPO/VERSION")"
 
 printf '=== Rust-Binary (Modul 55) ===\n'
 
+# Eine Attrappe, die wie ein Rust-Binary antwortet -- als **echtes, statisch
+# gelinktes ELF**.
+#
+# Warum nicht mehr ein Shell-Skript: seit dem 27.11.2026 lehnt
+# `tools/binary-ablegen.sh` ein dynamisch gelinktes Binary ab (PT_INTERP), weil
+# `cargo build --release` in Alpine dynamisch gegen musl baut und das auf dem
+# Geraet nicht startet. Ein Skript ist gar kein ELF -- die Ablage verweigert es
+# zu Recht. Die Attrappe muss also das sein, was das Werkzeug ablegen soll.
+#
+# Ohne C-Compiler geht das nicht; dann sagt der Test es und prueft die
+# Ablage-Wege **nicht** (kein stiller Erfolg).
+hat_cc() { command -v "${CC:-cc}" >/dev/null 2>&1; }
+
+elf_bauen() { # $1 Datei, $2 Programmname, $3 Version
+	_w="$W/attrappe-$$.c"
+	cat >"$_w" <<ATTRAPPE
+#include <stdio.h>
+#include <string.h>
+int main(int argc, char **argv) {
+	if (argc > 1 && strcmp(argv[1], "--version") == 0) {
+		printf("$2 $3\n");
+		return 0;
+	}
+	return 2;
+}
+ATTRAPPE
+	"${CC:-cc}" -static -O1 -o "$1" "$_w" 2>/dev/null
+	_rc=$?
+	rm -f "$_w"
+	[ "$_rc" = 0 ] || return 1
+	chmod 755 "$1"
+}
+
 # Ein "Binary", das wie chimera-tor antwortet.
 binary_bauen() { # $1 Datei, $2 Version
+	elf_bauen "$1" chimera-tor "$2" && return 0
 	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-tor %s"; exit 0; }\nexit 2\n' "$2" >"$1"
 	chmod 755 "$1"
 }
 
 # Ein "Binary", das wie chimera-sohelper antwortet.
 soh_bauen() { # $1 Datei, $2 Version
+	elf_bauen "$1" chimera-sohelper "$2" && return 0
 	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-sohelper %s"; exit 0; }\nexit 2\n' "$2" >"$1"
 	chmod 755 "$1"
 }
@@ -55,6 +90,7 @@ soh_bauen() { # $1 Datei, $2 Version
 # Ein "Binary", das wie chimera-fdpass antwortet (der Deskriptor-Helfer der
 # Fernausfuehrung).
 fd_bauen() { # $1 Datei, $2 Version
+	elf_bauen "$1" chimera-fdpass "$2" && return 0
 	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-fdpass %s"; exit 0; }\nexit 2\n' "$2" >"$1"
 	chmod 755 "$1"
 }
@@ -305,6 +341,13 @@ check "Rueckbau ohne Manifest: Datei bleibt" "$(cat "$BIN")" "x"
 # Pruefsumme und Stand -- und beides passt zusammen. Geprueft wird der
 # Rundlauf, nicht ein nachgebauter Sollwert.
 printf '\n=== Werkzeug: Binary ablegen ===\n'
+if ! hat_cc; then
+	printf '  uebersprungen: kein C-Compiler (${CC:-cc}) -- ohne statisches ELF\n'
+	printf '  ist der Ablege-Weg nicht pruefbar; hier wird nichts behauptet.\n'
+	printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
+	[ "$FAIL" -eq 0 ]
+	exit $?
+fi
 WT="$W/werkzeug"; mkdir -p "$WT"
 cp -r "$REPO/tools" "$WT/tools"
 cp -r "$REPO/installer" "$WT/installer"
@@ -323,10 +366,9 @@ hat "Werkzeug: Stand nennt den Commit" "$(cat "$WT/gateway/chimera-tor-aarch64.s
 # Dasselbe Werkzeug, andere Art: der Ausfuehrer landet in sohelper/.
 # Die Attrappe nennt den Programmnamen aus dem Namen, nicht fest "chimera-tor"
 # (ein Binary, das sich falsch vorstellt, muss abgelehnt werden).
-soh_bauen() { # $1 Datei, $2 Version
-	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-sohelper %s"; exit 0; }\nexit 2\n' "$2" >"$1"
-	chmod 755 "$1"
-}
+# Achtung: hier **keine** zweite soh_bauen-Definition -- sie ueberschrieb die
+# ELF-Attrappe von oben und die Ablage lehnte das Skript zu Recht ab
+# (27.11.2026).
 soh_bauen "$W/werkzeug-soh" "$VERSION_SOLL"
 set +e
 OUT="$(env CHIMERA_ROOT="" sh "$WT/tools/binary-ablegen.sh" "$W/werkzeug-soh" --art sohelper --commit deadbee 2>&1)"
