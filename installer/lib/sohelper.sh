@@ -136,7 +136,7 @@ sohelper_nutzer() {
 	return 0
 }
 
-# Arbeitsordner: Eigentum des Ausfuehrers, 700. rc 0 ok, 2 nicht anlegbar.
+# Eigener Ordner des Ausfuehrers (Schluesselordner), 700. rc 0 ok, 2 nicht anlegbar.
 sohelper_ordner() {
 	_so_p="$(rootpath "$CHIMERA_SOHELPER_ARBEIT")"
 	if is_dry_run; then
@@ -156,7 +156,9 @@ sohelper_ordner() {
 	fi
 	manifest_has verzeich "$CHIMERA_SOHELPER_ARBEIT" || \
 		manifest_record verzeich "$CHIMERA_SOHELPER_ARBEIT" ""
-	info "Arbeitsordner: $CHIMERA_SOHELPER_ARBEIT (700 $_so_u)"
+	# Nicht "Arbeitsordner" nennen: seit 27.11. ist das der Schluesselordner
+	# des Ausfuehrers; der Arbeitsordner des Agenten liegt unter data/arbeit.
+	info "Eigener Ordner des Ausfuehrers (Schluessel): $CHIMERA_SOHELPER_ARBEIT (700 $_so_u)"
 	# Die Schluessel der Fernausfuehrung liegen beim Ausfuehrer, nicht beim
 	# Gateway (DESIGN: das Gateway hat Netz und keinen Schluessel, der
 	# Ausfuehrer Schluessel und kein Netz). 0700 -- der Agent kommt nicht
