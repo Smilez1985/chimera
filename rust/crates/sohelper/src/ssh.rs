@@ -389,9 +389,16 @@ pub fn schluessel_erzeugen(keydir: &Path, name: &str, kommentar: &str) -> Result
 
 /// Wo die Schlüssel liegen (unterhalb des Arbeitsordners, nichts darüber
 /// hinaus) und wo die `known_hosts` dieses Laufs hinschreibt.
-pub fn ordner(arbeit: &Path) -> (PathBuf, PathBuf) {
-    let wurzel = arbeit.join("ssh");
-    (wurzel.join("keys"), wurzel.join("known_hosts"))
+/// Schluesselordner und `known_hosts` -- aus **einem** Verzeichnis, das
+/// nicht der Arbeitsordner des Agenten sein muss (smilez, 27.11.2026).
+///
+/// Vorher wurde der Ordner aus `--arbeit` abgeleitet (`<arbeit>/ssh`). Weil
+/// der Agent seinen Arbeitsordner lesen und beschreiben darf, sah er damit
+/// die SSH-Schluessel — by Design falsch. Seit der Trennung bekommt der
+/// Ausführer `--schluessel <verzeichnis>`; die Vorgabe bleibt `<arbeit>/ssh`,
+/// damit Tests und alte Aufrufe weiterlaufen.
+pub fn ordner(schluessel: &Path) -> (PathBuf, PathBuf) {
+    (schluessel.join("keys"), schluessel.join("known_hosts"))
 }
 
 /// Die `known_hosts` schreiben: 0600, atomar, nur die eine Zeile. Die Datei

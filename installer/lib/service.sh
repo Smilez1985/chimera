@@ -357,6 +357,90 @@ service_dienst_env() {
 	return 0
 }
 
+# Die schreibbaren Orte des Agenten -- Ordner UND Startinhalt (smilez,
+# 27.11.2026: "Grundlagen.md und alle Files die das llm schreiben soll muessen
+# vom Installer mit entsprechenden benutzerrechten angelegt werden, ebenso der
+# workspace / scratchpad").
+#
+# Angelegt wird hier nur, was FEHLT:
+#   <.v>/gedaechtnis/            700 Dienstnutzer -- Tagesnotizen und GRUNDLAGEN.md
+#   <.v>/gedaechtnis/GRUNDLAGEN.md  600 Dienstnutzer, aus installer/vorlagen/
+#   <.v>/arbeit/                 700 Dienstnutzer -- Arbeitsordner (Scratchpad)
+#   <.v>/skills/                 700 Dienstnutzer -- eigene Skills (SKILL.md/<name>/)
+#
+# **Eine vorhandene GRUNDLAGEN.md wird nie ueberschrieben.** Sie ist das
+# Gedaechtnis des Agenten und wird von ihm und dem Nutzer gepflegt; ein
+# Installer, der sie zuruecksetzt, loescht genau das, was er schuetzen soll.
+# Der Startinhalt kommt aus installer/vorlagen/GRUNDLAGEN.md -- im Repo, damit
+# er versioniert ist und nicht im Skript steht (Regel 10g).
+service_agent_basis() {
+	_sab_u="$CHIMERA_DIENSTNUTZER"
+	_sab_neu=0
+	_sab_datei="$(rootpath "$CHIMERA_DATA/gedaechtnis/GRUNDLAGEN.md")"
+	# Die Vorlage liegt neben diesem Baum (installer/vorlagen/). Ueber $0
+	# aufgeloest: Schritt und Test liegen beide eine Ebene unter installer/;
+	# CHIMERA_VORLAGEN uebersteuert das (fuer Tests mit eigener Vorlage).
+	: "${CHIMERA_VORLAGEN:=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/vorlagen}"
+	_sab_vorlage="$CHIMERA_VORLAGEN/GRUNDLAGEN.md"
+
+	if is_dry_run; then
+		for _sab_d in gedaechtnis arbeit skills; do
+			info "[wuerde anlegen] $CHIMERA_DATA/$_sab_d (700 $_sab_u)"
+		done
+		if [ -f "$_sab_datei" ]; then
+			info "[wuerde lassen] GRUNDLAGEN.md (liegt schon)"
+		elif [ -f "$_sab_vorlage" ]; then
+			info "[wuerde anlegen] GRUNDLAGEN.md aus installer/vorlagen/ (600 $_sab_u)"
+		else
+			warn "Vorlage fehlt: $_sab_vorlage -- GRUNDLAGEN.md bliebe leer."
+		fi
+		return 0
+	fi
+
+	for _sab_d in gedaechtnis arbeit skills; do
+		_sab_p="$(rootpath "$CHIMERA_DATA/$_sab_d")"
+		mkdir -p "$_sab_p" || { err "nicht anlegbar: $CHIMERA_DATA/$_sab_d"; return 2; }
+		chown "$_sab_u:$_sab_u" "$_sab_p" 2>/dev/null
+		# 770, nicht 700: Der Ausführer läuft als eigener Nutzer und schreibt
+		# im Auftrag des Agenten (write_file) -- er erreicht den Ordner über
+		# seine Zusatzgruppe (SupplementaryGroups=$CHIMERA_DIENSTNUTZER),
+		# nicht über root.
+		chmod 770 "$_sab_p"
+		if [ "$(stat -c '%U %a' "$_sab_p" 2>/dev/null)" != "$_sab_u 770" ]; then
+			err "Rechte nicht gesetzt: $CHIMERA_DATA/$_sab_d (ist: $(stat -c '%U %a' "$_sab_p" 2>/dev/null))"
+			return 2
+		fi
+	done
+
+	if [ -f "$_sab_datei" ]; then
+		info "GRUNDLAGEN.md liegt schon -- bleibt, wie sie ist."
+	elif [ -f "$_sab_vorlage" ]; then
+		# Ueber eine Nebendatei: ein Abbruch mittendrin hinterlaesst keine
+		# halbe Grundlage, die der Agent dann als Wahrheit liest.
+		cp "$_sab_vorlage" "$_sab_datei.neu" || { err "GRUNDLAGEN.md nicht kopierbar"; return 2; }
+		chmod 660 "$_sab_datei.neu"
+		mv -f "$_sab_datei.neu" "$_sab_datei" || { err "GRUNDLAGEN.md nicht anlegbar"; return 2; }
+		_sab_neu=1
+		info "GRUNDLAGEN.md angelegt (Startinhalt aus installer/vorlagen/)."
+	else
+		warn "Vorlage fehlt ($_sab_vorlage) -- GRUNDLAGEN.md bleibt aus."
+		return 1
+	fi
+	chown "$_sab_u:$_sab_u" "$_sab_datei" 2>/dev/null
+	chmod 660 "$_sab_datei"
+	if [ "$(stat -c '%U %a' "$_sab_datei" 2>/dev/null)" != "$_sab_u 660" ]; then
+		err "Rechte nicht gesetzt: GRUNDLAGEN.md (ist: $(stat -c '%U %a' "$_sab_datei" 2>/dev/null))"
+		return 2
+	fi
+	# **Nicht** ins Manifest (smilez, hier bewusst): GRUNDLAGEN.md ist Inhalt,
+	# kein Installationsartefakt. Ein Rueckbau, der `datei`-Eintraege loescht,
+	# wuerde sonst das Gedaechtnis des Agenten mitnehmen -- auch bei einem
+	# Rueckbau, der die Daten behalten soll. Die Ordner folgen der Regel fuer
+	# CHIMERA_DATA (CHIMERA_DATEN_LOESCHEN); die Datei folgt ihnen.
+	: "$_sab_neu"
+	return 0
+}
+
 # Bereiche und Rechte herstellen (DESIGN 10r): Home 700 dem Nutzer, darin
 # data/ und logs/productive; config/ root:chimera 750, .env 640. Am
 # Ergebnis geprueft (stat), nicht am Exitcode von chown.
@@ -378,6 +462,12 @@ service_bereiche() {
 			return 2
 		fi
 	done
+	# Was der Agent als Grundausstattung braucht (smilez, 27.11.2026): Die
+	# Dateien, in die er selbst schreibt, legt der INSTALLER an -- mit den
+	# Rechten des Dienstnutzers, nicht des Verwalters. Sonst schreibt der
+	# Agent als root (falsch) oder gar nicht (auch falsch).
+	service_agent_basis || return 2
+
 	_sb_c="$(rootpath "$CHIMERA_CONFIG")"
 	if [ -d "$_sb_c" ]; then
 		chown "root:$_sb_u" "$_sb_c" 2>/dev/null; chmod 750 "$_sb_c"
