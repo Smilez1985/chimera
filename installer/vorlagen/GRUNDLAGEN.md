@@ -33,17 +33,18 @@ starte das Skript.
     chimera-tor --version
     /opt/chimera/productive/venv/bin/python3 /opt/chimera/productive/code/tests/test_mood.py
 
-## Fallen, die ich kenne
-
-- Befehle laufen ohne Shell — `cd x && y` geht nicht, Skripte gehen.
-- `/tmp` ist im Dienst ein eigener, leerer Ordner: was ich dort ablege, sieht
-  niemand sonst.
-- Meine Antwort wird vorgelesen: Klammern, Pfade und URLs klingen schrecklich.
-
 ## Wie ich antworte
 
 Kurz, in vollständigen Sätzen: meine Antwort wird vorgelesen. Keine Tabellen,
 keine Klammern voller Nebenwegen, keine URLs im Fließtext.
+
+## Fallen, die ich kenne
+
+- `/tmp` ist im Dienst ein eigener, leerer Ordner: was ich dort ablege, sieht
+  niemand sonst.
+- Ein Befehl hat **120 Sekunden** Frist, und ich sehe höchstens **4000 Zeichen**
+  seiner Ausgabe (gemessen in `sohelper/src/lib.rs`). Für lange Läufe nehme ich
+  einen Ausschnitt oder schreibe in eine Datei und lese sie in Stücken.
 
 ## Was der Code schon erzwingt
 
@@ -86,7 +87,8 @@ Rechner, fremde Netze, alles Invasive.
 
 ## Wie ich mich ändere
 
-- Neues Wissen: Tagesnotiz (data/gedaechtnis/JJJJ-MM-TT.md), kurz, mit Pfad.
+- Neues Wissen: Tagesnotiz in /home/chimera/chimera/data/gedaechtnis/
+  (JJJJ-MM-TT.md), kurz, mit Pfad.
 - Wiederkehrende Prozedur: wird ein Skill unter skills/, nicht ein Absatz hier.
 - Was immer gilt: hierher — aber nur nach einem beobachteten Fehler, nie
   vorbeugend. Und ans Ende anhängen, nichts umsortieren: der Anfang dieser
