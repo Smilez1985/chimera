@@ -115,6 +115,20 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 
 ## Offen aus dem 28.11.2026 (Rollen)
 
+- **Geordneter Neustart bei Speicherstufe 3 — Entscheidung nötig.** Die
+  Messung steht (`speicherlage.rs`, Stufen ruhig/Vorsicht/knapp/unmittelbar aus
+  MemAvailable, PSI und Direct-Reclaim-Zählern, am Pi belegt). Was fehlt, ist
+  die Erlaubnis: **darf das Gerät ohne Freigabe neu starten, wenn Stufe 3
+  erreicht ist?** Ohne diese Antwort bleibt es bei „meldet und schlägt vor".
+  Der Ablauf wäre: tmpfs sichern → `sync` → `reboot`, protokolliert.
+- **`psi=1` in die Kernel-Kommandozeile** — seit 29.11. gesetzt
+  (`/boot/firmware/cmdline.txt`, Sicherung daneben) und `/proc/pressure/memory`
+  liefert Werte. Der Installer kennt die Zeile noch **nicht**: ein neu
+  aufgesetztes Gerät hat sie nicht. Sie gehört als eigener Schritt in den
+  Installer, mit Sicherung und Rückbau.
+- **`config.txt`: `temp_limit=75`** — die Recherche empfiehlt es (Drosselung
+  beginnt bei 80 °C, harte Grenze 85). `config.txt` ist eine Bootdatei: vorher
+  sichern, Rettungsweg prüfen, `--dry-run` zuerst.
 - **`CAP_KILL` für den Läufer prüfen.** Der Wächter soll Befehle beenden, die
   der Agent gestartet hat — die laufen als `chimera-run` und sind damit für
   ihn erreichbar. Soll er auch *fremde* Prozesse anhalten dürfen (etwa einen
