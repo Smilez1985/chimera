@@ -36,6 +36,10 @@
 : "${CHIMERA_RUNNER_SOCKETUNIT:=chimera-runner.socket}"
 : "${CHIMERA_RUNNER_DIENSTUNIT:=chimera-runner.service}"
 : "${CHIMERA_RUNNER_SOCKET:=/run/chimera/runner.sock}"
+# Eigene Kennung: "wer ausfuehrt" darf nicht dieselbe sein wie "wer denkt"
+# (DESIGN, Regel "Drei Rollen"). Der Laeufer kommt ueber die Gruppe
+# CHIMERA_DIENSTNUTZER an den Arbeitsordner (770).
+: "${CHIMERA_RUNNER_NUTZER:=chimera-run}"
 
 sohelper_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-sohelper"; }
 
@@ -130,8 +134,8 @@ Description=Chimera -- Socket des Befehlslaeufers (Regel "Wer prueft, fuehrt aus
 [Socket]
 ListenStream=$CHIMERA_RUNNER_SOCKET
 Service=$CHIMERA_RUNNER_DIENSTUNIT
-# Der Agent darf fragen -- der Laeufer laeuft als derselbe Nutzer.
-SocketUser=$CHIMERA_DIENSTNUTZER
+# Gehoert dem Laeufer; der Agent (Gruppe CHIMERA_DIENSTNUTZER) darf fragen.
+SocketUser=$CHIMERA_RUNNER_NUTZER
 SocketGroup=$CHIMERA_DIENSTNUTZER
 SocketMode=0660
 DirectoryMode=0755
@@ -155,9 +159,11 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=$CHIMERA_DIENSTNUTZER
-Group=$CHIMERA_DIENSTNUTZER
-# Er fragt das Gateway vor jeder Ausfuehrung (Freigabe).
+User=$CHIMERA_RUNNER_NUTZER
+Group=$CHIMERA_RUNNER_NUTZER
+# Die Gruppe des Dienstnutzers: damit kommt er an den Arbeitsordner (770)
+# und an das Gateway. Er selbst ist NICHT der Dienstnutzer -- sonst waere
+# "wer ausfuehrt" dieselbe Kennung wie "wer denkt".
 SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 # Kein Netz -- Befehle des Modells haben keines (Regel 5n).
 IPAddressDeny=any
@@ -244,6 +250,26 @@ sohelper_ordner() {
 	return 0
 }
 
+# Systemnutzer fuer den Laeufer sicherstellen. rc 0 ok, 2 nicht anlegbar.
+runner_nutzer() {
+	_rn_u="$CHIMERA_RUNNER_NUTZER"
+	if id -u "$_rn_u" >/dev/null 2>&1; then
+		info "Laeufer-Nutzer vorhanden: $_rn_u"
+		return 0
+	fi
+	if is_dry_run; then
+		info "[wuerde anlegen] Systemnutzer $_rn_u (ohne Anmeldung, ohne Home)"
+		return 0
+	fi
+	have_cmd useradd || { err "useradd fehlt -- $_rn_u nicht anlegbar."; return 2; }
+	useradd --system --user-group --no-create-home \
+		--shell /usr/sbin/nologin "$_rn_u" >/dev/null 2>&1 || true
+	id -u "$_rn_u" >/dev/null 2>&1 || { err "Nutzer $_rn_u nicht angelegt."; return 2; }
+	manifest_record nutzer "$_rn_u" neu
+	info "Laeufer-Nutzer angelegt: $_rn_u"
+	return 0
+}
+
 # Der ganze Ablauf. rc 0 Ausfuehrer antwortet nachweislich, 1 Befund, 2 Abbruch.
 sohelper_einrichten() {
 	_so_prog="$(rootpath "$(sohelper_programm)")"
@@ -257,6 +283,7 @@ sohelper_einrichten() {
 
 	log "Ausfuehrer-Nutzer"
 	sohelper_nutzer || return 2
+	runner_nutzer || return 2
 	log ""
 
 	log "Arbeitsordner"
@@ -315,6 +342,14 @@ sohelper_einrichten() {
 	# passiert (27.11.): der Ausfuehrer lief, der Nachweis meldete trotzdem
 	# "antwortet nicht".
 	systemctl reset-failed "$CHIMERA_SOHELPER_DIENSTUNIT" "$CHIMERA_RUNNER_DIENSTUNIT" >/dev/null 2>&1 || true
+	# Ein echter Aufruf: er startet den Ausfuehrer per Socket-Aktivierung.
+	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_SOHELPER_SOCKET")" >/dev/null 2>&1; then
+		err "Der Ausfuehrer antwortet nicht auf $CHIMERA_SOHELPER_SOCKET."
+		err "  journalctl -u $CHIMERA_SOHELPER_DIENSTUNIT -n 30"
+		return 1
+	fi
+	sleep "$CHIMERA_SOHELPER_WARTEN"
+	_so_aktiv="$(systemctl is-active "$CHIMERA_SOHELPER_DIENSTUNIT" 2>/dev/null || true)"
 	# Der Laeufer wird genauso nachgewiesen wie der Helfer: ein echter Ping.
 	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_RUNNER_SOCKET")" >/dev/null 2>&1; then
 		# Socket-Aktivierung braucht einen Anstoss; der Ping selbst startet ihn.
@@ -325,14 +360,6 @@ sohelper_einrichten() {
 			return 1; }
 	fi
 	info "Befehlslaeufer antwortet ($CHIMERA_RUNNER_SOCKET)."
-	# Ein echter Aufruf: er startet den Ausfuehrer per Socket-Aktivierung.
-	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_SOHELPER_SOCKET")" >/dev/null 2>&1; then
-		err "Der Ausfuehrer antwortet nicht auf $CHIMERA_SOHELPER_SOCKET."
-		err "  journalctl -u $CHIMERA_SOHELPER_DIENSTUNIT -n 30"
-		return 1
-	fi
-	sleep "$CHIMERA_SOHELPER_WARTEN"
-	_so_aktiv="$(systemctl is-active "$CHIMERA_SOHELPER_DIENSTUNIT" 2>/dev/null || true)"
 	_so_nr="$(systemctl show -p NRestarts --value "$CHIMERA_SOHELPER_DIENSTUNIT" 2>/dev/null || true)"
 	if [ "$_so_aktiv" != active ]; then
 		err "Der Ausfuehrer ist nicht aktiv (Zustand: ${_so_aktiv:-unbekannt})."
