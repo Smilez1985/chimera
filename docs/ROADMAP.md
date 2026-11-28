@@ -113,6 +113,18 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   **sofort und ohne Rückfrage**, invasiv nur mit Freigabe, handelnd ohne
   Wartezeit nur bei drohendem Schaden).
 
+## Offen aus dem 28.11.2026 (Rollen)
+
+- **`CAP_KILL` für den Läufer prüfen.** Der Wächter soll Befehle beenden, die
+  der Agent gestartet hat — die laufen als `chimera-run` und sind damit für
+  ihn erreichbar. Soll er auch *fremde* Prozesse anhalten dürfen (etwa einen
+  Dienst eines anderen Nutzers), braucht er `CAP_KILL`; das ist eine eigene
+  Entscheidung, kein Nebenprodukt.
+- **`git` läuft im Gateway.** Nach der Drei-Rollen-Regel ist das zulässig,
+  weil das argv im Code gebaut wird — aber es ist die einzige Stelle, an der
+  „Netz" und „Programmstart" in einem Prozess liegen. Wenn dort ein zweiter
+  Fall dazukommt, gehört das geprüft.
+
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
 Aus dem Prüfbericht `docs/../shared` bzw. dem Plan
