@@ -758,6 +758,23 @@ Katalog zu verschieben. Der Abstand ist kein Geschmack — `Arbiter.abstaende_pr
 erzwingt ihn, und drei Tests fielen aus, als `speicher` sich bei 95 dazwischen-
 quetschen wollte.
 
+**Watchdog (28.11.2026): systemd führt ihn, kein eigener Prozess.** Am Pi
+gemessen: `/dev/watchdog` (BCM2835, 15 s, `nowayout=0`) existiert, war aber
+nicht scharf (`RuntimeWatchdogUSec=0`). `/dev/watchdog` lässt genau **einen**
+Öffner zu — und der Installer stoppt Gateway und Läufer bei jedem Lauf. Ein
+Watchdog, der bei `systemctl stop` den Rechner mitnimmt, wäre ein
+Reboot-Roulette; PID 1 wird von uns nie angefasst. Deshalb
+`RuntimeWatchdogSec=15s` in `/etc/systemd/system.conf.d/`, **gemessene Kosten:
+1 Tick (10 ms) CPU-Zeit von PID 1 in 90 s** — also nichts. Das deckt „das
+System hängt"; einen hängenden **Dienst** deckt es nicht (dafür bräuchte es
+`WatchdogSec=` + `sd_notify` in der Unit, siehe ROADMAP).
+
+**OOMScoreAdjust: die kleinen Dienste sind geschützt, der Agent nicht.** Am Pi
+gemessen standen `chimera-tor`, `chimera-runner` und `chimera-sohelper` auf 0,
+während sshd −900 hatte: unter Speicherdruck wäre unser Gateway das Opfer
+gewesen. Jetzt −900 für die drei; `chimera.service` bleibt bei 0, weil er der
+wahrscheinliche Verursacher ist und von systemd neu gestartet wird.
+
 **Noch nicht gebaut (ROADMAP):** der geordnete Neustart vor OOM. Die Zusage
 steht hier, damit sie nicht als Nebenwirkung entsteht:
 
