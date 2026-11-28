@@ -402,7 +402,7 @@ service_agent_basis() {
 		_sab_p="$(rootpath "$CHIMERA_DATA/$_sab_d")"
 		mkdir -p "$_sab_p" || { err "nicht anlegbar: $CHIMERA_DATA/$_sab_d"; return 2; }
 		chown "$_sab_u:$_sab_u" "$_sab_p" 2>/dev/null
-		# 770, nicht 700: Der Ausführer laeuft als eigener Nutzer und schreibt
+		# 770, nicht 700: Der Ausfuehrer laeuft als eigener Nutzer und schreibt
 		# im Auftrag des Agenten (write_file). Er erreicht den Ordner ueber
 		# seine Zusatzgruppe (SupplementaryGroups=$CHIMERA_DIENSTNUTZER) und
 		# einen BindPaths in seinen Namensraum -- siehe lib/sohelper.sh.
@@ -443,8 +443,8 @@ service_agent_basis() {
 		# Der Name des Besitzers steht NICHT im Repo (es ist oeffentlich) --
 		# die Vorlage traegt den Platzhalter @BESITZER@, hier wird er
 		# ersetzt. Ohne Angabe bleibt es eine neutrale Umschreibung; ein
-		# Installer, der einen Namen errät, waere schlimmer als keiner.
-		: "${CHIMERA_BESITZER:=Der Besitzer dieses Geräts}"
+		# Installer, der einen Namen erraet, waere schlimmer als keiner.
+		: "${CHIMERA_BESITZER:=Der Besitzer dieses Geraets}"
 		# Ueber eine Nebendatei: ein Abbruch mittendrin hinterlaesst keine
 		# halbe Grundlage, die der Agent dann als Wahrheit liest.
 		awk -v b="$CHIMERA_BESITZER" '{ gsub(/@BESITZER@/, b); print }' \
