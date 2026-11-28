@@ -1182,7 +1182,7 @@ fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
     let (m, _) = module_erkennen(z.modul_dir.as_deref());
     let (recht, nur_post) = match was {
         "stand" => ("github-lesen", false),
-        "token" | "ziel" | "loeschen" => ("github-schreiben", true),
+        "token" | "ziel" | "loeschen" | "repository" | "api" => ("github-schreiben", true),
         _ => return fehler(404, "nicht gefunden"),
     };
     if !schreibrecht_vergeben(&m, recht) {
@@ -1194,6 +1194,28 @@ fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
     let p = &z.stand.daten;
     match was {
         "stand" => json_antwort(200, json!({"ok": true, "stand": crate::github_einstellung::stand(p)})),
+        // Lesende Git-Aktionen brauchen kein Schreibrecht am Konto, aber sie
+        // sind hier gebuendelt: ein Weg, eine Pruefung.
+        "repository" => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v @ Value::Object(_)) => v,
+                _ => return fehler(400, "kein JSON-Objekt"),
+            };
+            match crate::github_git::ausfuehren(p, &v) {
+                Ok(w) => json_antwort(200, w),
+                Err(text) => fehler(400, &text),
+            }
+        }
+        "api" => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v @ Value::Object(_)) => v,
+                _ => return fehler(400, "kein JSON-Objekt"),
+            };
+            match crate::github_git::api(p, &v) {
+                Ok(w) => json_antwort(200, w),
+                Err(text) => fehler(400, &text),
+            }
+        }
         "loeschen" => match crate::github_einstellung::loeschen(p) {
             Ok(weg) => json_antwort(200, json!({"ok": true, "geloescht": weg})),
             Err(text) => fehler(400, &text),

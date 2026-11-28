@@ -130,7 +130,13 @@ RestrictSUIDSGID=yes
 # startet die Unit trotzdem (der Installer legt sie vorher an).
 ReadWritePaths=-$CHIMERA_CONFIG/anbieter -$CHIMERA_CONFIG/geheim -$CHIMERA_CONFIG/wahl \
 	-$CHIMERA_CONFIG/freigaben -$CHIMERA_CONFIG/ssh -$CHIMERA_STATE/katalog -$CHIMERA_STATE/log \
-	-$CHIMERA_STATE/quota -$CHIMERA_STATE/web -$CHIMERA_STATE/verbrauch
+	-$CHIMERA_STATE/quota -$CHIMERA_STATE/web -$CHIMERA_STATE/verbrauch \
+	-$CHIMERA_DATA/arbeit/repo\
+# Der Arbeitsbaum fuer git liegt im Arbeitsordner des Agenten (DESIGN, Regel
+# "GitHub"): git laeuft hier, weil nur das Gateway Netz hat. Der Ordner gehoert
+# dem Agenten (770 chimera:chimera) -- das Gateway kommt ueber seine
+# Zusatzgruppe hinein, nicht ueber root. Existiert er noch nicht (erster
+# Klon), ist das fuehrende "-" noetig, sonst startet die Unit nicht.
 EOF
 }
 
