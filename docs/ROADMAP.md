@@ -87,6 +87,11 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   (sichern, `sync`, `reboot`) — dafür fehlt die Entscheidung, *wann* niemand
   reagiert hat: einen Automatik-Neustart ohne diese Frist wäre genau das
   `kill -9 auf Verdacht`, das die Regel verbietet.
+- **Warnungen auf die Statuszeile** (Befund 28.11.2026): `statusline.QUELLEN`
+  kennt `hitze` — gerufen wird es aber **von niemandem**. `speicher` fehlt dort
+  ganz, obwohl `led.QUELLEN` beide führt. Die DESIGN-Regel sagt „dieselben
+  Namen, wo dieselbe Sache gemeint ist": solange die Zeile keine Quelle
+  gesetzt bekommt, warnt nur die LED.
 - **CPU-Hitze wird bei Kritisch ein eigener Mood**: heute nur Überlagerung
   (Lider, Schweiß > 60/70 °C). Bei bedrohlichen Werten soll ein eigener, die
   anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten
