@@ -297,6 +297,8 @@ printf '\n=== Schreibbare Orte des Agenten ===\n'
 feld orte
 lauf service_einrichten "$PY" "$REPO"
 check "Orte: rc 0" "$(cat "$F/rc")" 0
+# Hinweis fuer den naechsten Bearbeiter: in Shell-Dateien keine Umlaute --
+# test-portability.sh prueft jeden Schritt und jedes Pruefwerkzeug darauf.
 for _d in gedaechtnis arbeit skills; do
 	_p="$R$NUTZERBEREICH/data/$_d"
 	if [ -d "$_p" ]; then ok "Ort angelegt: $_d"; else bad "Ort fehlt: $_d"; fi
