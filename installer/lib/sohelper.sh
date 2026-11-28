@@ -322,16 +322,24 @@ sohelper_einrichten() {
 			return 2; }
 		manifest_has dienst "$CHIMERA_SOHELPER_SOCKETUNIT" || \
 			manifest_record dienst "$CHIMERA_SOHELPER_SOCKETUNIT" aktiviert
-		systemctl enable --now "$CHIMERA_RUNNER_SOCKETUNIT" >/dev/null 2>&1 || {
-			err "systemctl enable --now $CHIMERA_RUNNER_SOCKETUNIT schlug fehl."
-			return 2; }
-		manifest_has dienst "$CHIMERA_RUNNER_SOCKETUNIT" || \
-			manifest_record dienst "$CHIMERA_RUNNER_SOCKETUNIT" aktiviert
+
 	elif [ "$_so_neu" = 1 ]; then
 		# Neue Unit-Fassung: Socket neu laden, der Dienst startet beim
 		# naechsten Aufruf mit dem neuen Text.
 		systemctl restart "$CHIMERA_SOHELPER_SOCKETUNIT" >/dev/null 2>&1 || true
 		systemctl stop "$CHIMERA_SOHELPER_DIENSTUNIT" >/dev/null 2>&1 || true
+	fi
+	# Eigener Block, NICHT im Sohelper-Zweig: der laeuft nur, wenn der
+	# Sohelper-Socket nicht aktiv ist -- am 29.11. gemessen, dass der Runner
+	# danach "disabled" war und nach dem Neustart gar nicht mehr existierte.
+	if ! systemctl is-enabled --quiet "$CHIMERA_RUNNER_SOCKETUNIT" 2>/dev/null || \
+	   ! systemctl is-active --quiet "$CHIMERA_RUNNER_SOCKETUNIT" 2>/dev/null; then
+		systemctl enable --now "$CHIMERA_RUNNER_SOCKETUNIT" >/dev/null 2>&1 || {
+			err "systemctl enable --now $CHIMERA_RUNNER_SOCKETUNIT schlug fehl."
+			return 2; }
+		manifest_has dienst "$CHIMERA_RUNNER_SOCKETUNIT" || \
+			manifest_record dienst "$CHIMERA_RUNNER_SOCKETUNIT" aktiviert
+		info "Befehlslaeufer-Socket aktiviert: $CHIMERA_RUNNER_SOCKETUNIT"
 	fi
 	log ""
 
