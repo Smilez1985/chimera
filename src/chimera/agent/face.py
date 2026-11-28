@@ -102,6 +102,17 @@ class Face:
         self.state = state
         self.ablage = ablage
         self._last_state: str | None = None
+        #: Ein Zustand, der waehrend eines laufenden Ausdrucks aquiess und
+        #: nach dessen Ende nachgeholt wird. Ohne ihn ginge er verloren: der
+        #: Dienst meldet "denkt" je Runde, nicht je Sekunde (am Pi 28.11.).
+        self._wartender_zustand: str | None = None
+        #: Was der Agent GERADE tut ("denkt", "arbeitet", ...). Ein Zustand ist
+        #: eine Behauptung ueber die Gegenwart, kein Ausdruck auf Zeit: er gilt,
+        #: bis er durch den naechsten ersetzt oder mit "wartet" zurueckgenommen
+        #: wird. Alles andere (set_face, Filler, Ablauf) hat sich danach zu
+        #: richten -- sonst zeigt das Gesicht nicht, was los ist (smilez,
+        #: 28.11.2026: "das Versprechen der readme ist ein ehrliches Gesicht").
+        self._zustand: str | None = None
         #: Der Ausdruck, den der **Agent** zuletzt bewusst gesetzt hat
         #: (DESIGN, Regel „Sprechgesicht" 6). `wartet` kehrt dorthin zurück,
         #: statt auf IDLE — sonst radiert jeder Turn das Gesicht aus.
@@ -148,6 +159,10 @@ class Face:
           herein, bricht der Filler ab (W1 A). Vorher blieb `JOINT` 13 s
           lang stehen, obwohl der Agent längst dachte — am 25.11. gemessen.
         """
+        if self.zustand_aktiv:
+            # Zufall hat gegen die Gegenwart nichts zu bestellen.
+            log.debug("Filler %r uebersprungen: Zustand %r laeuft", name, self._zustand)
+            return {}
         mood = self._resolve(name)
         vorher = self.state.mood
         sekunden = self._dauer_von(mood, dauer)
@@ -170,14 +185,18 @@ class Face:
         ein zufällig gesetzter Ausdruck als Ruhegesicht stehen — genau der
         Befund vom 25.11.
         """
+        zustand_zeigt = self._zustand_zeigt()
         self._filler = False
         self._haelt_bis = 0.0
-        self._last_state = ""
+        if not zustand_zeigt:
+            self._last_state = ""
         self.state.mood_bis = None
         self.state.mood_ablauf = None
         self.state.mood_zurueck = None
+        # Derselbe Grund wie in `_ablauf`: ein endender Filler darf einen
+        # laufenden Zustand nicht ueberholen (am Pi 28.11. gesehen).
         ruhe = self._ruhemood()
-        if ruhe is not None:
+        if ruhe is not None and not zustand_zeigt:
             self.state.set_mood(ruhe)
 
     def _filler_beenden(self) -> None:
@@ -208,6 +227,14 @@ class Face:
         """
         mood = self._resolve(name)
         vorher = self.state.mood
+        if self.zustand_aktiv:
+            # Der Agent setzt ein Gesicht, waehrend er denkt oder arbeitet.
+            # Der Zustand ist die Wahrheit ueber die Gegenwart; der Wunsch
+            # wird gemerkt und kommt nach dem Zustand (siehe `_ruhegesicht`).
+            self._agent_mood = str(mood.get("name") or "")
+            log.debug("Zustand %r laeuft -- Ausdruck %r gemerkt", self._zustand,
+                      self._agent_mood)
+            return mood
         self.state.set_mood(mood, hard=hard)
         # Der Agent hat hier bewusst gewählt — das ist der Ausdruck, zu dem
         # `wartet` zurückkehrt (Regel „Sprechgesicht" 6).
@@ -261,6 +288,17 @@ class Face:
             return max(wert, eigene)
         return wert
 
+    def _zustand_zeigt(self) -> bool:
+        """Zeigt das Gesicht gerade einen Zustand (und nicht das Ruhegesicht)?
+
+        Gebraucht, wenn ein Ausdruck mit Dauer ablaeuft: Der Ablauf gehoert
+        dem Ausdruck, nicht dem Zustand. Am Pi gemessen (28.11.2026): der
+        Agent dachte (THINKING), waehrend ein frueherer Ausdruck ablief --
+        danach stand IDLE auf dem Panel, bis zur naechsten Runde. Die
+        Reihenfolge war falsch: der Ablauf ueberholte den Zustand.
+        """
+        return self.zustand_aktiv
+
     def _ablauf(self, zurueck: dict | None = None) -> None:
         """Ein Ausdruck mit fester Dauer ist vorbei (gerufen vom Renderer).
 
@@ -291,12 +329,23 @@ class Face:
         else:
             self._agent_mood = ""
             zurueck_mood = self._ruhemood()
+        zustand_zeigt = self._zustand_zeigt()
+        nachholen = self._wartender_zustand
+        self._wartender_zustand = None
         self._haelt_bis = 0.0
-        self._last_state = ""
+        if not zustand_zeigt:
+            self._last_state = ""
         self.state.mood_bis = None
         self.state.mood_ablauf = None
         self.state.mood_zurueck = None
-        if zurueck_mood is not None:
+        # Reihenfolge: erst der Zustand, der waehrend des Ausdrucks warten
+        # musste; dann ein laufender Zustand (der gewinnt ohnehin); zuletzt
+        # das Ruhegesicht.
+        if nachholen:
+            self._last_state = ""
+            self.show_state(nachholen)
+            return
+        if zurueck_mood is not None and not zustand_zeigt:
             self.state.set_mood(zurueck_mood)
 
     def _ruhemood(self) -> dict | None:
@@ -350,8 +399,10 @@ class Face:
         ist das **Agentengesicht**, nicht IDLE. Sonst wäre jedes `set_face`
         am Turn-Ende vergessen — genau das war am Display zu sehen.
         """
-        if what == self._last_state:
-            return
+        # Kein Merker-Vergleich mehr: das Gesicht prueft, was WIRKLICH auf dem
+        # Panel steht, und setzt nach, wenn es nicht stimmt. Ein Merker kann
+        # veralten, das Panel nicht.
+        self._zustand = None if what == "wartet" else what
         if what != "wartet":
             # Ein Zustand hat Vorrang vor dem Zufall (smilez, 25.11.2026:
             # „system überschreibt filler"). Der Filler wird abgebrochen,
@@ -372,6 +423,7 @@ class Face:
                     else f"{self._haelt_bis - self._uhr():.1f} s")
             log.debug("Zustand %r wartet: Ausdruck %r hält noch (%s)",
                       what, self._agent_mood, rest)
+            self._wartender_zustand = what
             return
         self._last_state = what
 
@@ -381,10 +433,19 @@ class Face:
         for candidate in STATE_MOODS.get(what, ()):
             mood = self.moods.find(candidate)
             if mood is not None:
+                if (self.state.mood is not None
+                        and self.state.mood_name == candidate
+                        and not self._haelt()):
+                    return                      # steht schon — nichts zu tun
                 self.state.set_mood(self.moods.get(candidate),
                                     hard=(what in HARD_STATES))
                 return
         log.debug("Kein Ausdruck für Zustand %r", what)
+
+    @property
+    def zustand_aktiv(self) -> bool:
+        """Laeuft gerade ein Zustand? (Fuer alle Setzer ausser `show_state`.)"""
+        return bool(self._zustand) and self._zustand != "wartet"
 
     @property
     def laeuft(self) -> bool:

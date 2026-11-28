@@ -166,9 +166,15 @@ pruefe((st.mood or {}).get("name") in ("THINKING", "CURIOUS"), True,
        "Zustand überschreibt den Filler")
 pruefe(f._filler, False, "Filler ist beendet")
 
+# Seit 28.11.2026 hat ein laufender Zustand Vorrang: ein Filler kommt gar
+# nicht erst durch (smilez: "idle soll nur ein fueller zwischen den Phasen
+# sein"). Danach nimmt `wartet` den Zustand zurueck.
 f.set_filler("COFFEE")
-f._filler_ablauf()
-pruefe((st.mood or {}).get("name"), "IDLE", "nach dem Filler wieder IDLE")
+pruefe((st.mood or {}).get("name"), "THINKING",
+       "kein Filler, solange der Zustand laeuft")
+pruefe(f.zustand_aktiv, True, "der Zustand gilt weiter")
+f.show_state("wartet")
+pruefe((st.mood or {}).get("name"), "IDLE", "nach dem Zustand wieder IDLE")
 
 print("=== Der Denk-Ausdruck hat Vorrang vor dem Zufall ===")
 st2 = State()
