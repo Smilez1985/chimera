@@ -122,7 +122,10 @@ ProtectSystem=strict
 # /home bleibt unsichtbar; nur der Arbeitsbaum fuer git wird hereingehaengt
 # (gemessen 27.11. beim Ausfuehrer: mit ProtectHome=yes kommt der Bind nicht an).
 ProtectHome=tmpfs
-BindPaths=$CHIMERA_DATA/arbeit/repo
+# Das fuehrende "-" ist Pflicht: fehlt der Ordner (vor dem ersten Klon),
+# scheitert sonst der GANZE Dienst am Namespace (status=226/NAMESPACE) --
+# am Pi passiert, 28.11. 04:44.
+BindPaths=-$CHIMERA_DATA/arbeit/repo
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
