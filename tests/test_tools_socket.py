@@ -73,7 +73,10 @@ def struktur():
                 verboten.append(f"…{f.attr}(…)")
     check("kein Programmstart in tools.py", verboten, [])
 
-    # Die vier Werkzeuge müssen über den Ausführer gehen.
+    # Seit 28.11.2026 geht nur noch `run_command` über den Ausführer: Dateien
+    # lesen/schreiben/listen braucht kein Privileg und gehoert zum Agenten
+    # (smilez: "der Chat / das llm sollte nie im sohelper laufen").
+    fuer = {"run_command"}
     rufe = set()
     for knoten in ast.walk(baum):
         if isinstance(knoten, ast.FunctionDef) and knoten.name in {"_" + w for w in fuer}:
@@ -163,29 +166,28 @@ def erfunden():
               "Abgelehnt: 'sudo' ist gesperrt.")
         s.schliessen()
 
-        # Die Felder heißen so, wie der Ausführer sie erwartet.
-        for werkzeug, args, op in (
-            ("read_file", {"path": "a.txt"}, "read"),
-            ("write_file", {"path": "a.txt", "content": "x"}, "write"),
-            ("list_dir", {}, "list"),
+        # Seit 28.11.2026 gehen die Dateiwerkzeuge NICHT mehr ueber den Draht:
+        # sie arbeiten im Dienst (smilez: "der Chat / das llm sollte nie im
+        # sohelper laufen"). Der Ausfuehrer darf dabei gar nichts sehen.
+        for werkzeug, args in (
+            ("read_file", {"path": "a.txt"}),
+            ("write_file", {"path": "a.txt", "content": "x"}),
+            ("list_dir", {}),
         ):
             s = Erfundener({"ok": True, "text": "-"})
             tb = Toolbox(td, ausfuehrer=Ausfuehrer(s.pfad))
             tb.call(werkzeug, args)
-            check(f"{werkzeug}: op ist '{op}'", (s.anfrage or {}).get("op"), op)
+            check(f"{werkzeug}: geht NICHT ueber den Ausfuehrer",
+                  s.anfrage, None)
             s.schliessen()
 
-        # `content` heißt über den Draht `inhalt`.
-        s = Erfundener({"ok": True, "text": "-"})
-        tb = Toolbox(td, ausfuehrer=Ausfuehrer(s.pfad))
-        tb.call("write_file", {"path": "a.txt", "content": "hallo"})
-        check("write_file: Feld heißt 'inhalt'", (s.anfrage or {}).get("inhalt"), "hallo")
-        s.schliessen()
-
         # Kaputte Antwort ist ein benannter Fehler, kein stilles Nichts.
+        # Geprueft an run_command -- die Dateiwerkzeuge laufen seit 28.11.
+        # nicht mehr ueber den Draht (smilez: der Chat gehoert nicht in den
+        # Sicherheitshelfer).
         s = Erfundener(b"kein json\n")
         tb = Toolbox(td, ausfuehrer=Ausfuehrer(s.pfad))
-        aus = tb.call("read_file", {"path": "a.txt"})
+        aus = tb.call("run_command", {"command": "ls"})
         ok("unlesbare Antwort benannt") if "nicht erreichbar" in aus else bad(f"unlesbar: {aus[:80]}")
         s.schliessen()
 
@@ -315,8 +317,9 @@ def echt():
             and text.startswith("Abgelehnt") else bad(f"ohne Gateway lief etwas: {text}")
         ok("und der Grund wird genannt") if "nicht erreichbar" in text \
             else bad(f"Grund fehlt: {text}")
-        # Lesen und Schreiben hängen nicht an der Freigabe (kein Kommandostart).
-        ok("lesen geht weiter") if "Keine Datei" in tb2.call("read_file", {"path": "x"}) \
+        # Lesen und Schreiben haengen an gar keinem Dienst mehr: sie laufen im
+        # Agenten selbst (28.11.2026).
+        ok("lesen geht weiter") if tb2.call("read_file", {"path": "x"}).startswith("Abgelehnt") \
             else bad("read_file kaputt")
     finally:
         p2.terminate()

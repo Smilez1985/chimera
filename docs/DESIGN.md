@@ -6021,10 +6021,14 @@ kann die Prüfung auslassen.
    einem eigenen Prozess (`chimera-sohelper`). Der Agent schickt
    den Wunsch und bekommt das Ergebnis; er startet nichts mehr, was das
    Modell gewählt hat.
-3. **Was umzieht:** `run_command`, `read_file`, `write_file`, `list_dir` —
-   also alles, was heute über `check_command` und `safe_path` läuft. Nur die
-   Befehle umzuziehen wäre die halbe Trennung. `set_face` bleibt im Dienst
-   (Anzeige, kein Programmstart).
+3. **Was umzieht:** `run_command` — der Programmstart, den das Modell wählt.
+   **Geändert am 28.11.2026** (Entscheidung des Nutzers: *der Chat/das LLM
+   läuft nie im Sicherheitshelfer*): `read_file`, `write_file` und `list_dir`
+   bleiben im **Dienst**. Sie starten nichts und brauchen kein Privileg; sie
+   gehören zum Agenten wie sein Gedächtnis. Vorher zogen sie mit um — damit
+   lief der halbe Chat im Ausführer, und `read_file` konnte lesen, was der
+   Ausführer besitzt (die SSH-Schlüssel). `safe_path` prüft weiter, nur eben
+   im Dienst. `set_face` bleibt dort ohnehin (Anzeige, kein Programmstart).
 4. **Was bleibt:** `preflight` (Argumente reparieren und gegen die
    Beschreibung prüfen) und `loopguard` (Schleifen erkennen) bleiben in der
    Agentenschleife — sie beurteilen das Verhalten des Modells, nicht ein
