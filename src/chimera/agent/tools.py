@@ -465,6 +465,25 @@ class Toolbox:
             teile.append(f"Nummer {a['nummer']}: {a.get('url', '')}")
         return "\n".join(t for t in teile if t)
 
+    def _prozess_beenden(self, ziel: str, frist_s: int = 5) -> str:
+        """Einen Prozess beenden: SIGTERM, dann SIGKILL nach der Frist.
+
+        Derselbe Weg wie beim Pausieren — Freigabe je Ziel, Name aus
+        `/proc/<pid>/comm`, Ausnahmen im Ausführer. Der Unterschied ist die
+        Wirkung: danach läuft er nicht mehr. Deshalb **erst SIGTERM** und die
+        Frist abwarten; SIGKILL nur, wenn er dann noch lebt (DESIGN: kein
+        `kill -9` auf Verdacht).
+        """
+        ziel = str(ziel or "").strip()
+        if not ziel.startswith("pid:"):
+            return ("Abgelehnt: 'ziel' muss die Form 'pid:NNN' haben "
+                    f"(bekam {ziel!r}).")
+        try:
+            frist = max(1, min(30, int(frist_s)))
+        except (TypeError, ValueError):
+            frist = 5
+        return self._frage("beenden", ziel=ziel, frist_s=frist)
+
     def _prozess_pausieren(self, ziel: str, fortsetzen: bool = False) -> str:
         """Einen fremden Prozess anhalten (SIGSTOP) oder weiterlaufen lassen.
 
@@ -562,6 +581,16 @@ class Toolbox:
              "notiz": "optional: wozu der Host gut ist"},
             ("host", "adresse", "nutzer"),
         ), self._ssh_vorschlag)
+
+        self.add(ToolSpec(
+            "prozess_beenden",
+            "Einen Prozess beenden: erst SIGTERM, nach der Frist SIGKILL. Nur "
+            "nach Freigabe je Ziel; PID 1, chimera*, systemd* und Kernel-Threads "
+            "sind ausgenommen. Für 'pausieren' gibt es ein eigenes Werkzeug.",
+            {"ziel": "Prozess als 'pid:NNN'",
+             "frist_s": "optional: Sekunden zwischen SIGTERM und SIGKILL (1-30, Vorgabe 5)"},
+            ("ziel",),
+        ), self._prozess_beenden)
 
         self.add(ToolSpec(
             "repository",

@@ -53,6 +53,24 @@ struct Einstellung {
 /// Dieselben Ausnahmen wie `tor::speicherwacht::darf_pausieren` -- der
 /// Ausfuehrer hat kein tor-Crate zur Hand, und die Regel ist zu wichtig, um sie
 /// nur an einer Stelle zu haben, die der Ausfuehrer nicht sieht.
+
+/// Lebt der Prozess noch? **Ein Zombie zaehlt als tot** -- er hat noch einen
+/// `/proc`-Eintrag, ist aber beendet und wartet nur auf `wait()` des
+/// Elternteils. Am Pi gemessen (28.11.): ohne diese Unterscheidung meldete
+/// `beenden` "lebt nach SIGTERM und SIGKILL noch", obwohl das Kind laengst
+/// tot war.
+fn lebt_noch(pid: u32) -> bool {
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return false;
+    };
+    // Format: "pid (comm) STATE ..." -- comm kann Leerzeichen enthalten,
+    // deshalb ab der letzten schliessenden Klammer lesen.
+    let Some(rest) = stat.rsplit_once(") ").map(|(_, r)| r) else {
+        return false;
+    };
+    !rest.starts_with('Z') && !rest.starts_with('X')
+}
+
 fn chimera_wacht_pruefen(pid: u32, name: &str) -> Result<(), String> {
     if pid <= 1 {
         return Err(format!("PID {pid} ist der Init -- ein pausiertes System ist tot"));
@@ -430,6 +448,62 @@ fn bearbeite(
                 }
             };
             aufnahme_ausfuehren(&aufnahme, &passwort, arbeit, fd, grenzen)
+        }
+        // Prozess beenden -- die zweite invasive Handlung (DESIGN, Regel
+        // "Speicherwacht": "pausieren, beenden oder nichts"). Reihenfolge wie
+        // beim Pausieren: Freigabe, Name, Ausnahmen, dann **erst SIGTERM**,
+        // und nur wenn er nach der Frist noch lebt, SIGKILL. Kein kill -9 auf
+        // Verdacht.
+        "beenden" => {
+            let Some(ziel) = wert.get("ziel").and_then(Value::as_str) else {
+                return antwort_fehler("ziel_fehlt", "beenden braucht ein Feld \"ziel\" (pid:NNN).");
+            };
+            let Some(pid) = ziel.strip_prefix("pid:").and_then(|t| t.trim().parse::<u32>().ok()) else {
+                return antwort_fehler("ziel_ungueltig", &format!("{ziel:?} ist nicht 'pid:NNN'"));
+            };
+            match freigabe_fragen(tor, "prozess_beenden", ziel) {
+                Ok(a) if a.get("erlaubt").and_then(Value::as_bool) == Some(true) => {}
+                Ok(_) => return antwort_fehler("nicht_freigegeben",
+                    "prozess_beenden ist fuer dieses Ziel nicht freigegeben -- es wird nichts getan."),
+                Err(f) => return antwort_fehler("freigabe_nicht_lesbar", &f),
+            }
+            let name = std::fs::read_to_string(format!("/proc/{pid}/comm"))
+                .map(|t| t.trim().to_string()).unwrap_or_default();
+            if name.is_empty() {
+                return antwort_fehler("prozess_weg", &format!("PID {pid} gibt es nicht (kein /proc/{pid}/comm)"));
+            }
+            if let Err(grund) = chimera_wacht_pruefen(pid, &name) {
+                return antwort_fehler("ausgenommen", &grund);
+            }
+            // Frist: Vorgabe 5 s, hart begrenzt -- ein Modell soll nicht
+            // entscheiden koennen, dass 10 Minuten gewartet wird.
+            let frist = wert.get("frist_s").and_then(Value::as_u64).unwrap_or(5).min(30);
+            let _ = std::process::Command::new("kill").arg("-TERM").arg(pid.to_string()).status();
+            let start = std::time::Instant::now();
+            let mut noch_da = true;
+            while start.elapsed().as_secs() < frist {
+                if !lebt_noch(pid) {
+                    noch_da = false;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            if noch_da {
+                // Erst jetzt, und nur fuer diesen Prozess.
+                let _ = std::process::Command::new("kill").arg("-KILL").arg(pid.to_string()).status();
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            let weg = !lebt_noch(pid);
+            antwort_ok(json!({
+                "text": if weg && noch_da {
+                    format!("beendet (SIGTERM, dann SIGKILL nach {frist} s) fuer {name} (PID {pid})")
+                } else if weg {
+                    format!("beendet (SIGTERM, nach {frist} s Frist nicht mehr noetig) fuer {name} (PID {pid})")
+                } else {
+                    format!("nicht beendet: {name} (PID {pid}) lebt nach SIGTERM und SIGKILL noch")
+                },
+                "pid": pid, "name": name, "weg": weg, "eskaliert": noch_da,
+            }))
         }
         "_ende" => antwort_ok(json!({"text": ""})),
         "_zu_lang" => antwort_fehler("zu_lang", "Die Anfrage ist laenger als erlaubt."),
