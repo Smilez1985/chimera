@@ -16,7 +16,10 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const quelle = process.env.CHIMERA_TELEGRAM_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/telegram/telegram.js");
+  // Seit 27.11.2026 liegt der Telegram-Abschnitt im Reiter
+  // "Schluesselverwaltung" (schluessel/schluessel.js) -- dieselbe Klasse,
+  // andere Datei.
+  || path.resolve(hier, "../../rust/crates/tor/web/module/schluessel/schluessel.js");
 
 let klasse = null;
 globalThis.HTMLElement = class { attachShadow() { return {}; } };
