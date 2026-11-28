@@ -27,6 +27,7 @@ mod telegram;
 mod telegram_einstellung;
 mod github_einstellung;
 mod github_git;
+mod speicherlage;
 mod verbrauch;
 mod wahl;
 mod web;

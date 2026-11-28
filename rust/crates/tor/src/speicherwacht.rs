@@ -465,8 +465,45 @@ pub fn starten(pfade: crate::daten::Pfade) {
                 "Speicherwacht aktiv (Takt {TAKT_S} s, Schwelle {schwelle} MB, Sicherung nach {ZIEL})"));
             let mut letzter: Option<u32> = None;
             let mut letzte_sicherung: Option<std::time::Instant> = None;
+            // Die Lage wird bei JEDER Runde gemessen (29.11.2026): MemAvailable
+            // gegen MemTotal, PSI (falls vorhanden), Direct-Reclaim-Zaehler.
+            // Gemeldet wird nur ein WECHSEL der Stufe -- sonst schriebe der
+            // Faden alle 30 s dieselbe Zeile.
+            let schwellen = crate::speicherlage::Schwellen::aus_umgebung();
+            let mut lage_vorher: Option<crate::speicherlage::Zaehler> = None;
+            let mut stufe_vorher: Option<crate::speicherlage::Stufe> = None;
             loop {
                 let mb = verfuegbar_mb(Path::new("/proc/meminfo"));
+                let lage = crate::speicherlage::messen_von(
+                    (
+                        Path::new("/proc/meminfo"),
+                        Path::new("/proc/pressure/memory"),
+                        Path::new("/proc/vmstat"),
+                    ),
+                    lage_vorher,
+                    &schwellen,
+                );
+                if Some(lage.stufe) != stufe_vorher {
+                    let st = match lage.stufe {
+                        crate::speicherlage::Stufe::Ruhig => Stufe::Info,
+                        crate::speicherlage::Stufe::Vorsicht => Stufe::Info,
+                        crate::speicherlage::Stufe::Knapp => Stufe::Warnung,
+                        crate::speicherlage::Stufe::Unmittelbar => Stufe::Fehler,
+                    };
+                    melden(
+                        st,
+                        &format!(
+                            "Speicherlage: {} ({:.1} % verfuegbar, {} kB von {} kB)",
+                            lage.stufe.name(),
+                            lage.prozent(),
+                            lage.verfuegbar_kb,
+                            lage.total_kb
+                        ),
+                    );
+                    melden(st, &format!("Speicherlage: Grund {}", lage.grund));
+                    stufe_vorher = Some(lage.stufe);
+                }
+                lage_vorher = Some(lage.zaehler);
                 let sichern_ja = letzte_sicherung
                     .map(|t: std::time::Instant| t.elapsed().as_secs() >= 600)
                     .unwrap_or(true);
