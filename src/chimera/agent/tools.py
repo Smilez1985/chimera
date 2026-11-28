@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .preflight import ToolSpec
-from .safety import Limits, Rejected, clip
+from .safety import Limits, Rejected, clip, safe_path
 from .sohelper import Ausfuehrer, AusfuehrerFehler
 
 log = logging.getLogger(__name__)
@@ -725,13 +725,62 @@ class Toolbox:
         return self._frage("run", command=command)
 
     def _read_file(self, path: str) -> str:
-        return self._frage("read", path=path)
+        """Eine Datei im Arbeitsordner lesen -- **im Dienst**, nicht im Helfer.
+
+        Entscheidung des Nutzers (28.11.2026): "der Chat / das llm sollte nie im
+        sohelper laufen". Der Ausführer ist eine Sicherheitsinstanz fuer
+        Befehle und Schluessel; Dateien lesen und schreiben braucht kein
+        Privileg und gehoert zum Agenten selbst. `safe_path` nagelt den Pfad
+        auf `self.root` fest -- dieselbe Pruefung wie bisher, nur hier.
+        """
+        return self._lesen(path)
 
     def _write_file(self, path: str, content: str) -> str:
-        return self._frage("write", path=path, inhalt=content)
+        return self._schreiben(path, content)
 
     def _list_dir(self, path: str = "") -> str:
-        return self._frage("list", path=path)
+        return self._auflisten(path)
+
+    # --- Dateien: hier, ohne Umweg ueber den Ausfuehrer -------------------
+
+    def _lesen(self, path: str) -> str:
+        try:
+            voll = safe_path(path, self.root, self.limits)
+        except Rejected as exc:
+            return f"Abgelehnt: {exc}"
+        if not voll.is_file():
+            return f"Abgelehnt: {path!r} ist keine Datei."
+        try:
+            return voll.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return f"Abgelehnt: {path!r} nicht lesbar ({exc})"
+
+    def _schreiben(self, path: str, content: str) -> str:
+        try:
+            voll = safe_path(path, self.root, self.limits, for_write=True)
+        except Rejected as exc:
+            return f"Abgelehnt: {exc}"
+        try:
+            voll.parent.mkdir(parents=True, exist_ok=True)
+            voll.write_text(str(content), encoding="utf-8")
+            return f"Geschrieben: {path} ({len(str(content).encode('utf-8'))} Bytes)"
+        except OSError as exc:
+            return f"Abgelehnt: {path!r} nicht schreibbar ({exc})"
+
+    def _auflisten(self, path: str = "") -> str:
+        try:
+            voll = safe_path(path or ".", self.root, self.limits)
+        except Rejected as exc:
+            return f"Abgelehnt: {exc}"
+        if not voll.is_dir():
+            return f"Abgelehnt: {path!r} ist kein Verzeichnis."
+        try:
+            eintraege = sorted(voll.iterdir(), key=lambda x: x.name)
+        except OSError as exc:
+            return f"Abgelehnt: {path!r} nicht lesbar ({exc})"
+        if not eintraege:
+            return "(leer)"
+        return "\n".join(f"{e.name}/" if e.is_dir() else e.name for e in eintraege)
 
     def _moods(self, suche: str = "") -> str:
         """Welche Ausdruecke gibt es? Dieselbe Bibliothek, die `set_face` nutzt.

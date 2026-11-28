@@ -157,18 +157,19 @@ with tempfile.TemporaryDirectory() as td:
     tb = Toolbox(td, ausfuehrer=Ausfuehrer(Path(td) / "gibt-es-nicht.sock"))
     check("Werkzeuge da", "run_command" in tb.names(), True)
     check("Schemas vollständig", len(tb.schemas()), len(tb.names()))
-    for werkzeug, args in (
-        ("run_command", {"command": "ls"}),
-        ("read_file", {"path": "a.txt"}),
-        ("write_file", {"path": "a.txt", "content": "x"}),
-        ("list_dir", {}),
-    ):
-        aus = tb.call(werkzeug, args)
-        ok(f"{werkzeug}: ohne Ausführer nichts getan") \
-            if "nicht erreichbar" in aus and "nichts ausgeführt" in aus \
-            else bad(f"{werkzeug}: {aus[:80]}")
-    check("ohne Ausführer keine Datei geschrieben",
-          any(Path(td).iterdir()), False)
+    # run_command braucht den Ausführer (er führt aus, was das Modell wählt).
+    aus = tb.call("run_command", {"command": "ls"})
+    ok("run_command: ohne Ausführer nichts getan") \
+        if "nicht erreichbar" in aus and "nichts ausgeführt" in aus \
+        else bad(f"run_command: {aus[:80]}")
+    # Dateiwerkzeuge laufen seit 28.11.2026 im Dienst selbst -- ohne Ausführer.
+    check("write_file ohne Ausführer", tb.call("write_file", {"path": "a.txt", "content": "x"}),
+          "Geschrieben: a.txt (1 Bytes)")
+    check("read_file ohne Ausführer", tb.call("read_file", {"path": "a.txt"}), "x")
+    check("list_dir ohne Ausführer", tb.call("list_dir", {}), "a.txt")
+    check("Datei liegt im Arbeitsordner", (Path(td) / "a.txt").is_file(), True)
+    check("kein Ausweg aus dem Ordner",
+          tb.call("read_file", {"path": "../etc/passwd"}).startswith("Abgelehnt:"), True)
     ok("unbekanntes Werkzeug gemeldet") if "gibt es nicht" in tb.call("quatsch", {}) \
         else bad("stillschweigend")
 
@@ -570,8 +571,9 @@ with tempfile.TemporaryDirectory() as td:
     werkzeuge = [m for m in verlauf if m["role"] == "tool"]
     check("zwei Aufrufe protokolliert", len(werkzeuge), 2)
     check("Ergebnis nennt das Werkzeug", werkzeuge[0]["tool_name"], "list_dir")
-    check("ohne Ausfuehrer wird nichts getan, aber gesagt",
-          "nicht erreichbar" in werkzeuge[0]["content"], True)
+    # Das erste Werkzeug ist list_dir -- es arbeitet seit 28.11. im Dienst.
+    check("list_dir arbeitet ohne Ausfuehrer",
+          "Ausführer" not in werkzeuge[0]["content"], True)
     check("unbekanntes Werkzeug als Fehlertext",
           "gibt es nicht" in werkzeuge[1]["content"], True)
     check("Werkzeugaufrufe mitgezaehlt", res.tool_calls, 2)
