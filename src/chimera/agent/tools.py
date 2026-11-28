@@ -145,8 +145,15 @@ class Toolbox:
 
     def __init__(self, root: Path | str, limits: Limits | None = None,
                  *, face=None, ausfuehrer: Ausfuehrer | None = None,
-                 runner: Ausfuehrer | None = None, ablage=None):
+                 runner: Ausfuehrer | None = None, ablage=None,
+                 heim: Path | str | None = None,
+                 schreibbar: tuple[str, ...] = ("arbeit", "gedaechtnis", "skills")):
         self.root = Path(root).resolve()
+        # Lesen darf er sein ganzes Zuhause (Arbeitsordner, Gedaechtnis,
+        # Skills) -- schreiben nur in die drei Baeume, die ihm gehoeren.
+        # Befehle laufen weiter im Arbeitsordner (siehe Runner-Unit).
+        self.heim = Path(heim).resolve() if heim else self.root
+        self.schreibbar = tuple(schreibbar)
         self.limits = limits or Limits()
         self.face = face          # optional: Zustand fürs Gesicht
         # Das Sitzungsprotokoll — nur zum **Nachlesen** (Werkzeug nachlesen).
@@ -760,7 +767,7 @@ class Toolbox:
 
     def _lesen(self, path: str) -> str:
         try:
-            voll = safe_path(path, self.root, self.limits)
+            voll = safe_path(path, self.heim, self.limits)
         except Rejected as exc:
             return f"Abgelehnt: {exc}"
         if not voll.is_file():
@@ -772,9 +779,19 @@ class Toolbox:
 
     def _schreiben(self, path: str, content: str) -> str:
         try:
-            voll = safe_path(path, self.root, self.limits, for_write=True)
+            voll = safe_path(path, self.heim, self.limits, for_write=True)
         except Rejected as exc:
             return f"Abgelehnt: {exc}"
+        # Geschrieben wird nur in seine Baeume: Arbeitsordner, Gedaechtnis,
+        # Skills. Sitzungsablage und Einstellungen bleiben tabu -- sie gehoeren
+        # dem Dienst, nicht dem Modell (DESIGN, Regel "Dateiwerkzeuge").
+        # Eine eigene Wurzel ohne Zuhause (Tests, Tueren ohne Dienst) behaelt
+        # das alte Verhalten: der uebergebene Ordner IST der Arbeitsordner.
+        if self.heim != self.root and not any(
+                voll == self.heim / b or (self.heim / b) in voll.parents
+                for b in self.schreibbar):
+            return (f"Abgelehnt: {path!r} liegt ausserhalb der schreibbaren "
+                    f"Baeume ({', '.join(self.schreibbar)}).")
         try:
             voll.parent.mkdir(parents=True, exist_ok=True)
             voll.write_text(str(content), encoding="utf-8")
@@ -784,7 +801,7 @@ class Toolbox:
 
     def _auflisten(self, path: str = "") -> str:
         try:
-            voll = safe_path(path or ".", self.root, self.limits)
+            voll = safe_path(path or ".", self.heim, self.limits)
         except Rejected as exc:
             return f"Abgelehnt: {exc}"
         if not voll.is_dir():

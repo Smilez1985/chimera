@@ -896,7 +896,9 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     # Die Ablage vor der Toolbox: ``nachlesen`` braucht sie (DESIGN 8d).
     from .ablage import Ablage, Verlauf
     ablage = Ablage(root / "sitzungen-ablage")
-    toolbox = Toolbox(work, face=face, ablage=ablage)
+    # Wurzel ist das Zuhause (Lesen: Arbeitsordner, Gedaechtnis, Skills);
+    # Befehle laufen weiter im Arbeitsordner.
+    toolbox = Toolbox(work, face=face, ablage=ablage, heim=root)
 
     memory = Memory(root / "gedaechtnis")
     install_memory(toolbox, memory)

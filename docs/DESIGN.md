@@ -2932,6 +2932,46 @@ stehen in `wahl.json` unter `suche.quellen` als Liste, in dieser Reihenfolge:
 - **Quellen werden gezeigt:** Telegram und Web hängen die URLs an die
   Antwort.
 
+### Regel „Drei Rollen" — Netz, Ausführen und Schlüssel liegen bei drei Prozessen (28.11.2026)
+
+**Der Befund kam vom Agenten selbst** (im Chat, nach dem Umbau vom selben Tag):
+*„Vorher war ich der Ausführer, jetzt bin ich der Dienst. … Wenn das Ziel war,
+dass der Agent auch nicht am Runner vorbei kann, dann noch nicht."* Er hatte
+recht: Der Befehlsläufer lief unter **derselben Kennung** wie der Chat
+(`chimera`), also war „wer ausführt" und „wer denkt" derselbe Nutzer.
+
+**Die Regel.** Drei Eigenschaften, die sich gegenseitig ausschließen — keine
+Kennung hat zwei davon:
+
+| Rolle | Kennung | hat | hat nicht |
+|---|---|---|---|
+| **Denken und Dateien** | `chimera` | Chat, Gedächtnis, Arbeitsordner | Netz, Befehlsstart, Schlüssel |
+| **Ausführen** | `chimera-run` | `run`, `pausieren`, `beenden` | Netz, Schlüssel |
+| **Netz** | `chimera-tor` | Netz, Token, feste Werkzeuge (`web_*`, `repository`) | Befehlsstart, Schlüssel |
+| **Schlüssel** | `chimera-sohelper` | SSH-Schlüssel, festes `ssh` | Netz, Befehlsstart |
+
+**„Ausführen" heißt: starten, was das Modell gewählt hat** (`run_command`).
+Ein **fest gebautes** Kommando ist kein Ausführen in diesem Sinn: `ssh` mit
+seinem festen argv und `git` mit seinem festen argv bauen wir im Code, das
+Modell liefert nur Ziele. Deshalb darf der Schlüsselhalter `ssh` starten und
+das Gateway `git` — ohne dass die Trennung fällt.
+
+**Warum der Läufer eine eigene Kennung braucht.** Solange er `chimera` ist,
+kann der Agent (dieselbe Kennung) alles, was der Läufer darf: den Socket
+direkt ansprechen, Prozesse signalisieren. Getrennt bleibt nur der Weg über
+den Socket — und der prüft.
+
+**Was daraus folgt, und was gemessen ist:**
+
+- `kill` auf fremde Prozesse braucht dieselbe Kennung oder `CAP_KILL`. Die
+  Ziele des Wächters sind **Befehle des Agenten** — die laufen als
+  `chimera-run` und sind damit für den Läufer erreichbar. `chimera*` ist
+  ohnehin ausgenommen (Regel „Speicherwacht").
+- Der Arbeitsordner gehört `chimera`, die Gruppe `chimera` hat 770 — der
+  Läufer kommt über die Zusatzgruppe hinein, nicht über root.
+- Der Runner-Socket ist `0660 chimera-run:chimera`: der Agent darf fragen,
+  mehr nicht.
+
 ### Architekturregel „Aufrufe, nicht Text“ — das Gateway trägt Werkzeuge, der Ausführer führt sie aus
 
 **Entschieden (smilez, 12.11.2026):** Native Tool-Calls werden gebaut. Das

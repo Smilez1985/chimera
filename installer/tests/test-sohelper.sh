@@ -179,17 +179,17 @@ D="$R/$DIENST"
 zeile "Dienst: eigener Nutzer" "$D" "User=chimera-sohelper"
 hat "Dienst: keine zusaetzlichen Gruppen" "$D" "Group=chimera-sohelper"
 hat "Dienst: erreicht den Gateway-Socket ueber die Gruppe" "$D" "SupplementaryGroups=chimera"
-# Seit 27.11.2026 zwei Verzeichnisse: der Arbeitsordner des Agenten und der
-# Schluesselordner des Ausfuehrers. Der Agent sieht nur den ersten.
-DA_HOME="/home/chimera/chimera/data/arbeit"
-hat "Dienst: Arbeitsordner ist der des Agenten" "$D" \
-	"ExecStart=/opt/chimera/bin/chimera-sohelper --arbeit $DA_HOME --schluessel /opt/chimera/sohelper/ssh"
+# Seit 28.11.2026 hat der Sicherheitshelfer NUR noch die Rolle ssh: er haelt
+# die Schluessel und startet nichts, was das Modell waehlt (DESIGN, Regel
+# "Drei Rollen"). Befehle laufen im Runner.
+hat "Dienst: Rolle ssh" "$D" \
+	"ExecStart=/opt/chimera/bin/chimera-sohelper --arbeit /opt/chimera/sohelper --schluessel /opt/chimera/sohelper/ssh --rolle ssh"
 hat "Dienst: haengt am Socket" "$D" "Requires=chimera-sohelper.socket"
 hat "Dienst: kein Netz (Regel 5n)" "$D" "IPAddressDeny=any"
 hat "Dienst: Schluessel unerreichbar" "$D" "InaccessiblePaths=/opt/chimera/config"
 hat "Dienst: Wurzel read-only" "$D" "ProtectSystem=strict"
-hat "Dienst: schreibt nur in zwei Baeumen" "$D" \
-	"ReadWritePaths=$DA_HOME /opt/chimera/sohelper"
+hat "Dienst: schreibt nur im Schluesselordner" "$D" \
+	"ReadWritePaths=/opt/chimera/sohelper"
 check "Dienst: genau eine ReadWritePaths-Zeile" "$(grep -c '^ReadWritePaths=' "$D")" 1
 # /home bleibt unsichtbar; nur der Arbeitsordner wird hereingehaengt
 # (gemessen 27.11.: ProtectHome=tmpfs + BindPaths zeigt genau diesen Ordner).
