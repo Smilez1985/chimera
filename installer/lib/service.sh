@@ -385,7 +385,14 @@ service_agent_basis() {
 	_sab_vorlage="$CHIMERA_VORLAGEN/GRUNDLAGEN.md"
 
 	if is_dry_run; then
-		for _sab_d in gedaechtnis arbeit skills; do
+		# Der Arbeitsbaum fuer git liegt IM Arbeitsordner (DESIGN, Regel "GitHub").
+	# Er wird hier leer angelegt: der Bind der Gateway-Unit zeigt darauf, und
+	# ein fehlender Ordner liesse den Dienst am Namespace scheitern.
+	mkdir -p "$(rootpath "$CHIMERA_DATA/arbeit/repo")" 2>/dev/null || true
+	chown "$_sab_u:$_sab_u" "$(rootpath "$CHIMERA_DATA/arbeit/repo")" 2>/dev/null || true
+	chmod 770 "$(rootpath "$CHIMERA_DATA/arbeit/repo")" 2>/dev/null || true
+
+	for _sab_d in gedaechtnis arbeit skills; do
 			info "[wuerde anlegen] $CHIMERA_DATA/$_sab_d (770 $_sab_u)"
 		done
 		if [ -f "$_sab_datei" ]; then
