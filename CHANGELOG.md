@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Warnungen erreichen jetzt auch die Statuszeile** (Befund 28.11.2026:
+  `statusline.QUELLEN` kannte `hitze`, aber **kein** Codepfad rief es;
+  `speicher` fehlte dort ganz — die LED warnte, die Zeile schwieg). Neue
+  Quelle `speicher` (Rang 950, eigener roter Stil), und `hitze_takt` sowie
+  `speicher_takt` legen ihre Warnung beim **Übergang** auf die Zeile und
+  nehmen sie beim Ende zurück. Die Laufzeit (300 s) ist ein Netz: fällt die
+  Rücknahme aus, verfällt die Zeile von selbst, statt für immer zu stehen.
+  Der Katalog der Zeile steht jetzt ebenfalls in Zehnern (1000 … 100) —
+  dieselbe Regel wie bei der LED, damit zwischen Nachbarn Platz bleibt.
+  Beleg: `tests/test_statuszeile_warnung.py` 16 ok,
+  `tests/gegenprobe_statuszeile_warnung.py` 3/3 rot (Quelle weg, Rückweg weg,
+  Laufzeit weg); alle `tests/test_*.py` grün.
 - **Prozesse beenden** — die zweite invasive Handlung der Speicherwacht
   (DESIGN: „pausieren, beenden oder nichts"). Werkzeug `prozess_beenden`:
   Freigabe je Ziel, Name aus `/proc/<pid>/comm`, dieselben Ausnahmen (PID 1,

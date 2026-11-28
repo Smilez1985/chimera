@@ -45,13 +45,14 @@ __all__ = ["QUELLEN", "REIHENFOLGE", "StatusLine", "Stil", "STILE"]
 # Chimera etwas, das dort fehlt -- der Anbieter kann ausfallen, weil das
 # Sprachmodell außerhalb des Geräts läuft (Regel 5).
 QUELLEN: dict[str, int] = {
-    "abschaltung":   100,  # geordnetes Herunterfahren
-    "hitze":          90,  # Temperaturwarnung, mit Erneuerungsbedingung
-    "anbieter_weg":   80,  # Ollama/Anthropic nicht erreichbar
-    "antwort":        60,  # kurzer Text aus dem Gespräch
-    "agentenstatus":  50,  # denkt / hört / antwortet
-    "akku":           30,  # PiSugar unter Schwelle
-    "leerlauf":       10,  # Beschriftung, wenn sonst nichts ansteht
+    "abschaltung":   1000,  # geordnetes Herunterfahren
+    "speicher":       950,  # Arbeitsspeicher knapp (DESIGN, "Speicherwacht")
+    "hitze":          900,  # Temperaturwarnung, mit Erneuerungsbedingung
+    "anbieter_weg":   800,  # Ollama/Anthropic nicht erreichbar
+    "antwort":        600,  # kurzer Text aus dem Gespräch
+    "agentenstatus":  500,  # denkt / hört / antwortet
+    "akku":           300,  # PiSugar unter Schwelle
+    "leerlauf":       100,  # Beschriftung, wenn sonst nichts ansteht
 }
 
 # Dritte Auflösungsstufe: Bei gleicher Priorität und gleichem Zeitstempel
@@ -76,6 +77,7 @@ class Stil:
 
 STILE: dict[str, Stil] = {
     "abschaltung":  Stil(vordergrund=(255, 120, 120)),
+    "speicher":     Stil(vordergrund=(255, 120, 120)),
     "hitze":        Stil(vordergrund=(255, 190, 90)),
     "anbieter_weg": Stil(vordergrund=(255, 190, 90)),
     # Grau, aber hell genug fuer das Panel: (120, 120, 120) war nach dem
