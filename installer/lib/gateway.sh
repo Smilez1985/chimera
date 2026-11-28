@@ -119,7 +119,10 @@ RestartPreventExitStatus=2
 MemoryMax=$CHIMERA_TOR_SPEICHER
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# /home bleibt unsichtbar; nur der Arbeitsbaum fuer git wird hereingehaengt
+# (gemessen 27.11. beim Ausfuehrer: mit ProtectHome=yes kommt der Bind nicht an).
+ProtectHome=tmpfs
+BindPaths=$CHIMERA_DATA/arbeit/repo
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
@@ -131,7 +134,7 @@ RestrictSUIDSGID=yes
 ReadWritePaths=-$CHIMERA_CONFIG/anbieter -$CHIMERA_CONFIG/geheim -$CHIMERA_CONFIG/wahl \
 	-$CHIMERA_CONFIG/freigaben -$CHIMERA_CONFIG/ssh -$CHIMERA_STATE/katalog -$CHIMERA_STATE/log \
 	-$CHIMERA_STATE/quota -$CHIMERA_STATE/web -$CHIMERA_STATE/verbrauch \
-	-$CHIMERA_DATA/arbeit/repo\
+	-$CHIMERA_DATA/arbeit/repo
 # Der Arbeitsbaum fuer git liegt im Arbeitsordner des Agenten (DESIGN, Regel
 # "GitHub"): git laeuft hier, weil nur das Gateway Netz hat. Der Ordner gehoert
 # dem Agenten (770 chimera:chimera) -- das Gateway kommt ueber seine
