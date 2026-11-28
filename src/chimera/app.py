@@ -396,10 +396,11 @@ class Chimera:
         über das, was gerade geantwortet hat. Vor dem ersten Umlauf steht
         nichts, dann zeigt das Feld nur den Ausdruck (Regel „Anzeigefelder").
         """
-        turns = getattr(self.session, "turns", None)
-        letzter = (turns(limit=1) or [None])[0] if callable(turns) else None
-        modell = getattr(letzter, "model", "") if letzter is not None else ""
-        anbieter = getattr(letzter, "provider", "") if letzter is not None else ""
+        # **Kein** `turns()` hier: das nimmt das Schloss der Sitzung, und ein
+        # laufender Zug haelt es -- der Renderer wartete dann bis zum Ende des
+        # Zuges (am Pi gemessen: 80,9 s Stillstand der Anzeige, 28.11.2026).
+        # Die Kennwerte stehen als schlichtes Paar bereit, ohne Schloss.
+        anbieter, modell = getattr(self.session, "letzter_kennwert", ("", ""))
         # Obere Leiste (smilez, 15.11.2026): Temperatur mit Ampel und die
         # zwei Sprachsymbole. Die Temperatur wird **hier** gelesen und
         # zwischengespeichert, nicht je Bild: ein Dateizugriff pro Bild
@@ -547,10 +548,11 @@ class Chimera:
                 # (was der Renderer zeichnet). Weichen sie ab, liegt es an der
                 # Uebergabe -- und das sieht man dann sofort im Protokoll.
                 log.info(
-                    "Zustand: %s -> name=%s dict=%s",
+                    "Zustand: %s -> name=%s dict=%s state@%x",
                     what,
                     getattr(_st, "mood_name", "?"),
                     ((getattr(_st, "mood", None) or {}).get("name") or "-"),
+                    id(_st),
                 )
             except Exception:                         # noqa: BLE001
                 log.exception("Zustand %r konnte nicht angezeigt werden", what)
