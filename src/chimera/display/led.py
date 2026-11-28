@@ -38,6 +38,7 @@ QUELLEN: dict[str, int] = {
     "halt_and_catch_fire": 120,  # Halt and Catch Fire: rot, Namen morse
     "oom":           110,  # OOM-Killer hat getoetet: rot, Namen morse
     "abschaltung":   100,  # geordnetes Herunterfahren: rot, fest
+    "speicher":       95,  # Arbeitsspeicher knapp: rot, pulsierend (DESIGN, "Speicherwacht")
     "hitze":          90,  # Temperaturwarnung: orange, pulsierend
     "anbieter_weg":   80,  # Sprachmodell nicht erreichbar: orange, blinkend
     "spricht":        70,  # Sprachausgabe läuft: Glow, atmend (Pegel kommt später)
@@ -233,6 +234,7 @@ DARSTELLUNG: dict[str, tuple[Farbe | None, str]] = {
     "halt_and_catch_fire": ((255, 40, 0), "morse:halt_and_catch_fire"),
     "oom":          ((255, 0, 0), "morse:OOM"),
     "abschaltung":  ((255, 0, 0), "fest"),
+    "speicher":     ((255, 0, 0), "puls"),
     "hitze":        ((255, 120, 0), "puls"),
     "anbieter_weg": ((255, 120, 0), "blink"),
     "spricht":      (None, "atmen"),

@@ -49,6 +49,8 @@ pub const WERKZEUGE: &[&str] = &[
     // Pausieren eines Prozesses bei Speichernot (smilez, 26.11.2026). Wirkung
     // nur nach Freigabe; die Ausnahmen prueft der Ausfuehrer selbst.
     "prozess_pausieren",
+    // Beenden (SIGTERM, dann SIGKILL) -- die zweite invasive Handlung.
+    "prozess_beenden",
     // Git und GitHub (DESIGN, Regel "GitHub", 27.11.2026). Ziel ist der
     // Zweig (push) bzw. die Handlung ("pull_request", "issue").
     "repository",

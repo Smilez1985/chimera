@@ -34,6 +34,25 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Prozesse beenden** — die zweite invasive Handlung der Speicherwacht
+  (DESIGN: „pausieren, beenden oder nichts"). Werkzeug `prozess_beenden`:
+  Freigabe je Ziel, Name aus `/proc/<pid>/comm`, dieselben Ausnahmen (PID 1,
+  `chimera*`, `systemd*`, Kernel-Threads). **Erst SIGTERM, dann SIGKILL nach
+  der Frist** (1–30 s, Vorgabe 5) — kein `kill -9` auf Verdacht. Die Antwort
+  sagt, ob eskaliert wurde. Ein **Zombie zählt als tot**: ohne diese
+  Unterscheidung meldete der Ausführer „lebt nach SIGTERM und SIGKILL noch",
+  obwohl das Kind längst beendet war (am Pi gemessen).
+  Beleg: `tests/test_prozess_beenden.py` 18 ok gegen den laufenden Ausführer,
+  davon die Eskalation an einem Kind, das SIGTERM abweist (Frist wird
+  abgewartet, `eskaliert: true`); `tests/gegenprobe_prozess_beenden.py` 3/3
+  rot (Freigabe, Ausnahmen, sofortiges SIGKILL).
+- **Warnton und LED rot bei knappem Speicher** (DESIGN: „Warnton, LED rot").
+  Beim **Übergang** in den Zustand `speicher` — nicht bei jeder Messung —
+  legt der Dienst die LED auf rot/pulsierend (neue Quelle `speicher`, Rang 95)
+  und spielt drei kurze Töne über `aplay`. Beides darf scheitern, ohne die
+  Warnung zu verlieren.
+  Beleg: `tests/test_speicher_alarm.py` 10 ok (rote LED mit 20 s Laufzeit,
+  drei Töne, genau EINE Meldung; ohne `aplay` bleibt die LED stehen).
 - **Chimera kann Git und GitHub** (Entscheidung des Nutzers 27.11.2026: keine
   Deploy-Keys; derselbe Umfang wie beim Menschen). Ein Werkzeug `repository`
   mit **geschlossener** Aktionsliste: `status`, `diff`, `log`, `add`, `commit`,

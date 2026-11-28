@@ -80,11 +80,13 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   **vor OOM** geordnet neu starten (tmpfs-Inhalte und Protokolle sichern,
   `sync`, `reboot`), wenn niemand reagiert; alles protokollieren. Mojo
   liefert den Befund (`mojo.rs:913`).
-  **Stand 27.11.:** das *Pausieren* ist jetzt vollständig verdrahtet
-  (Ausführer → Agenten-Werkzeug `prozess_pausieren`, Freigabe je Ziel,
-  Ausnahmen; `tests/test_prozess_pausieren.py`). **Offen** ist der Rest:
-  „beenden" (SIGTERM/SIGKILL), Warnton, LED rot und der geordnete Neustart
-  vor OOM.
+  **Stand 28.11.:** Pausieren *und* Beenden sind verdrahtet (Werkzeuge
+  `prozess_pausieren`/`prozess_beenden`, Freigabe je Ziel, Ausnahmen,
+  SIGTERM→SIGKILL mit Frist), dazu Warnton und LED rot beim Übergang in
+  `speicher`. **Offen** ist nur noch der **geordnete Neustart vor OOM**
+  (sichern, `sync`, `reboot`) — dafür fehlt die Entscheidung, *wann* niemand
+  reagiert hat: einen Automatik-Neustart ohne diese Frist wäre genau das
+  `kill -9 auf Verdacht`, das die Regel verbietet.
 - **CPU-Hitze wird bei Kritisch ein eigener Mood**: heute nur Überlagerung
   (Lider, Schweiß > 60/70 °C). Bei bedrohlichen Werten soll ein eigener, die
   anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten

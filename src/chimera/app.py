@@ -701,11 +701,45 @@ class Chimera:
                 log.warning(
                     "Speicher knapp: %s MB verfügbar (Schwelle %d MB) — "
                     "Zustand 'speicher'", mb, SPEICHER_WARN_MB)
+                # LED rot und ein Warnton (DESIGN, Regel „Speicherwacht":
+                # „Warnton, LED rot"). Nur beim ÜBERGANG, nicht bei jeder
+                # Messung -- sonst piept es im 30-Sekunden-Takt.
+                self._speicher_alarm()
             elif zustand == "wartet" and self._speicher_war:
                 log.info("Speicher wieder frei: %s MB verfügbar", mb)
             self._on_state(zustand)
         self._speicher_war = war
         return zustand
+
+    def _speicher_alarm(self) -> None:
+        """LED rot und ein kurzer Warnton -- **ohne** den Dienst zu blockieren.
+
+        Die LED gehoert dem Dienst (er haelt die Pins), der Ton laeuft ueber
+        ``aplay``. Beides darf scheitern, ohne dass die Warnung verloren geht:
+        ein fehlendes ``aplay`` ist eine Auskunft, kein Grund aufzuhoeren.
+        """
+        try:
+            self._led_melden("", 20, quelle="speicher")
+        except Exception as exc:                      # noqa: BLE001 — Auskunft
+            log.debug("LED-Warnung nicht gesetzt: %s", exc)
+
+        def ton():
+            try:
+                from .freigabe_erinnerung import abspielen, ton_bauen
+                import tempfile
+                from pathlib import Path
+                ziel = Path(tempfile.gettempdir()) / "chimera-speicher.wav"
+                ton_bauen(ziel, dauer_s=0.6, freq=880)
+                for _ in range(3):          # drei kurze Toene, kein Dauerpiepen
+                    fehler = abspielen(ziel)
+                    if fehler:
+                        log.debug("Warnton nicht abspielbar: %s", fehler)
+                        return
+            except Exception as exc:                  # noqa: BLE001 — Auskunft
+                log.debug("Warnton nicht moeglich: %s", exc)
+
+        import threading
+        threading.Thread(target=ton, daemon=True, name="speicher-ton").start()
 
     def ambient_takt(self, jetzt: float | None = None) -> str | None:
         """Gelegentlich von selbst etwas zeigen (DESIGN, Regel „Ambiente").
