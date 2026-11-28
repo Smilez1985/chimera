@@ -97,7 +97,16 @@ fn git(p: &Pfade, repo: &Path, args: &[&str], frist: Duration) -> Result<(i32, S
         ));
     }
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(repo).args(args);
+    // `-c safe.directory` ist unser eigener, fester Schalter -- nicht aus dem
+    // Modell. Noetig, weil der Baum dem Agenten gehoert (`chimera`) und git
+    // hier als `chimera-tor` laeuft: ohne ihn bricht git mit "dubiose
+    // Besitzverhaeltnisse" ab (am Pi gemessen, 28.11.). Das Verbot von `-c`
+    // gilt fuer Argumente, die aus dem Gespraech kommen -- es gibt keine.
+    cmd.arg("-c")
+        .arg(format!("safe.directory={}", repo.display()))
+        .arg("-C")
+        .arg(repo)
+        .args(args);
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     // Feste Identitaet: der Agent committet unter seinem Namen, nie unter
     // einem fremden (DESIGN, Regel „GitHub").
