@@ -542,8 +542,16 @@ class Chimera:
                 # Zustand zeigt, war bisher nur am Panel zu sehen -- bei einer
                 # Beschwerde "er denkt, das Gesicht steht auf IDLE" gab es
                 # keinen Zeugen. Jetzt steht jede Zustandsmeldung im Log.
-                log.info("Zustand: %s -> Gesicht %s", what,
-                         getattr(getattr(self.face, "state", None), "mood_name", "?"))
+                _st = getattr(self.face, "state", None)
+                # Beide Felder: der Name (was gesetzt wurde) und der Mood-Dict
+                # (was der Renderer zeichnet). Weichen sie ab, liegt es an der
+                # Uebergabe -- und das sieht man dann sofort im Protokoll.
+                log.info(
+                    "Zustand: %s -> name=%s dict=%s",
+                    what,
+                    getattr(_st, "mood_name", "?"),
+                    ((getattr(_st, "mood", None) or {}).get("name") or "-"),
+                )
             except Exception:                         # noqa: BLE001
                 log.exception("Zustand %r konnte nicht angezeigt werden", what)
         try:
