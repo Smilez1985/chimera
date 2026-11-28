@@ -743,9 +743,23 @@ bzw. `-CONT`; gerufen wird es über das Agenten-Werkzeug `prozess_pausieren`
 Werkzeug in der Luft: der Ausführer konnte es, die Freigabeliste kannte den
 Namen, aber kein Codepfad führte dorthin.
 
-**Noch nicht gebaut (ROADMAP):** der Rest des eingreifenden Teils — beenden,
-Warnton, LED rot, geordneter Neustart vor OOM. Die Zusage steht hier, damit
-sie nicht als Nebenwirkung entsteht:
+**Gebaut (28.11.2026):** Beenden und die Warnanzeige. `prozess_beenden` geht
+denselben Weg wie das Pausieren (Freigabe je Ziel, Name aus `/proc/<pid>/comm`,
+Ausnahmen im Ausführer), aber **erst SIGTERM, dann SIGKILL nach einer Frist**
+(1–30 s, Vorgabe 5). Ein Zombie zählt als tot — ohne diese Unterscheidung
+meldete der Ausführer „lebt noch", obwohl das Kind längst beendet war.
+Beim **Übergang** in den Zustand `speicher` legt der Dienst die LED auf
+rot/pulsierend (Quelle `speicher`, Rang 950) und spielt drei kurze Töne; beides
+darf scheitern, ohne die Warnung zu verlieren.
+
+**Der LED-Katalog steht seit dem 28.11. in Zehnern** (1300 … 100, Mindestabstand
+10): zwischen zwei Nachbarn bleibt Platz für eine neue Quelle, ohne den ganzen
+Katalog zu verschieben. Der Abstand ist kein Geschmack — `Arbiter.abstaende_pruefen`
+erzwingt ihn, und drei Tests fielen aus, als `speicher` sich bei 95 dazwischen-
+quetschen wollte.
+
+**Noch nicht gebaut (ROADMAP):** der geordnete Neustart vor OOM. Die Zusage
+steht hier, damit sie nicht als Nebenwirkung entsteht:
 
 - **Erst messen, dann fragen.** Der Wächter nennt den größten Verbraucher
   (RSS, Startbefehl) und schlägt vor: pausieren (SIGSTOP), beenden oder
