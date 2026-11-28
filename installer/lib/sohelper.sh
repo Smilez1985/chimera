@@ -29,6 +29,13 @@
 : "${CHIMERA_SOHELPER_SOCKET:=/run/chimera/sohelper.sock}"
 : "${CHIMERA_SOHELPER_ARBEIT:=/opt/chimera/sohelper}"
 : "${CHIMERA_SOHELPER_WARTEN:=5}"
+# Zweiter Prozess, zweite Rolle (smilez, 28.11.2026): der Befehlslaeufer.
+# Er laeuft als DIENSTNUTZER, weil nur dieser Prozesse dieses Nutzers
+# signalisieren darf (am Pi gemessen: chimera-sohelper bekommt bei
+# "kill -0" auf einen Prozess von chimera "Operation not permitted").
+: "${CHIMERA_RUNNER_SOCKETUNIT:=chimera-runner.socket}"
+: "${CHIMERA_RUNNER_DIENSTUNIT:=chimera-runner.service}"
+: "${CHIMERA_RUNNER_SOCKET:=/run/chimera/runner.sock}"
 
 sohelper_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-sohelper"; }
 
@@ -85,7 +92,10 @@ InaccessiblePaths=$CHIMERA_CONFIG
 # Zwei Verzeichnisse, zwei Zwecke (smilez, 27.11.2026): --arbeit ist der
 # Arbeitsordner des AGENTEN (dort schreibt er, dort liest er), --schluessel
 # ist der Schluesselordner des Ausfuehrers -- den sieht der Agent nie.
-ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --schluessel $CHIMERA_SOHELPER_ARBEIT/ssh
+# Nur noch die Rolle "ssh": Befehle laufen im Runner (siehe unten). Damit
+# haelt dieser Prozess die Schluessel und startet nichts, was das Modell
+# waehlt.
+ExecStart=$(sohelper_programm) --arbeit $CHIMERA_SOHELPER_ARBEIT --schluessel $CHIMERA_SOHELPER_ARBEIT/ssh --rolle ssh
 Restart=on-failure
 RestartSec=5
 # Exitcode 2 heisst "Aufruf falsch" -- ein Neustart hilft nicht.
@@ -105,7 +115,68 @@ ProtectKernelTunables=yes
 ProtectControlGroups=yes
 # Schreiben nur in zwei Baeumen: der Arbeitsordner des Agenten und der
 # eigene Schluesselordner. ProtectSystem=strict sperrt alles andere.
-ReadWritePaths=$CHIMERA_DATA/arbeit $CHIMERA_SOHELPER_ARBEIT
+ReadWritePaths=$CHIMERA_SOHELPER_ARBEIT
+EOF
+}
+
+runner_socket_text() {
+	cat <<EOF
+# Von chimera-install angelegt (Schritt 99-sohelper). Der Befehlslaeufer:
+# fuehrt aus, was das Modell waehlt -- als Dienstnutzer, damit er Prozesse
+# dieses Nutzers anhalten und beenden darf.
+[Unit]
+Description=Chimera -- Socket des Befehlslaeufers (Regel "Wer prueft, fuehrt aus")
+
+[Socket]
+ListenStream=$CHIMERA_RUNNER_SOCKET
+Service=$CHIMERA_RUNNER_DIENSTUNIT
+# Der Agent darf fragen -- der Laeufer laeuft als derselbe Nutzer.
+SocketUser=$CHIMERA_DIENSTNUTZER
+SocketGroup=$CHIMERA_DIENSTNUTZER
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+Backlog=16
+
+[Install]
+WantedBy=sockets.target
+EOF
+}
+
+runner_dienst_text() {
+	cat <<EOF
+# Von chimera-install angelegt (Schritt 99-sohelper).
+[Unit]
+Description=Chimera -- Befehlslaeufer: prueft und fuehrt aus (als Dienstnutzer)
+Requires=$CHIMERA_RUNNER_SOCKETUNIT
+After=$CHIMERA_RUNNER_SOCKETUNIT
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=$CHIMERA_DIENSTNUTZER
+Group=$CHIMERA_DIENSTNUTZER
+# Er fragt das Gateway vor jeder Ausfuehrung (Freigabe).
+SupplementaryGroups=$CHIMERA_DIENSTNUTZER
+# Kein Netz -- Befehle des Modells haben keines (Regel 5n).
+IPAddressDeny=any
+# Die Schluessel des Sicherheitshelfers gehen ihn nichts an.
+InaccessiblePaths=$CHIMERA_CONFIG $CHIMERA_SOHELPER_ARBEIT
+ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --tor /run/chimera/tor.sock --rolle run
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+# Kein ProtectSystem hier: Befehle des Agenten sollen wie bisher laufen
+# koennen (der Arbeitsordner und das venv). Der Arbeitsordner ist der einzige
+# Baum, den dieser Prozess beschreiben MUSS; alles andere regeln die Regeln
+# im Programm und die Freigabe.
+ProtectHome=tmpfs
+BindPaths=$CHIMERA_DATA/arbeit
+PrivateTmp=yes
+ReadWritePaths=$CHIMERA_DATA/arbeit
 EOF
 }
 
@@ -202,11 +273,14 @@ sohelper_einrichten() {
 	_sd_neu=0
 	service_datei "$_so_dir/$CHIMERA_SOHELPER_SOCKETUNIT" "$(sohelper_socket_text)" || return 2
 	service_datei "$_so_dir/$CHIMERA_SOHELPER_DIENSTUNIT" "$(sohelper_dienst_text)" || return 2
+	service_datei "$_so_dir/$CHIMERA_RUNNER_SOCKETUNIT" "$(runner_socket_text)" || return 2
+	service_datei "$_so_dir/$CHIMERA_RUNNER_DIENSTUNIT" "$(runner_dienst_text)" || return 2
 	_so_neu=$_sd_neu
 
 	if is_dry_run; then
 		info "[wuerde] systemctl daemon-reload"
 		info "[wuerde] systemctl enable --now $CHIMERA_SOHELPER_SOCKETUNIT"
+		info "[wuerde] systemctl enable --now $CHIMERA_RUNNER_SOCKETUNIT"
 		info "[wuerde] $CHIMERA_SOHELPER_SOCKET abfragen (--ping)"
 		return 0
 	fi
@@ -221,6 +295,11 @@ sohelper_einrichten() {
 			return 2; }
 		manifest_has dienst "$CHIMERA_SOHELPER_SOCKETUNIT" || \
 			manifest_record dienst "$CHIMERA_SOHELPER_SOCKETUNIT" aktiviert
+		systemctl enable --now "$CHIMERA_RUNNER_SOCKETUNIT" >/dev/null 2>&1 || {
+			err "systemctl enable --now $CHIMERA_RUNNER_SOCKETUNIT schlug fehl."
+			return 2; }
+		manifest_has dienst "$CHIMERA_RUNNER_SOCKETUNIT" || \
+			manifest_record dienst "$CHIMERA_RUNNER_SOCKETUNIT" aktiviert
 	elif [ "$_so_neu" = 1 ]; then
 		# Neue Unit-Fassung: Socket neu laden, der Dienst startet beim
 		# naechsten Aufruf mit dem neuen Text.
@@ -235,7 +314,17 @@ sohelper_einrichten() {
 	# reparierte Lauf scheitert dann an der Sperre statt am Fehler. Am Pi
 	# passiert (27.11.): der Ausfuehrer lief, der Nachweis meldete trotzdem
 	# "antwortet nicht".
-	systemctl reset-failed "$CHIMERA_SOHELPER_DIENSTUNIT" >/dev/null 2>&1 || true
+	systemctl reset-failed "$CHIMERA_SOHELPER_DIENSTUNIT" "$CHIMERA_RUNNER_DIENSTUNIT" >/dev/null 2>&1 || true
+	# Der Laeufer wird genauso nachgewiesen wie der Helfer: ein echter Ping.
+	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_RUNNER_SOCKET")" >/dev/null 2>&1; then
+		# Socket-Aktivierung braucht einen Anstoss; der Ping selbst startet ihn.
+		systemctl restart "$CHIMERA_RUNNER_SOCKETUNIT" >/dev/null 2>&1 || true
+		"$_so_prog" --ping "$(rootpath "$CHIMERA_RUNNER_SOCKET")" >/dev/null 2>&1 || {
+			err "Der Befehlslaeufer antwortet nicht auf $CHIMERA_RUNNER_SOCKET."
+			err "  journalctl -u $CHIMERA_RUNNER_DIENSTUNIT -n 30"
+			return 1; }
+	fi
+	info "Befehlslaeufer antwortet ($CHIMERA_RUNNER_SOCKET)."
 	# Ein echter Aufruf: er startet den Ausfuehrer per Socket-Aktivierung.
 	if ! "$_so_prog" --ping "$(rootpath "$CHIMERA_SOHELPER_SOCKET")" >/dev/null 2>&1; then
 		err "Der Ausfuehrer antwortet nicht auf $CHIMERA_SOHELPER_SOCKET."

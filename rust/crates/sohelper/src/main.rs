@@ -71,6 +71,18 @@ fn lebt_noch(pid: u32) -> bool {
     !rest.starts_with('Z') && !rest.starts_with('X')
 }
 
+/// Welche Operationen eine Rolle bedienen darf.
+///
+/// `alle` ist die Vorgabe fuer Tests und die alte Fassung; die Units am Geraet
+/// setzen die Rolle ausdruecklich (siehe installer/lib/sohelper.sh).
+pub fn rolle_erlaubt(rolle: &str, op: &str) -> bool {
+    match rolle {
+        "ssh" => matches!(op, "ping" | "ssh" | "ssh_aufnahme" | "_ende" | "_zu_lang"),
+        "run" => matches!(op, "ping" | "run" | "pausieren" | "beenden" | "_ende" | "_zu_lang"),
+        _ => true,
+    }
+}
+
 fn chimera_wacht_pruefen(pid: u32, name: &str) -> Result<(), String> {
     if pid <= 1 {
         return Err(format!("PID {pid} ist der Init -- ein pausiertes System ist tot"));
@@ -95,6 +107,12 @@ fn main() {
     // gehen ihn nichts an (smilez, 27.11.2026: "den Schluessel Ordner des
     // ausfuehrers sollte er by Design aber gar nicht sehen").
     let mut schluessel: Option<PathBuf> = None;
+    // Welche Rolle dieser Prozess hat (DESIGN 28.11.2026): der
+    // Sicherheitshelfer haelt die Schluessel und macht nur ssh; der
+    // Befehlslaeufer fuehrt Befehle aus und sendet Signale. Getrennt, weil
+    // dieselbe Kennung, die Befehle startet, nicht die Schluessel halten darf
+    // -- und weil Signale an Prozesse von 'chimera' nur als 'chimera' gehen.
+    let mut rolle = String::from("alle");
     let mut tor: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -141,6 +159,7 @@ fn main() {
             }
             "--arbeit" => arbeit = args.next().map(PathBuf::from),
             "--schluessel" => schluessel = args.next().map(PathBuf::from),
+            "--rolle" => rolle = args.next().unwrap_or_else(|| "alle".into()),
             // Wo das Gateway zu erreichen ist (Vorgabe: der Dienstpfad, oder
             // CHIMERA_TOR_SOCKET aus der Umgebung). Fuer Tests und Sandbox.
             "--tor" => tor = args.next().map(PathBuf::from),
@@ -193,6 +212,7 @@ fn main() {
                 // Je Verbindung klonen: der Faden uebernimmt seinen eigenen
                 // Pfad (sonst waere er nach der ersten Verbindung weg).
                 let schluessel = schluessel.clone();
+                let rolle = rolle.clone();
                 let tor = st.tor.clone();
                 let grenzen = st.grenzen.clone();
                 let start = st.start;
@@ -201,7 +221,7 @@ fn main() {
                 // Ein Faden je Verbindung: Ein langer Befehl darf die
                 // Antwort auf "bist du da?" nicht blockieren.
                 std::thread::spawn(move || {
-                    let _ = bedienen(s, &arbeit, &schluessel, &tor, &grenzen, start, nr);
+                    let _ = bedienen(s, &arbeit, &schluessel, &rolle, &tor, &grenzen, start, nr);
                 });
             }
             Err(e) => eprintln!("<4>Verbindung nicht angenommen: {e}"),
@@ -249,6 +269,7 @@ fn bedienen(
     strom: UnixStream,
     arbeit: &Path,
     schluessel: &Path,
+    rolle: &str,
     tor: &Path,
     grenzen: &Grenzen,
     start: Instant,
@@ -260,7 +281,7 @@ fn bedienen(
     // jemand sie sieht.
     let (erste, fds, rest) = erste_nachricht(&strom)?;
     let mut schreiber = strom.try_clone()?;
-    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &bearbeite(&erste, arbeit, &schluessel, tor, grenzen, start, nummer, &fds)) {
+    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &bearbeite(&erste, arbeit, &schluessel, rolle, tor, grenzen, start, nummer, &fds)) {
         eprintln!("<4>Antwort nicht geschrieben: {e}");
         return Ok(());
     }
@@ -278,7 +299,7 @@ fn bedienen(
         };
         // Weitere Deskriptoren nimmt der Ausführer nicht an: Rechte gibt es
         // einmal je Auftrag (eine Nachricht, ein Ziel).
-        let a = bearbeite(&wert, arbeit, &schluessel, tor, grenzen, start, nummer, &[]);
+        let a = bearbeite(&wert, arbeit, &schluessel, "alle", tor, grenzen, start, nummer, &[]);
         if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &a) {
             eprintln!("<4>Antwort nicht geschrieben: {e}");
             return Ok(());
@@ -364,6 +385,7 @@ fn bearbeite(
     wert: &Value,
     arbeit: &Path,
     schluessel: &Path,
+    rolle: &str,
     tor: &Path,
     grenzen: &Grenzen,
     start: Instant,
@@ -371,6 +393,16 @@ fn bearbeite(
     fds: &[RawFd],
 ) -> Value {
     let op = wert.get("op").and_then(Value::as_str).unwrap_or("");
+    // **Die Rolle ist eine Grenze, keine Einstellung.** Der Helfer mit den
+    // Schluesseln darf keine Befehle starten (er koennte sie lesen), der
+    // Befehlslaeufer darf nicht an die Schluessel. Was hier nicht steht,
+    // gibt es fuer diese Rolle nicht -- auch nicht auf Umwegen.
+    if !rolle_erlaubt(rolle, op) {
+        return antwort_fehler(
+            "rolle",
+            &format!("Operation {op:?} gibt es in dieser Rolle ({rolle}) nicht."),
+        );
+    }
     // Ein Deskriptor ist ein Recht. Wer ihn schickt, ohne dass die Operation
     // ihn braucht, bekommt ihn geschlossen zurück -- kein Recht auf Vorrat.
     if !fds.is_empty() && op != "ssh" && op != "ssh_aufnahme" {
@@ -1170,6 +1202,7 @@ mod tests {
             &json!({"op": "run", "command": "echo sollte-nicht-laufen"}),
             &ordner,
             &ordner.join("ssh"),
+            "alle",
             &fehlt,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1191,6 +1224,7 @@ mod tests {
             &json!({"op": "run", "command": "echo hallo"}),
             &ordner,
             &ordner.join("ssh"),
+            "alle",
             &pfad,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1214,6 +1248,7 @@ mod tests {
             &json!({"op": "run", "command": "echo hallo"}),
             &ordner,
             &ordner.join("ssh"),
+            "alle",
             &pfad,
             &einstellungen(&ordner),
             Instant::now(),
@@ -1235,6 +1270,7 @@ mod tests {
                 &json!({"op": "run", "command": befehl}),
                 &ordner,
                 &ordner.join("ssh"),
+                "alle",
                 &pfad,
                 &einstellungen(&ordner),
                 Instant::now(),

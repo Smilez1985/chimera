@@ -17,12 +17,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from .preflight import ToolSpec
 from .safety import Limits, Rejected, clip, safe_path
-from .sohelper import Ausfuehrer, AusfuehrerFehler
+from .sohelper import RUNNER_SOCKET, Ausfuehrer, AusfuehrerFehler
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +145,7 @@ class Toolbox:
 
     def __init__(self, root: Path | str, limits: Limits | None = None,
                  *, face=None, ausfuehrer: Ausfuehrer | None = None,
-                 ablage=None):
+                 runner: Ausfuehrer | None = None, ablage=None):
         self.root = Path(root).resolve()
         self.limits = limits or Limits()
         self.face = face          # optional: Zustand fürs Gesicht
@@ -155,6 +156,18 @@ class Toolbox:
         # „Wer prüft, führt aus"). Der Dienst startet nichts mehr selbst --
         # deshalb gibt es hier keinen zweiten Weg und keinen Rückfall.
         self.ausfuehrer = ausfuehrer or Ausfuehrer()
+        # Zwei Rollen, zwei Sockets (28.11.2026): Befehle und Signale gehen an
+        # den Laeufer (als Dienstnutzer, damit er Prozesse dieses Nutzers
+        # anhalten kann), ssh an den Sicherheitshelfer (er haelt die Schluessel).
+        # Ist ein Ausfuehrer ausdruecklich uebergeben (Tests, Tueren ohne
+        # Dienst), gilt er fuer beide -- sonst redete ein Test mit dem echten
+        # Socket.
+        if runner is not None:
+            self.runner = runner
+        elif ausfuehrer is not None:
+            self.runner = ausfuehrer
+        else:
+            self.runner = Ausfuehrer(os.environ.get("CHIMERA_RUNNER_SOCKET") or RUNNER_SOCKET)
         self._tools: dict[str, Tool] = {}
         self._register_default()
 
@@ -707,8 +720,10 @@ class Toolbox:
         Kein Rückfall: Antwortet er nicht, wird **nichts** ausgeführt und
         das Modell erfährt den Grund (DESIGN, Gegenprobe zur Regel).
         """
+        # Programme und Signale gehoeren dem Laeufer.
+        ziel = self.runner if op in ("run", "pausieren", "beenden") else self.ausfuehrer
         try:
-            antwort = self.ausfuehrer.fragen(op, **felder)
+            antwort = ziel.fragen(op, **felder)
         except AusfuehrerFehler as exc:
             log.warning("Ausführer nicht erreichbar: %s", exc)
             return (f"Der Ausführer ist nicht erreichbar ({exc}). "
