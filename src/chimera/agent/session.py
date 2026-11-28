@@ -137,6 +137,12 @@ class Session:
     log_size: int = 50
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
     _turns: list[Turn] = field(default_factory=list, repr=False)
+    #: Letzter Modell-/Anbietername -- **ohne Schloss** lesbar (28.11.2026).
+    #: Der Renderer fragte `turns()` je Bild; das nimmt `self._lock`, und das
+    #: haelt ein laufender Zug fest: die Anzeige stand 80 s still, waehrend
+    #: der Agent dachte (am Pi gemessen). Zwei Zeichenketten brauchen kein
+    #: Schloss.
+    letzter_kennwert: tuple[str, str] = ("", "")
     _busy_channel: str | None = field(default=None, repr=False)
     #: Ereignisstrom (Regel 5s): laufende Nummer, Ringpuffer, Abonnenten.
     strom_size: int = 500
@@ -347,6 +353,7 @@ class Session:
             self._verbrauch_melden(turn)
             self.emit("fehler" if turn.error else "antwort",
                       channel.name, turn.text, ref)
+            self.letzter_kennwert = (turn.provider or "", turn.model or "")
             self._turns.append(turn)
             if len(self._turns) > self.log_size:
                 del self._turns[: len(self._turns) - self.log_size]

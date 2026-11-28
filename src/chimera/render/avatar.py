@@ -2611,6 +2611,24 @@ class NoisyRenderer:
     # ----------------------------------------------------------
     # RUN (als Thread)
     # ----------------------------------------------------------
+    def _probe_tick(self) -> None:
+        """Alle 10 s eine Zeile: laeuft die Schleife, und wie lange dauert ein Bild?
+
+        Anlass (28.11.2026): Waehrend eines Zuges stand die Anzeige 84 s still
+        (kein Bild-Takt im Protokoll), obwohl der Zug lief. Ohne diese Zeile
+        war nicht zu sagen, ob die Schleife haengt oder nur das Bild gleich
+        bleibt.
+        """
+        import time as _t
+        von = getattr(self, "_probe_letzte", 0.0)
+        jetzt = _t.monotonic()
+        if jetzt - von >= 10.0 and von:
+            log.info("Takt: %.1f s seit der letzten Zeile, show dauerte %.0f ms",
+                     jetzt - von, getattr(self, "_probe_dauer", 0.0) * 1000.0)
+            self._probe_letzte = jetzt
+        elif not von:
+            self._probe_letzte = jetzt
+
     def show(self, img=None):
         """Ein Bild ausgeben; ohne Argument wird neu gezeichnet.
 
@@ -2619,6 +2637,14 @@ class NoisyRenderer:
         Jedes Bild geht durch diese Methode -- das ist die einzige Stelle,
         an der das garantiert ist.
         """
+        import time as _t0
+        _start = _t0.monotonic()
+        try:
+            return self._show_intern(img)
+        finally:
+            self._probe_dauer = _t0.monotonic() - _start
+
+    def _show_intern(self, img=None):
         if img is None:
             img = self.render()
         if img is not None:
@@ -2771,12 +2797,15 @@ class NoisyRenderer:
                     continue
 
                 t_start = time.time()
+                self._probe_tick()
                 self.show()
 
                 fps_counter += 1
                 if time.time() - fps_timer >= 10.0:
                     actual_fps = fps_counter / (time.time() - fps_timer)
                     mood_name = self._mood().get('name', 'IDLE')
+                    log.info("Bild-Takt: state@%x mood_name=%s", id(self.state),
+                             self.state.mood_name)
                     self._bildrate_fenster(actual_fps, mood_name)
                     fps_counter = 0
                     fps_timer = time.time()
