@@ -297,6 +297,15 @@ printf '\n=== Schreibbare Orte des Agenten ===\n'
 feld orte
 lauf service_einrichten "$PY" "$REPO"
 check "Orte: rc 0" "$(cat "$F/rc")" 0
+# Watchdog und OOM-Schutz (28.11.2026): systemd fuehrt den Kernel-Watchdog,
+# nicht ein Dienst -- der Installer startet unsere Dienste bei jedem Lauf neu.
+WCFG="$R/etc/systemd/system.conf.d/10-chimera-watchdog.conf"
+if [ -f "$WCFG" ]; then ok "Watchdog-Drop-in angelegt"; else bad "Watchdog-Drop-in fehlt"; fi
+hat "Watchdog: Frist steht drin" "$WCFG" "RuntimeWatchdogSec=15s"
+hat "Watchdog: gehoert dem Manager" "$WCFG" "[Manager]"
+OOMU="$R/etc/systemd/system/chimera-tor.service.d/10-chimera-oom.conf"
+if [ -f "$OOMU" ]; then ok "OOM-Schutz fuer chimera-tor"; else bad "OOM-Schutz fehlt"; fi
+hat "OOM-Schutz: -900" "$OOMU" "OOMScoreAdjust=-900"
 # Hinweis fuer den naechsten Bearbeiter: in Shell-Dateien keine Umlaute --
 # test-portability.sh prueft jeden Schritt und jedes Pruefwerkzeug darauf.
 for _d in gedaechtnis arbeit skills; do
