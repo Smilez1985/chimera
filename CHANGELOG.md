@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Drei Rollen, drei Kennungen** (DESIGN, Regel „Drei Rollen", 28.11.2026).
+  Der Agent hatte im Chat selbst gefunden, dass der Umbau vom selben Tag die
+  Trennung nur verschob: der Befehlsläufer lief unter **derselben Kennung**
+  wie der Chat (`chimera`). Jetzt gilt: **Denken/Dateien** (`chimera`),
+  **Ausführen** (`chimera-run`), **Netz** (`chimera-tor`), **Schlüssel**
+  (`chimera-sohelper`) — keine Kennung hat zwei Eigenschaften. „Ausführen"
+  heißt dabei: starten, was das *Modell* gewählt hat; ein fest gebautes
+  Kommando (ssh, git mit festem argv) fällt nicht darunter.
+  Beleg am Pi: `run "id"` über den Runner → `uid=982(chimera-run)`; Socket
+  `0660 chimera-run:chimera`; `run "cat …/sohelper/ssh/known_hosts"` →
+  „Keine Berechtigung".
+- **Dateiwerkzeuge sehen das ganze Zuhause** — Rückfall vom selben Tag
+  behoben: weil die Werkzeuge im Dienst liefen, aber als Wurzel nur den
+  Arbeitsordner hatten, war `data/gedaechtnis` unerreichbar. Gelesen wird
+  jetzt im Zuhause, **geschrieben nur in `arbeit`, `gedaechtnis` und
+  `skills`**; Sitzungsablage, Einstellungen und `config` bleiben tabu.
+  Beleg: `cat …/gedaechtnis/GRUNDLAGEN.md` als Dienstnutzer → lesbar;
+  Schreibversuch nach `config/` → „liegt ausserhalb der schreibbaren Baeume".
 - **Warnungen erreichen jetzt auch die Statuszeile** (Befund 28.11.2026:
   `statusline.QUELLEN` kannte `hitze`, aber **kein** Codepfad rief es;
   `speicher` fehlte dort ganz — die LED warnte, die Zeile schwieg). Neue
