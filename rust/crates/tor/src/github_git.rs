@@ -44,8 +44,21 @@ pub const GESCHUETZT: &[&str] = &["main", "master", "entwicklung", "develop"];
 /// **Nicht** im Codebaum: `/opt/chimera/productive/code` gehoert dem Installer,
 /// hat keine Historie und wird bei jedem Lauf getauscht.
 pub fn repo_pfad() -> PathBuf {
-    let heim = std::env::var("CHIMERA_HOME").unwrap_or_else(|_| "/home/chimera/chimera".into());
-    PathBuf::from(heim).join("arbeit").join("repo")
+    // Vorgabe ist der Datenordner des Dienstes (CHIMERA_DATA im Installer).
+    // `CHIMERA_HOME` ist bei manchen Units das Home, nicht `data/` -- am Pi
+    // gemessen: das Gateway hat die Variable gar nicht, die Vorgabe muss also
+    // stimmen, nicht nur "meistens".
+    let daten = std::env::var("CHIMERA_DATA")
+        .or_else(|_| std::env::var("CHIMERA_HOME"))
+        .unwrap_or_else(|_| "/home/chimera/chimera/data".into());
+    let mut p = PathBuf::from(daten);
+    if p.ends_with("data") || p.ends_with("arbeit") {
+        p.push("arbeit");
+    } else {
+        p.push("data");
+        p.push("arbeit");
+    }
+    p.join("repo")
 }
 
 /// Ist der Zweigname zulaessig? Nur `[A-Za-z0-9._/-]`, kein `..`, nicht mit

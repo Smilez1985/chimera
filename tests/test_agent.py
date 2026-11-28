@@ -598,6 +598,15 @@ _tb = _mit_gesicht()
 _t = _tb.call("moods", {})
 _n_moods = len(_tb.face.moods)  # Anzahl aus der Bibliothek, nicht als Literal:
 # sie war 43, seit 25.11.2026 sind es 46 (THINKING, SPEICHER, HITZE).
+# Seit 27.11.2026 gibt es das Werkzeug "repository" (Git/GitHub). Geprueft
+# wird nur, dass es angemeldet ist und seine Aktion ein Pflichtfeld ist --
+# ausgefuehrt wird nichts (das Gateway hat kein Token im Test).
+_r = _tb.call("repository", {"aktion": "force-push"})
+check("repository: unbekannte Aktion wird abgelehnt", "Unbekannte Aktion" in _r, True)
+_r = _tb.call("repository", {"aktion": "status"})
+check("repository: ohne Gateway eine Auskunft, kein Absturz",
+      ("nicht erreichbar" in _r or "Abgelehnt" in _r), True)
+
 check("moods nennt die Anzahl", f"{_n_moods} von {_n_moods}" in _t, True)
 for _n in ("ROCK", "CHILL", "IDLE"):
     check(f"moods nennt {_n}", f"- {_n}" in _t, True)

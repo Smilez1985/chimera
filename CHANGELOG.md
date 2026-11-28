@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Chimera kann Git und GitHub** (Entscheidung des Nutzers 27.11.2026: keine
+  Deploy-Keys; derselbe Umfang wie beim Menschen). Ein Werkzeug `repository`
+  mit **geschlossener** Aktionsliste: `status`, `diff`, `log`, `add`, `commit`,
+  `push`, `klon`. Ausgeführt wird im **Gateway** — dort ist das Netz und das
+  Token; der Agent hat beides nicht. Die Argumentliste wird gebaut, nie
+  durchgereicht: kein `--force`, kein `-c`, kein Alias. Gepusht wird nur auf
+  eigene Zweige — `main`, `master`, `entwicklung`, `develop` und `v*` sind im
+  Code gesperrt. Commit über `-F` und eine Datei (mehrzeilige Nachrichten mit
+  `-m` gehen verloren). Freigabe je Ziel (`repository` / Zweig) über die
+  bestehende Mechanik; Pull Request und Issue über die REST-API, PRs nur gegen
+  `entwicklung`. Der Arbeitsbaum ist `data/arbeit/repo` — nicht der Codebaum,
+  der dem Installer gehört.
+  Beleg: `cargo test -p chimera-tor` 575 ok, davon 8 neue (u. a. „ohne
+  Freigabe wird nicht gepusht", „geschützte Zweige werden abgelehnt",
+  „add und commit legen einen Commit an" mit mehrzeiliger Nachricht);
+  `test_agent.py` 192 ok. Am Pi geprüft: `status` nennt den fehlenden
+  Arbeitsbaum, `klon`/`push` ohne Token nennen den Grund, eine unbekannte
+  Aktion wird abgewiesen.
 - **`/tmp` ist auf 128 MiB gedeckelt — hart** (Entscheidung smilez 27.11.2026:
   *„Deckel auf 128 MB"*, nach der Messung bewusst die harte Variante). Auf dem
   Pi war `/tmp` eine tmpfs mit **8,2 GiB** Obergrenze auf **462 MiB** RAM: ein
