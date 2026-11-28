@@ -142,6 +142,17 @@ pub fn antworten(anfrage: &Value, stand: &Stand) -> Value {
             let url = anfrage.get("url").and_then(Value::as_str).unwrap_or("");
             crate::abruf::durchgang(&stand.daten, url, jetzt_s())
         }
+        // Git und GitHub (DESIGN, Regel "GitHub", 27.11.2026). Der Agent hat
+        // kein Netz, also laeuft git hier -- mit dem Token des Gateways und
+        // hinter der Freigabe (`repository`, je Zweig).
+        "repository" => match crate::github_git::ausfuehren(&stand.daten, anfrage) {
+            Ok(w) => w,
+            Err(text) => zeile::fehlerantwort("abgelehnt", &text),
+        },
+        "repository_api" => match crate::github_git::api(&stand.daten, anfrage) {
+            Ok(w) => w,
+            Err(text) => zeile::fehlerantwort("abgelehnt", &text),
+        },
         // Freigabe je Werkzeug auf Zeit (DESIGN, Regel "Freigabe je Werkzeug
         // auf Zeit"). Lesen und Setzen gehoeren dem Nutzer; `freigabe_pruefen`
         // ist die Frage des Ausfuehrers vor dem Handeln.

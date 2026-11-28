@@ -424,6 +424,47 @@ class Toolbox:
         return (f"{a.get('meldung') or 'Vorschlag eingetragen'}. "
                 f"Er wirkt erst, wenn der Nutzer ihn im Modul \"Freigaben\" annimmt.")
 
+    def _repository(self, aktion: str, pfade: str = "", betreff: str = "",
+                    text: str = "", zweig: str = "") -> str:
+        """Git und GitHub — der Agent arbeitet in seinem eigenen Baum.
+
+        Der Lauf findet **im Gateway** statt (DESIGN, Regel „GitHub"): es hat
+        das Netz und das Token, der Agent hat keines von beidem. `push`,
+        Pull Request und Issue fragen die Freigabe je Ziel; `status`, `diff`,
+        `log`, `add` und `commit` laufen ohne.
+
+        `pfade` ist eine Liste, durch Komma getrennt (kein Leerzeichen -- das
+        Feld wird so zerlegt, wie es ankommt).
+        """
+        aktion = str(aktion or "").strip()
+        erlaubt = {"status", "diff", "log", "add", "commit", "push", "klon"}
+        if aktion not in erlaubt:
+            return (f"Unbekannte Aktion {aktion!r}. Erlaubt: "
+                    + ", ".join(sorted(erlaubt)))
+        anfrage = {"op": "repository", "aktion": aktion}
+        if pfade:
+            anfrage["pfade"] = [p.strip() for p in str(pfade).split(",") if p.strip()]
+        if betreff:
+            anfrage["betreff"] = str(betreff).strip()
+        if text:
+            anfrage["text"] = str(text)
+        if zweig:
+            anfrage["zweig"] = str(zweig).strip()
+        from ..provider import gateway
+        try:
+            a = gateway.anfragen(anfrage)
+        except Exception as exc:                      # nicht erreichbar: Auskunft
+            return f"Das Gateway ist nicht erreichbar ({type(exc).__name__}: {exc})."
+        if not a.get("ok"):
+            grund = (a.get("fehler") or {}).get("text") or "ohne Grund"
+            return f"Abgelehnt: {grund}"
+        teile = [str(a.get("text") or "").strip()]
+        if a.get("hinweis"):
+            teile.append(str(a["hinweis"]))
+        if a.get("nummer"):
+            teile.append(f"Nummer {a['nummer']}: {a.get('url', '')}")
+        return "\n".join(t for t in teile if t)
+
     def _prozess_pausieren(self, ziel: str, fortsetzen: bool = False) -> str:
         """Einen fremden Prozess anhalten (SIGSTOP) oder weiterlaufen lassen.
 
@@ -521,6 +562,20 @@ class Toolbox:
              "notiz": "optional: wozu der Host gut ist"},
             ("host", "adresse", "nutzer"),
         ), self._ssh_vorschlag)
+
+        self.add(ToolSpec(
+            "repository",
+            "Git und GitHub im eigenen Arbeitsbaum: lesen (status, diff, log), "
+            "lokal festhalten (add, commit), nach aussen geben (push, klon). "
+            "Push und Klon fragen die Freigabe je Ziel; auf main, master, "
+            "entwicklung und v*-Zweige wird nie gepusht.",
+            {"aktion": "status | diff | log | add | commit | push | klon",
+             "pfade": "optional: Dateien, durch Komma getrennt (fuer add)",
+             "betreff": "optional: Betreff (fuer commit)",
+             "text": "optional: Text unter dem Betreff (fuer commit)",
+             "zweig": "optional: Zielzweig (fuer push; Vorgabe aus der Ablage)"},
+            ("aktion",),
+        ), self._repository)
 
         self.add(ToolSpec(
             "status",
