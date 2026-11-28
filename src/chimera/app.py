@@ -674,8 +674,10 @@ class Chimera:
             if zustand == "heiss" and not self._hitze_war:
                 log.warning("CPU heiß: %s °C (kritisch ab %s °C) — Zustand 'heiss'",
                             celsius, HITZE_KRITISCH_C)
+                self._warnung_zeile("hitze", "CPU heiß", True)
             elif zustand == "wartet" and self._hitze_war:
                 log.info("CPU wieder kühl: %s °C", celsius)
+                self._warnung_zeile("hitze", "", False)
             self._on_state(zustand)
         self._hitze_war = war
         return zustand
@@ -701,15 +703,38 @@ class Chimera:
                 log.warning(
                     "Speicher knapp: %s MB verfügbar (Schwelle %d MB) — "
                     "Zustand 'speicher'", mb, SPEICHER_WARN_MB)
-                # LED rot und ein Warnton (DESIGN, Regel „Speicherwacht":
-                # „Warnton, LED rot"). Nur beim ÜBERGANG, nicht bei jeder
-                # Messung -- sonst piept es im 30-Sekunden-Takt.
+                # LED rot, Warnton und die Statuszeile (DESIGN, Regel
+                # „Speicherwacht": „Warnton, LED rot"). Nur beim ÜBERGANG,
+                # nicht bei jeder Messung -- sonst piept es im Takt.
                 self._speicher_alarm()
+                self._warnung_zeile("speicher", "Arbeitsspeicher knapp", True)
             elif zustand == "wartet" and self._speicher_war:
                 log.info("Speicher wieder frei: %s MB verfügbar", mb)
+                self._warnung_zeile("speicher", "", False)
             self._on_state(zustand)
         self._speicher_war = war
         return zustand
+
+    def _warnung_zeile(self, quelle: str, text: str, an: bool) -> None:
+        """Eine Warnung auf die Statuszeile legen -- und wieder wegnehmen.
+
+        Dieselben Quellennamen wie auf der LED (DESIGN: „ein Katalog, zwei
+        Darstellungen"). Die Laufzeit ist ein Netz: bleibt die Ruecknahme aus
+        (Absturz mitten im Uebergang), verfaellt die Zeile von selbst und
+        haengt nicht fuer immer auf „Speicher knapp".
+        """
+        if self.statusline is None:
+            return
+        import time as _t
+        jetzt = int(_t.monotonic() * 1000)
+        try:
+            if an:
+                self.statusline.melden(quelle, text, jetzt_ms=jetzt,
+                                       laufzeit_ms=300_000)
+            else:
+                self.statusline.zuruecknehmen(quelle)
+        except Exception as exc:                      # noqa: BLE001 — Auskunft
+            log.debug("Statuszeile: Warnung nicht gesetzt (%s): %s", quelle, exc)
 
     def _speicher_alarm(self) -> None:
         """LED rot und ein kurzer Warnton -- **ohne** den Dienst zu blockieren.
