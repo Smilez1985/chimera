@@ -510,7 +510,22 @@ fn bearbeite(
             // Frist: Vorgabe 5 s, hart begrenzt -- ein Modell soll nicht
             // entscheiden koennen, dass 10 Minuten gewartet wird.
             let frist = wert.get("frist_s").and_then(Value::as_u64).unwrap_or(5).min(30);
-            let _ = std::process::Command::new("kill").arg("-TERM").arg(pid.to_string()).status();
+            // Den Grund von `kill` einsammeln: "Operation not permitted" ist
+            // etwas anderes als "hat SIGTERM ueberlebt". Ohne das meldete der
+            // Laeufer am Pi "lebt nach SIGTERM und SIGKILL noch", obwohl er
+            // schlicht kein Recht hatte (gemessen 28.11.).
+            let mut hindernis = String::new();
+            match std::process::Command::new("kill").arg("-TERM").arg(pid.to_string()).output() {
+                Ok(a) if a.status.success() => {}
+                Ok(a) => hindernis = String::from_utf8_lossy(&a.stderr).trim().to_string(),
+                Err(e) => hindernis = e.to_string(),
+            }
+            if !hindernis.is_empty() {
+                return antwort_fehler(
+                    "kein_recht",
+                    &format!("Signal an {name} (PID {pid}) nicht erlaubt: {hindernis}"),
+                );
+            }
             let start = std::time::Instant::now();
             let mut noch_da = true;
             while start.elapsed().as_secs() < frist {
@@ -578,7 +593,13 @@ fn bearbeite(
                     "text": format!("{} ({signal}) fuer {} (PID {})", if fortsetzen {"fortgesetzt"} else {"pausiert"}, name, pid),
                     "pid": pid, "name": name,
                 })),
-                Ok(s) => antwort_fehler("kill_fehlgeschlagen", &format!("kill {signal} endete mit {s}")),
+                Ok(s) => antwort_fehler(
+                    "kill_fehlgeschlagen",
+                    &format!(
+                        "kill {signal} fuer {name} (PID {pid}) endete mit {s} -- \
+fehlt das Recht auf diesen Prozess?"
+                    ),
+                ),
                 Err(e) => antwort_fehler("kill_nicht_startbar", &e.to_string()),
             }
         }
