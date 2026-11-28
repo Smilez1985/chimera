@@ -52,6 +52,9 @@ SERVICE_SSH_UNITS="ssh.service sshd.service"
 #: Wie weit die Sitzung vor dem Speicherkiller geschuetzt wird. -1000 hat sshd
 #: selbst; fuer die Sitzungsprozesse ist -900 genug und laesst dem Kernel Luft.
 SERVICE_SSH_OOM=-900
+#: Watchdog-Frist. Der BCM2835 kann 1 s bis unbegrenzt; 15 s ist die Vorgabe
+#: des Kerneltreibers. systemd fuettert alle Frist/2.
+: "${SERVICE_WATCHDOG_SEK:=15s}"
 
 service_unit_pfad()  { rootpath "/etc/systemd/system/$CHIMERA_DIENST"; }
 service_stand_pfad() { rootpath "$CHIMERA_STATE/dienst-stand"; }
@@ -588,6 +591,74 @@ service_ssh_schutz() {
 	return 0
 }
 
+# --- Watchdog (28.11.2026) ---------------------------------------------------
+# Warum systemd und nicht ein eigener Prozess: /dev/watchdog laesst genau EINEN
+# Oeffner zu, und der Dienst, der ihn haelt, darf nicht neu gestartet werden --
+# der Installer stoppt aber bei jedem Lauf unsere Dienste. systemd (PID 1)
+# laeuft immer und wird nie von uns angefasst. Kosten: ein write je Frist/2.
+#
+# Deckt: das System haengt (PID 1 kommt nicht mehr zum Zug).
+# Deckt NICHT: einen einzelnen haengenden Dienst -- dafuer braucht es
+# WatchdogSec + sd_notify in der Unit (steht als eigener Punkt in der ROADMAP).
+service_watchdog_text() {
+	cat <<EOF
+# Von chimera-install angelegt (Schritt 98). Der Kernel-Watchdog (Broadcom
+# BCM2835) wird von systemd gefuettert -- nicht von einem Dienst, der beim
+# naechsten Installerlauf neu startet.
+[Manager]
+RuntimeWatchdogSec=$SERVICE_WATCHDOG_SEK
+EOF
+}
+
+service_watchdog() {
+	_sw_dir="$(rootpath "/etc/systemd/system.conf.d")"
+	_sw_datei="$_sw_dir/10-chimera-watchdog.conf"
+	if is_dry_run; then
+		info "[wuerde anlegen] /etc/systemd/system.conf.d/10-chimera-watchdog.conf (RuntimeWatchdogSec=$SERVICE_WATCHDOG_SEK)"
+		return 0
+	fi
+	_sd_neu=0
+	service_datei "$_sw_datei" "$(service_watchdog_text)" || return 2
+	# Nur bei echter Aenderung neu laden: ein daemon-reload bei jedem Lauf
+	# waere Last ohne Wirkung (und der Test "Zweitlauf aendert nichts" hat
+	# genau das angemahnt).
+	[ "$_sd_neu" = 1 ] && systemctl daemon-reload >/dev/null 2>&1 || true
+	_sw_ist="$(systemctl show -p RuntimeWatchdogUSec --value 2>/dev/null || true)"
+	case "$_sw_ist" in
+		""|"0"|"0s")
+			warn "Watchdog nicht scharf (RuntimeWatchdogUSec=$_sw_ist) -- Kernel-Watchdog vorhanden?"
+			return 1 ;;
+	esac
+	info "Watchdog: RuntimeWatchdogSec=$SERVICE_WATCHDOG_SEK (systemd meldet $_sw_ist)"
+	return 0
+}
+
+# --- OOM-Schutz fuer die eigenen Dienste -------------------------------------
+# Der OOM-Killer sucht sich den groessten Verbraucher. Unsere kleinen Dienste
+# (Gateway, Laeufer, Schluesselhelfer) sollen dabei NICHT das Opfer sein: sie
+# sind klein, aber ohne sie ist das Geraet blind. Der Agent selbst bleibt bei 0
+# -- er ist der wahrscheinliche Verursacher und wird von systemd neu gestartet.
+service_oom_schutz() {
+	for _so_u in chimera-tor.service chimera-runner.service chimera-sohelper.service; do
+		_so_d="$(service_unit_pfad)"
+		_so_z="$(dirname "$_so_d")/$_so_u.d/10-chimera-oom.conf"
+		if is_dry_run; then
+			info "[wuerde setzen] $_so_u: OOMScoreAdjust=-900"
+			continue
+		fi
+		# Kein Existenztest: die drei Units legt dieser Installer selbst an
+		# (Schritt 98/99, teils NACH diesem hier). Ein Drop-in fuer eine Unit,
+		# die erst spaeter kommt, ist harmlos -- systemd liest .d/ erst mit der
+		# Unit. Der Eintrag steht im Manifest und geht beim Rueckbau mit.
+		service_datei "$_so_z" "# Von chimera-install angelegt (Schritt 98).
+[Service]
+OOMScoreAdjust=-900
+" || return 2
+	done
+	info "OOM-Schutz: chimera-tor, chimera-runner, chimera-sohelper (-900)"
+	return 0
+}
+
 service_einrichten() {
 	_se_py="$1"
 	_se_repo="$2"
@@ -672,6 +743,10 @@ service_einrichten() {
 	fi
 	log ""
 
+	log "Watchdog und OOM-Schutz"
+	service_watchdog || _se_befund=1
+	service_oom_schutz || _se_befund=1
+	log ""
 	log "Nachweis"
 	if [ "${CHIMERA_KLAMMER:-0}" = 1 ]; then
 		# Die Klammer haelt den Dienst absichtlich angehalten und startet ihn
