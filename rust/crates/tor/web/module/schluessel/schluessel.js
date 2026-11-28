@@ -598,6 +598,17 @@ class ChimeraGithub extends HTMLElement {
         <button id="pruefen">Prüfen und speichern</button>
         <button id="weg" class="gefahr stumm">Eintrag löschen</button>
         <p class="klein" id="meldung"></p>
+      </div>
+      <div class="karte">
+        <h4>Ziel</h4>
+        <p class="klein">Wohin gepusht wird. Auf <code>main</code>, <code>master</code>,
+        <code>entwicklung</code> und <code>v*</code> wird nie gepusht — auch nicht mit Freigabe.</p>
+        <label class="klein">Repository (besitzer/name)</label>
+        <input id="repo" placeholder="Smilez1985/chimera">
+        <label class="klein">Zweig (Vorgabe für den Push)</label>
+        <input id="zweig" placeholder="entwicklung">
+        <button id="ziel">Ziel speichern</button>
+        <p class="klein" id="meldung2"></p>
       </div>`;
     this.laden();
   }
@@ -619,6 +630,10 @@ class ChimeraGithub extends HTMLElement {
       ? `<span class="ja">Token gesetzt</span> — Konto <b>${s.konto || "?"}</b>`
         + (s.scopes ? `, Rechte: ${s.scopes}` : "")
       : `<span class="klein">Noch kein Token eingetragen.</span>`;
+    const r = this.shadowRoot.getElementById("repo");
+    const z = this.shadowRoot.getElementById("zweig");
+    if (r && !r.value) r.value = s.repo || "";
+    if (z && !z.value) z.value = s.zweig || "";
   }
 
   async pruefen() {
@@ -639,9 +654,19 @@ class ChimeraGithub extends HTMLElement {
     this.laden();
   }
 
+  async zielSpeichern() {
+    const r = this.shadowRoot.getElementById("repo").value.trim();
+    const z = this.shadowRoot.getElementById("zweig").value.trim();
+    const m = this.shadowRoot.getElementById("meldung2");
+    const a = await this.ruf("/api/github/ziel", {repo: r, zweig: z});
+    m.textContent = a.ok ? `Gespeichert: ${a.repo} / ${a.zweig}` : (a.fehler || "nicht gespeichert");
+    this.laden();
+  }
+
   verbinden() {
     this.shadowRoot.getElementById("pruefen").onclick = () => this.pruefen();
     this.shadowRoot.getElementById("weg").onclick = () => this.loeschen();
+    this.shadowRoot.getElementById("ziel").onclick = () => this.zielSpeichern();
   }
 }
 
