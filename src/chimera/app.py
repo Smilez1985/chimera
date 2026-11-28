@@ -538,6 +538,12 @@ class Chimera:
         if self.face is not None:
             try:
                 self.face.show_state(what)
+                # Sichtbar im Protokoll (28.11.2026): Ob das Gesicht einen
+                # Zustand zeigt, war bisher nur am Panel zu sehen -- bei einer
+                # Beschwerde "er denkt, das Gesicht steht auf IDLE" gab es
+                # keinen Zeugen. Jetzt steht jede Zustandsmeldung im Log.
+                log.info("Zustand: %s -> Gesicht %s", what,
+                         getattr(getattr(self.face, "state", None), "mood_name", "?"))
             except Exception:                         # noqa: BLE001
                 log.exception("Zustand %r konnte nicht angezeigt werden", what)
         try:

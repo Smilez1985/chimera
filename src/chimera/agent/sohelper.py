@@ -22,7 +22,14 @@ import socket as _socket
 from pathlib import Path
 
 #: Wo der Socket im Betrieb liegt (systemd, Socket-Aktivierung).
+#: Das ist der **Sicherheitshelfer**: er haelt die Schluessel und macht nur ssh.
 STANDARD_SOCKET = "/run/chimera/sohelper.sock"
+
+#: Der **Befehlslaeufer** (28.11.2026): fuehrt `run`, `pausieren` und
+#: `beenden` aus -- als Dienstnutzer, damit er Prozesse dieses Nutzers
+#: signalisieren darf. Getrennt vom Sicherheitshelfer, weil derselbe Prozess
+#: nicht Befehle starten *und* die Schluessel halten darf.
+RUNNER_SOCKET = "/run/chimera/runner.sock"
 
 #: Obergrenze einer Antwortzeile — wie `gemein::zeile::MAX_BYTES`.
 MAX_BYTES = 4 * 1024 * 1024
