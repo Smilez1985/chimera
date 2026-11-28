@@ -30,24 +30,26 @@ Farbe = tuple[int, int, int]
 
 # --- Quellenkatalog ---------------------------------------------------------
 #
-# Abstände ≥ 10 (Regel 7c). Dieselben Namen wie in der Statuszeile, wo
+# Abstände ≥ 10 (Regel 7c), geführt in Zehnern: so bleibt zwischen zwei
+# benachbarten Quellen Platz für eine neue, ohne den ganzen Katalog zu
+# verschieben (am 28.11. gelernt, als "speicher" zwischen 90 und 100 sollte). Dieselben Namen wie in der Statuszeile, wo
 # dieselbe Sache gemeint ist: Wer ``hitze`` auf die Zeile legt, legt es
 # auch auf die LED -- ein Katalog, zwei Darstellungen.
 QUELLEN: dict[str, int] = {
-    "kernel_panik":  130,  # Kernel Panic: rot, Namen morse
-    "halt_and_catch_fire": 120,  # Halt and Catch Fire: rot, Namen morse
-    "oom":           110,  # OOM-Killer hat getoetet: rot, Namen morse
-    "abschaltung":   100,  # geordnetes Herunterfahren: rot, fest
-    "speicher":       95,  # Arbeitsspeicher knapp: rot, pulsierend (DESIGN, "Speicherwacht")
-    "hitze":          90,  # Temperaturwarnung: orange, pulsierend
-    "anbieter_weg":   80,  # Sprachmodell nicht erreichbar: orange, blinkend
-    "spricht":        70,  # Sprachausgabe läuft: Glow, atmend (Pegel kommt später)
-    "hoert":          60,  # Mikrofon offen / Wake-Word: blau, fest (DESIGN `docs/DESIGN.md`, Abschnitt „Umgebungshören im Ruhezustand")
-    "taste":          50,  # Tastendruck quittiert: weiß, schnell blinkend
-    "agentenstatus":  40,  # denkt: Glow, pulsierend
-    "akku":           30,  # Akku unter Schwelle: gelb, langsam blinkend
-    "installer":      20,  # Installer-Lauf beendet: Farbe und Muster je Ausgang
-    "mood":           10,  # Grundzustand: Glow des Gesichts, gedimmt
+    "kernel_panik":  1300,  # Kernel Panic: rot, Namen morse
+    "halt_and_catch_fire": 1200,  # Halt and Catch Fire: rot, Namen morse
+    "oom":           1100,  # OOM-Killer hat getoetet: rot, Namen morse
+    "abschaltung":   1000,  # geordnetes Herunterfahren: rot, fest
+    "speicher":       950,  # Arbeitsspeicher knapp: rot, pulsierend (DESIGN, "Speicherwacht")
+    "hitze":          900,  # Temperaturwarnung: orange, pulsierend
+    "anbieter_weg":   800,  # Sprachmodell nicht erreichbar: orange, blinkend
+    "spricht":        700,  # Sprachausgabe läuft: Glow, atmend (Pegel kommt später)
+    "hoert":          600,  # Mikrofon offen / Wake-Word: blau, fest (DESIGN `docs/DESIGN.md`, Abschnitt „Umgebungshören im Ruhezustand")
+    "taste":          500,  # Tastendruck quittiert: weiß, schnell blinkend
+    "agentenstatus":  400,  # denkt: Glow, pulsierend
+    "akku":           300,  # Akku unter Schwelle: gelb, langsam blinkend
+    "installer":      200,  # Installer-Lauf beendet: Farbe und Muster je Ausgang
+    "mood":           100,  # Grundzustand: Glow des Gesichts, gedimmt
 }
 
 REIHENFOLGE: tuple[str, ...] = tuple(sorted(QUELLEN, key=lambda q: (-QUELLEN[q], q)))

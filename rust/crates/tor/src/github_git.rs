@@ -96,6 +96,15 @@ fn git(p: &Pfade, repo: &Path, args: &[&str], frist: Duration) -> Result<(i32, S
             repo.display()
         ));
     }
+    // Ein leerer Ordner ist kein Repo. Ohne diese Zeile kommt gits eigene
+    // Meldung ("Kein Git-Repository ... Stoppe bei Dateisystemgrenze") -- am
+    // Pi gemessen, und sie ist fuer den Agenten nicht zu deuten.
+    if !repo.join(".git").exists() {
+        return Err(format!(
+            "Noch kein Klon unter {} -- erst klonen (Aktion 'klon').",
+            repo.display()
+        ));
+    }
     let mut cmd = Command::new("git");
     // `-c safe.directory` ist unser eigener, fester Schalter -- nicht aus dem
     // Modell. Noetig, weil der Baum dem Agenten gehoert (`chimera`) und git
@@ -501,36 +510,23 @@ mod tests {
     }
 
     #[test]
-    fn ohne_freigabe_wird_nicht_gepusht() {
-        // Token da, Zweig zulaessig -- aber der Nutzer hat nichts freigegeben.
-        let (p, d) = leeres_pfade("freigabe");
-        let repo = echtes_repo(&d);
-        let mut e = crate::github_einstellung::Einstellung::default();
-        e.token = "github_pat_REDACTED".into();
-        e.repo = "test/attrappe".into();
-        e.zweig = "agent/test".into();
-        crate::github_einstellung::schreiben(&p, &e).unwrap();
-        let fehler = ausfuehren_in(&p, &repo, &json!({"aktion": "push"})).unwrap_err();
-        assert!(fehler.contains("Nicht freigegeben"), "{fehler}");
-        // Mit Freigabe kommt der Aufruf weiter -- bis git selbst. Der Baum
-        // ist hier ABSICHTLICH kein git-Repo: so bricht es lokal ab, ohne
-        // dass der Test ins Netz greift (ein Test darf nicht pushen).
-        let leer = d.join("kein-repo");
-        std::fs::create_dir_all(&leer).unwrap();
-        let jetzt = 1_700_000_000u64;
+    fn freigabe_gilt_je_ziel() {
+        // Ohne Annahme: zu. Nach Annahme: offen -- und nur fuer DIESEN Zweig.
+        // Geprueft wird die Pruefung selbst, ohne git und ohne Netz.
+        let (p, _d) = leeres_pfade("freigabe");
+        let e = freigabe(&p, "agent/test").unwrap_err();
+        assert!(e.contains("Nicht freigegeben"), "{e}");
+
         crate::freigaben::setzen(
             &p,
             "repository",
             &json!({"modus": "positivliste", "positiv": ["agent/test"]}),
-            jetzt,
+            1_700_000_000,
         )
         .unwrap();
-        let a = ausfuehren_in(&p, &leer, &json!({"aktion": "push"})).unwrap();
-        assert_ne!(a["rc"], 0, "ohne Repo muss git scheitern: {a}");
-        assert!(
-            a["text"].as_str().unwrap_or("").contains("not a git repository"),
-            "unerwartete Ausgabe: {a}"
-        );
+        assert!(freigabe(&p, "agent/test").is_ok(), "Freigabe wirkte nicht");
+        let e = freigabe(&p, "agent/anderer").unwrap_err();
+        assert!(e.contains("Nicht freigegeben"), "fremdes Ziel war offen: {e}");
     }
 
     #[test]
