@@ -376,7 +376,7 @@ pub fn wahl_speichern(p: &Pfade, wahl: &Value) -> Result<(), String> {
 /// Web-Modul die Struktur ueberschreiben, und drei Tueren haetten drei
 /// Fassungen von "lesen, aendern, schreiben". Jedes Feld prueft seinen Wert
 /// selbst (`feld_wert_pruefen`), weil "gueltig" je Feld etwas anderes heisst.
-const EINZELN_SETZBAR: &[&str] = &["stream", "reihenfolge", "anbieter", "modell", "denken"];
+const EINZELN_SETZBAR: &[&str] = &["stream", "reihenfolge", "anbieter", "modell", "denken", "suche"];
 
 /// Die Denkstufen, die eine Tuer hoechstens verlangen darf. Neutrale Namen;
 /// die Uebersetzung in die Sprache des Anbieters macht das Gateway
@@ -425,6 +425,66 @@ fn chat_wahl_wert(feld: &str, wert: &Value) -> Result<Value, (&'static str, Stri
     }
 }
 
+/// Die festen Suchquellen (DESIGN, Tabelle „Suchquellen", 29.10.2026).
+/// `searxng` verlangt immer eine Adresse -- eine fremde oeffentliche Instanz
+/// als Vorgabe ist bewusst nicht vorgesehen.
+pub const SUCHQUELLEN_FEST: &[&str] = &["ollama", "ddg"];
+
+/// Hoechstzahl der Suchquellen. Mehr als eine Handvoll ist keine Wahl mehr,
+/// sondern eine Liste, die niemand pflegt (dieselbe Ueberlegung wie KETTE_MAX).
+pub const SUCHQUELLEN_MAX: usize = 8;
+
+fn suchquelle_pruefen(q: &str) -> Result<String, (&'static str, String)> {
+    let t = q.trim();
+    if t.is_empty() {
+        return Err(("wert_ungueltig", "Leere Suchquelle.".into()));
+    }
+    if SUCHQUELLEN_FEST.contains(&t) {
+        return Ok(t.to_string());
+    }
+    if let Some(adresse) = t.strip_prefix("searxng:") {
+        let adresse = adresse.trim();
+        if adresse.starts_with("http://") || adresse.starts_with("https://") {
+            return Ok(format!("searxng:{adresse}"));
+        }
+        return Err((
+            "wert_ungueltig",
+            format!("searxng braucht eine Adresse mit http:// oder https:// (bekam {adresse:?})."),
+        ));
+    }
+    Err((
+        "wert_ungueltig",
+        format!("Quelle {t:?} kenne ich nicht (bekannt: ollama, ddg, searxng:<adresse>)."),
+    ))
+}
+
+/// `{"suche": {"quellen": [...]}}` -- ein Objekt, weil `wahl.json` dort eine
+/// Struktur fuehrt und nicht nur eine Liste.
+fn suche_wert(wert: &Value) -> Result<Value, (&'static str, String)> {
+    let liste = wert
+        .get("quellen")
+        .and_then(Value::as_array)
+        .ok_or(("wert_ungueltig", format!("\"suche\" braucht {{\"quellen\": [...]}} (bekam {wert}).")))?;
+    if liste.len() > SUCHQUELLEN_MAX {
+        return Err((
+            "wert_ungueltig",
+            format!("\"suche\" hat {} Quellen, hoechstens {SUCHQUELLEN_MAX}.", liste.len()),
+        ));
+    }
+    let mut sauber: Vec<String> = Vec::with_capacity(liste.len());
+    for e in liste {
+        let Some(text) = e.as_str() else {
+            return Err(("wert_ungueltig", format!("Eintrag {e} ist kein Text.")));
+        };
+        let q = suchquelle_pruefen(text)?;
+        if sauber.iter().any(|x| x == &q) {
+            return Err(("wert_ungueltig", format!("Quelle \"{q}\" steht doppelt.")));
+        }
+        sauber.push(q);
+    }
+    Ok(json!({"quellen": sauber}))
+}
+
 /// Den Wert fuer ein Feld pruefen und in die Form bringen, die in die Datei
 /// geht. `Err` nennt Code und Grund -- der Aufrufer meldet beides weiter.
 fn feld_wert_pruefen(feld: &str, wert: &Value) -> Result<Value, (&'static str, String)> {
@@ -464,6 +524,7 @@ fn feld_wert_pruefen(feld: &str, wert: &Value) -> Result<Value, (&'static str, S
             }
             Ok(json!(sauber))
         }
+        "suche" => suche_wert(wert),
         _ => Err(("feld_unbekannt", format!("Feld \"{feld}\" hat keine Pruefung."))),
     }
 }
