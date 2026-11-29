@@ -5674,6 +5674,19 @@ eigener Zustand ab 80). Bei 65 °C drosselt die Firmware dauerhaft, bevor
 das Gesicht überhaupt „heiß" zeigt. Jetzt: **drosseln ab 75 °C**, damit die
 Anzeige vor der Drosselung warnt und nicht danach.
 
+**Zwei Speicherzahlen, nie nur eine (smilez, 29.11.2026).** `MemTotal −
+MemAvailable` enthält die **tmpfs** — Seiten, die keinem Prozess gehören und
+nicht freigebbar sind. Wer nur diese Zahl sieht, sucht den Verbraucher beim
+Prozess, während eine RAM-Disk den Speicher hält (am Pi: 100 MB von 462 MB).
+Deshalb nennt jede Stelle, die eine RAM-Zahl zeigt, **beide**: „verwendet
+gesamt (mit RAM-Disk)" und „verwendet raw (ohne RAM-Disk)", berechnet als
+`MemTotal − MemAvailable` bzw. dieselbe Zahl minus `Shmem`. Das gilt für die
+Statusseite (`status.rs`, Zeile „Arbeitsspeicher (Prozesse)" plus eigene
+Zeile für die RAM-Disk) und für die Speicherlage (`speicherlage.rs`,
+`belegt_kb()` / `belegt_raw_kb()`). **Die Stufe** der Speicherlage hängt
+weiter am Prozentwert **mit** RAM-Disk — eine tmpfs ist echter Speicher und
+darf die Warnung nicht entschärfen.
+
 **Messreste gehören nicht nach `/tmp` (entschieden 13.11., am Pi
 gefunden).** Auf dem Pi ist `/tmp` eine **tmpfs** — jeder Messbaum liegt
 also im RAM und zählt gegen dieselben 462 MB, die der Dienst braucht. Am

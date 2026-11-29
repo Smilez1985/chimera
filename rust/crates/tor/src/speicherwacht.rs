@@ -490,14 +490,26 @@ pub fn starten(pfade: crate::daten::Pfade) {
                         crate::speicherlage::Stufe::Knapp => Stufe::Warnung,
                         crate::speicherlage::Stufe::Unmittelbar => Stufe::Fehler,
                     };
+                    // Beide Zahlen nennen (smilez, 29.11.2026): die Summe
+                    // enthaelt die RAM-Disk, der Rohwert nicht. Ohne die
+                    // Trennung sucht man den Verbraucher beim Prozess,
+                    // waehrend eine tmpfs den Speicher haelt.
                     melden(
                         st,
                         &format!(
-                            "Speicherlage: {} ({:.1} % verfuegbar, {} kB von {} kB)",
+                            "Speicherlage: {} ({:.1} % verfuegbar, {} von {} MiB; \
+                             verwendet {} MiB mit RAM-Disk, {} MiB ohne ({})",
                             lage.stufe.name(),
                             lage.prozent(),
-                            lage.verfuegbar_kb,
-                            lage.total_kb
+                            lage.belegt_kb() / 1024,
+                            lage.total_kb / 1024,
+                            lage.belegt_kb() / 1024,
+                            lage.belegt_raw_kb() / 1024,
+                            if lage.shmem_kb > 0 {
+                                format!("{} MiB davon RAM-Disk", lage.shmem_kb / 1024)
+                            } else {
+                                "keine RAM-Disk gemessen".to_string()
+                            }
                         ),
                     );
                     melden(st, &format!("Speicherlage: Grund {}", lage.grund));

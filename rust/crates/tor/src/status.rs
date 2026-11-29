@@ -471,11 +471,25 @@ impl Sonde for Arbeitsspeicher {
                         id: "speicher".into(),
                         gruppe: "Speicher",
                         titel: "Arbeitsspeicher (Prozesse)".into(),
-                        text: format!(
-                            "{} von {} belegt ({p:.0} %)",
-                            fmt_mib(prozesse),
-                            fmt_mib(gesamt)
-                        ),
+                        // Beide Zahlen in EINER Zeile (smilez, 29.11.2026):
+                        // der Rohwert (Prozesse) und die Summe mit der
+                        // RAM-Disk -- aber nur, wenn es eine gibt. Ohne
+                        // tmpfs waeren beide gleich, und ein Zusatz, der
+                        // nichts hinzufuegt, ist Rauschen.
+                        text: {
+                            let mut t = format!(
+                                "{} von {} belegt ({p:.0} %)",
+                                fmt_mib(prozesse),
+                                fmt_mib(gesamt)
+                            );
+                            if disk > 0 {
+                                t.push_str(&format!(
+                                    " · mit RAM-Disk {}",
+                                    fmt_mib(gesamt.saturating_sub(ehrlich_frei))
+                                ));
+                            }
+                            t
+                        },
                         wert: Some(prozesse as f64),
                         einheit: "MiB",
                         anteil: Some(p),
@@ -779,6 +793,14 @@ mod tests {
         assert_eq!(z[0].wert, Some(412.0));
         assert_eq!(z[1].wert, Some(100.0));
         assert!(z[0].text.contains("Arbeitsspeicher") || z[0].text.contains("412"));
+        // Beide Zahlen in der Zeile (smilez, 29.11.2026): 412 MiB ohne
+        // RAM-Disk, 512 MiB mit (1 GiB - 512 MiB verfuegbar).
+        assert!(z[0].text.contains("412"), "Rohwert fehlt: {}", z[0].text);
+        assert!(
+            z[0].text.contains("mit RAM-Disk 512"),
+            "Summe mit RAM-Disk fehlt: {}",
+            z[0].text
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 

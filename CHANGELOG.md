@@ -1628,6 +1628,23 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   fertigen Fall bereitgestellt.
 
 ### Geändert
+- **Die RAM-Angabe nennt beide Zahlen** (smilez, 29.11.2026: *„da muss RAM
+  verwendet gesamt (mit ramdisk) und RAM verwendet raw (ohne ramdisk)
+  getrennt gezeigt werden"*). `MemTotal − MemAvailable` enthält die tmpfs —
+  Seiten, die keinem Prozess gehören und nicht freigegeben werden. Neu:
+  `Lage::belegt_kb()` (mit RAM-Disk) und `Lage::belegt_raw_kb()` (ohne,
+  `Shmem` abgezogen); die Speicherlage-Meldung nennt beide
+  („verwendet 512 MiB mit RAM-Disk, 412 MiB ohne (100 MiB davon RAM-Disk)"),
+  die Statuszeile hängt „· mit RAM-Disk 512 MB" an — **nur wenn es eine
+  gibt**, sonst wäre der Zusatz Rauschen. Die **Stufe** hängt weiter am
+  Prozentwert mit RAM-Disk: eine tmpfs ist echter Speicher und darf die
+  Warnung nicht entschärfen (DESIGN, Regel Speicherwacht).
+  Beleg: `cargo test chimera-tor` **590 ok**, zwei neue Fälle
+  (`belegt_mit_und_ohne_ramdisk`: 1024/512/100 → 512 mit, 412 ohne;
+  `ohne_shmem_sind_beide_zahlen_gleich`) und ein erweiterter
+  (`ram_disk_ist_eine_eigene_zeile` prüft beide Zahlen im Text).
+  Gegenprobe gemessen: ohne den `Shmem`-Abzug wird
+  `belegt_mit_und_ohne_ramdisk` rot.
 - **`tools/abgleich.sh` fragt den Stand dort, wo er jetzt steht — und prüft,
   ob das Binary zum Inhalt gehört** (29.11.2026). Nach dem Rust-Umbau schreibt
   Schritt 55 `state/rust-stand` (`<commit> <hash des rust/-Baums> <version>`);

@@ -88,6 +88,9 @@ pub struct Lage {
     pub grund: String,
     pub verfuegbar_kb: u64,
     pub total_kb: u64,
+    /// Was in tmpfs/RAM-Disk steckt (`Shmem:`), in kB. Diese Seiten zaehlen
+    /// in `MemAvailable` als **belegt** und gehoeren keinem Prozess.
+    pub shmem_kb: u64,
     pub zaehler: Zaehler,
 }
 
@@ -97,6 +100,24 @@ impl Lage {
             return 0.0;
         }
         100.0 * self.verfuegbar_kb as f64 / self.total_kb as f64
+    }
+
+    /// Belegt **mit** RAM-Disk: `MemTotal - MemAvailable`.
+    ///
+    /// Das ist die Zahl, die ein `free` zeigt — und sie enthaelt die tmpfs.
+    pub fn belegt_kb(&self) -> u64 {
+        self.total_kb.saturating_sub(self.verfuegbar_kb)
+    }
+
+    /// Belegt **ohne** RAM-Disk: dieselbe Zahl minus `Shmem`.
+    ///
+    /// Das ist der Anteil, den Prozesse halten. Beide Zahlen nebeneinander
+    /// sind der Punkt (smilez, 29.11.2026: *„da muss RAM verwendet gesamt
+    /// (mit ramdisk) und RAM verwendet raw (ohne ramdisk) getrennt gezeigt
+    /// werden"*): ohne die Trennung sucht man den Verbraucher bei einem
+    /// Prozess, während eine tmpfs den Speicher haelt.
+    pub fn belegt_raw_kb(&self) -> u64 {
+        self.belegt_kb().saturating_sub(self.shmem_kb)
     }
 }
 
@@ -188,6 +209,9 @@ pub fn messen_mit(
 ) -> Lage {
     let total = wert(meminfo, "MemTotal:").unwrap_or(0);
     let verfuegbar = wert(meminfo, "MemAvailable:").unwrap_or(0);
+    // Ohne `Shmem:` (alte Kernel, Container) bleibt 0 -- dann sind beide
+    // Zahlen gleich, und die Meldung sagt das mit "keine RAM-Disk gemessen".
+    let shmem = wert(meminfo, "Shmem:").unwrap_or(0);
     let zaehler = Zaehler {
         allocstall: vmstat_summe(vmstat, "allocstall"),
         pgsteal_direct: vmstat_summe(vmstat, "pgsteal_direct"),
@@ -247,7 +271,14 @@ pub fn messen_mit(
     } else {
         gruende.join(", ")
     };
-    Lage { stufe, grund, verfuegbar_kb: verfuegbar, total_kb: total, zaehler }
+    Lage {
+        stufe,
+        grund,
+        verfuegbar_kb: verfuegbar,
+        total_kb: total,
+        shmem_kb: shmem,
+        zaehler,
+    }
 }
 
 /// PSI `some avg10` ab hier = knapp. (Getrennt benannt, weil die Konstante
@@ -281,6 +312,43 @@ mod tests {
 
     fn meminfo(total: u64, avail: u64) -> String {
         format!("MemTotal:       {total} kB\nMemFree:        1000 kB\nMemAvailable:   {avail} kB\n")
+    }
+
+    /// Mit RAM-Disk: `Shmem` steht in der Datei und zaehlt zu den belegten
+    /// Seiten, gehoert aber keinem Prozess.
+    fn meminfo_mit_disk(total: u64, avail: u64, shmem: u64) -> String {
+        format!(
+            "MemTotal:       {total} kB\nMemFree:        1000 kB\n\
+             MemAvailable:   {avail} kB\nShmem:          {shmem} kB\n"
+        )
+    }
+
+    /// Beide Zahlen getrennt (smilez, 29.11.2026): mit und ohne RAM-Disk.
+    #[test]
+    fn belegt_mit_und_ohne_ramdisk() {
+        // 1024 MiB total, 512 MiB verfuegbar, davon 100 MiB in tmpfs.
+        let l = messen_mit(
+            &meminfo_mit_disk(1048576, 524288, 102400),
+            None, &vmstat(0, 0, 0), None, &Schwellen::default(),
+        );
+        assert_eq!(l.total_kb, 1048576);
+        assert_eq!(l.shmem_kb, 102400);
+        // mit RAM-Disk: 1024 - 512 = 512 MiB
+        assert_eq!(l.belegt_kb(), 524288);
+        // ohne RAM-Disk: 512 - 100 = 412 MiB
+        assert_eq!(l.belegt_raw_kb(), 421888);
+        // Die Stufe haengt weiter am Prozentwert mit RAM-Disk -- eine tmpfs
+        // ist echter Speicher und darf die Warnung nicht entschaerfen.
+        assert_eq!(l.stufe, Stufe::Ruhig, "{:?}", l.grund);
+    }
+
+    /// Ohne `Shmem:` fallen beide Zahlen zusammen -- das ist kein Fehler,
+    /// sondern ein alter Kernel oder ein Container.
+    #[test]
+    fn ohne_shmem_sind_beide_zahlen_gleich() {
+        let l = messen(&meminfo(1048576, 524288), None, &vmstat(0, 0, 0), None);
+        assert_eq!(l.shmem_kb, 0);
+        assert_eq!(l.belegt_kb(), l.belegt_raw_kb());
     }
 
     fn vmstat(alloc: u64, steall: u64, pswp: u64) -> String {
