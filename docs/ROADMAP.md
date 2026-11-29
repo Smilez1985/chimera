@@ -269,10 +269,6 @@ Entscheidung über Rechte, nicht über Oberfläche.
   Authkey und Login-Server sind nicht eingebbar. Das widerspricht der
   DESIGN-Regel „Tailscale — gelesen, nicht gesteuert" und braucht dort eine
   Änderung, keine stille Erweiterung.
-- **Fremde Hinweise in „Anbieter" und „Ollama".** smilez sieht dort Texte zu
-  Tailscale und SSH. Im Baum steht davon nichts (geprüft in `anbieter.js`,
-  `ollama.js`, und in der eingespielten Fassung auf dem Gerät): erst den
-  Wortlaut holen, dann ändern.
 
 ## Phase ACP — Chimera als Agent für Editoren und IDEs (DESIGN: Regel „ACP“)
 
