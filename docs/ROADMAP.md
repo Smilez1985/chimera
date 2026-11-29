@@ -257,10 +257,6 @@ nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
   Authkey und Login-Server sind nicht eingebbar. Das widerspricht der
   DESIGN-Regel „Tailscale — gelesen, nicht gesteuert" und braucht dort eine
   Änderung, keine stille Erweiterung.
-- **RAM-Angabe: tmpfs getrennt ausweisen.** Die Statusseite tut es schon
-  (`status.rs:467` rechnet die RAM-Disk heraus, eigene Zeile daneben). Offen
-  ist, ob die **Speicherlage** (`speicherlage.rs:190`, `MemAvailable`) und die
-  Anzeige am Gerät mitgezogen werden — dort zählt die tmpfs weiter als belegt.
 - **Fremde Hinweise in „Anbieter" und „Ollama".** smilez sieht dort Texte zu
   Tailscale und SSH. Im Baum steht davon nichts (geprüft in `anbieter.js`,
   `ollama.js`, und in der eingespielten Fassung auf dem Gerät): erst den
