@@ -20,6 +20,8 @@ class ChimeraStatus extends HTMLElement {
         .ok .w { color:#e6e8ee; }
         .warnung .bahn > div, .kritisch .bahn > div { color:inherit; }
         small { color:#8a90a2; }
+        button.stumm { background:transparent; color:#8a90a2; border:1px solid #2b2f3b; border-radius:.3rem; font:inherit; cursor:pointer; padding:0 .35rem; margin-left:.4rem; }
+        button.stumm:disabled { opacity:.4; cursor:default; }
       </style>
       <div id="t"></div><p><small id="zeit"></small></p>`;
     this.laden();
@@ -35,6 +37,10 @@ class ChimeraStatus extends HTMLElement {
       d.textContent = "Fehler: " + (r.fehler || "nicht erreichbar"); t.appendChild(d); return;
     }
     let gruppe = null;
+    // Dienste, fuer die es einen Knopf gibt -- dieselbe Liste wie im
+    // einkompilierten chimera-neustart. Der Knopf schickt nur den NAMEN;
+    // was dann laeuft, entscheidet die root-eigene Unit.
+    const KNOPF = ["chimera", "chimera-tor", "chimera-runner", "chimera-sohelper"];
     for (const z of r.zeilen || []) {
       if (z.gruppe !== gruppe) {
         gruppe = z.gruppe;
@@ -44,7 +50,33 @@ class ChimeraStatus extends HTMLElement {
       const k = document.createElement("div"); k.className = "k";
       const a = document.createElement("span"); a.className = "t"; a.textContent = z.titel;
       const b = document.createElement("span"); b.className = "w"; b.textContent = z.text;
-      k.append(a, b); d.appendChild(k);
+      k.append(a, b);
+      // Der Knopf steht NUR an Dienstzeilen, fuer die es einen gibt. Der
+      // Titel im Status ist der Unit-Name ohne ".service".
+      if (z.gruppe === "DIENSTE" && KNOPF.includes(z.titel)) {
+        const knopf = document.createElement("button");
+        knopf.textContent = "↻";
+        knopf.title = "Dienst neu starten";
+        knopf.className = "stumm";
+        knopf.onclick = async () => {
+          if (!window.confirm("Dienst " + z.titel + " neu starten?")) return;
+          knopf.disabled = true;
+          const q = await window.chimera.api("/api/status/neustart", {
+            method: "POST", body: JSON.stringify({ dienst: z.titel }),
+          });
+          knopf.disabled = false;
+          if (!q.ok) {
+            const f = document.createElement("div");
+            f.className = "z kritisch";
+            f.textContent = "Neustart gescheitert: " + ((q.fehler && q.fehler.text) || q.fehler || "?");
+            d.appendChild(f);
+            return;
+          }
+          this.laden();
+        };
+        k.append(knopf);
+      }
+      d.appendChild(k);
       if (typeof z.anteil === "number") {
         const bahn = document.createElement("div"); bahn.className = "bahn";
         const f = document.createElement("div"); f.style.width = Math.max(0, Math.min(100, z.anteil)) + "%";
@@ -52,6 +84,14 @@ class ChimeraStatus extends HTMLElement {
       }
       t.appendChild(d);
     }
+    // Wo kein Knopf steht, steht der Grund: Laeufer und Ausfuehrer werden
+    // ueber Sockets gestartet und fahren bei Bedarf selbst hoch -- ein
+    // "Neustart" waere dort eine Bezeichnung ohne Inhalt.
+    const hinweis = document.createElement("p");
+    hinweis.className = "klein";
+    hinweis.textContent = "Knopf nur bei Diensten, die dauerhaft laufen. "
+      + "chimera-runner und chimera-sohelper werden ueber Sockets gestartet und kommen bei Bedarf selbst.";
+    t.appendChild(hinweis);
     this.shadowRoot.getElementById("zeit").textContent = "Stand: " + new Date().toLocaleTimeString();
   }
 }

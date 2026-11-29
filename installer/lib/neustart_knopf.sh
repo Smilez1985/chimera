@@ -4,20 +4,20 @@
 #
 # **Was hier entsteht:** je Dienst ein eigener Unix-Socket unter
 # `/run/chimera/neustart/`, root-eigen, Modus 0660, Gruppe `chimera-tor`.
-# Wer sich mit dem Socket **verbindet**, löst genau einen Befehl aus --
+# Wer sich mit dem Socket **verbindet**, loest genau einen Befehl aus --
 # es wird nichts gesendet, nichts gelesen, nichts ausgewertet. Der Befehl
 # steht in der root-eigenen `.service`-Einheit und lautet immer
 # `/opt/chimera/bin/chimera-neustart <dienst>.service`.
 #
-# **Warum so und nicht anders** (smilez, 29.11.2026: *„der Button macht genau
-# diesen Befehl ... nicht möglich, das im laufenden Betrieb umzumappen"*):
+# **Warum so und nicht anders** (smilez, 29.11.2026: *"der Button macht genau
+# diesen Befehl ... nicht moeglich, das im laufenden Betrieb umzumappen"*):
 #   - Kein Skript, keine Datei mit Inhalt, kein freier Text: der Endpunkt IST
 #     der Befehl.
 #   - Die Zuordnung steht **im Binary** (`chimera-neustart`, einkompilierte
-#     Liste) **und** in der root-eigenen Unit. Wer sie ändern will, braucht
+#     Liste) **und** in der root-eigenen Unit. Wer sie aendern will, braucht
 #     root oder einen Commit.
 #   - Kein `setuid`, kein `sudo`: systemd startet das Programm als root.
-#   - Missbrauchsbremse ohne Zustandsdatei: `StartLimitBurst` zählt systemd.
+#   - Missbrauchsbremse ohne Zustandsdatei: `StartLimitBurst` zaehlt systemd.
 #
 # Der Installer schreibt nur Einheiten; er startet keine Dienste neu.
 
@@ -140,6 +140,18 @@ neustart_knopf_einrichten() {
 # Rueckbau: Sockets stoppen und abmelden, Einheiten entfernen.
 neustart_knopf_rueckbau() {
 	_fehler=0
+	# Erst nachsehen, ob ueberhaupt etwas da ist: ohne Einheiten gibt es
+	# nichts zurueckzubauen, und dann wird auch kein systemctl gerufen
+	# (ein Befund ohne Gegenstand waere ein Fehlalarm -- im Rueckbau-Test
+	# genau so aufgetreten, 29.11.2026).
+	_da=0
+	for _d in $NEUSTART_DIENSTE; do
+		[ -f "$(rootpath "/etc/systemd/system/$NEUSTART_EINHEIT_PRAEFIX-$_d.socket")" ] && _da=1
+	done
+	if [ "$_da" = 0 ]; then
+		info "Keine Neustart-Knoepfe eingerichtet -- nichts zurueckzubauen."
+		return 0
+	fi
 	for _d in $NEUSTART_DIENSTE; do
 		_e="$NEUSTART_EINHEIT_PRAEFIX-$_d"
 		if is_dry_run; then

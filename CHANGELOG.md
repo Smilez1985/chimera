@@ -51,6 +51,10 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `installer/tests/test-neustart-knopf.sh` 24 ok;
   `counter-check-neustart-knopf.sh` **4/4 rot** (ohne Programm trotzdem
   schreiben, weltweit offener Socket, Bremse auf 0, nicht idempotent).
+  **Noch nicht angeschlossen:** der Knopf im Reiter „Status" und die Route
+  `/api/status/neustart` sind gebaut, aber die Kapsel ist auf dem Gerät noch
+  nicht eingerichtet (Modul 32 wird bewusst noch nicht eingespielt, solange
+  die Frage „Sockets statt Kapsel" offen ist).
 - **Tailscale-Authkey eintragen und verbinden — aus einer Maske, nicht aus dem
   Chat** (smilez, 29.11.2026: *„die Maske kann es doch direkt an den Halter von
   Passwörtern und Tokens durchreichen"*). Der Authkey geht über eine neue
