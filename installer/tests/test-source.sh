@@ -90,6 +90,29 @@ printf 'print(1)\n' >"$W/b/src/chimera/haupt.py"
 _hb="$(bib source_hash "$W/b")"
 [ "$_hb" != "$_ha" ] && ok "umbenannte Datei -> anderer Hash" || bad "umbenannte Datei, gleicher Hash"
 
+# --- 3b. Testreste gehoeren nicht zum Stand (29.11.2026) ------------------
+# .pytest_cache wurde jahrelang mitkopiert: er stand im Arbeitsbaum, in dem
+# jemand pytest laufen liess, und der Hash kannte ihn nicht. Seit 29.11. ist
+# er ausgeschlossen UND wird aus bestehenden Kopien entfernt.
+check "ohne .pytest_cache: Hash unveraendert" "$(bib source_hash "$W/a")" "$_ha"
+mkdir -p "$W/b2"
+cp -r "$W/a/." "$W/b2/"
+mkdir -p "$W/b2/.pytest_cache/v/cache" "$W/b2/src/chimera/__pycache__"
+printf 'x' >"$W/b2/.pytest_cache/CACHEDIR.TAG"
+printf 'x' >"$W/b2/src/chimera/__pycache__/m.pyc"
+printf 'x' >"$W/b2/alt.pyc"
+check ".pytest_cache und Bytecode zaehlen nicht mit" "$(bib source_hash "$W/b2")" "$_ha"
+check "Aufraeumen nennt 4 Pfade" "$(bib source_aufraeumen "$W/b2")" 4
+[ -e "$W/b2/.pytest_cache" ] && bad ".pytest_cache blieb liegen" || ok ".pytest_cache entfernt"
+[ -e "$W/b2/src/chimera/__pycache__" ] && bad "__pycache__ blieb liegen" || ok "__pycache__ entfernt"
+[ -e "$W/b2/alt.pyc" ] && bad "*.pyc blieb liegen" || ok "*.pyc entfernt"
+[ -f "$W/b2/VERSION" ] && ok "Aufraeumen laesst Nutzdaten stehen" || bad "Aufraeumen hat zu viel geloescht"
+# Zweiter Lauf muss schweigen -- ein Aufraeumen, das immer etwas meldet,
+# verschleierte, ob es etwas zu tun gab (der Arbeitsbaum hier fuehrt selbst
+# ein untracked installer/lib/py/__pycache__, das mitkopiert wurde).
+bib source_aufraeumen "$W/a" >/dev/null 2>&1
+check "Aufraeumen: zweiter Lauf findet nichts mehr" "$(bib source_aufraeumen "$W/a")" 0
+
 # --- 4. Ganzer Lauf ueber den Laeufer --------------------------------------
 # $1 Startbaum, weitere Argumente an chimera-install. Ausgabe/rc nach $W.
 R="$W/root"; mkdir -p "$R"
@@ -149,6 +172,20 @@ check "Zweitlauf rc 0" "$(cat "$W/rc")" 0
 if grep -q 'bereits dieser Stand' "$W/aus"; then ok "Zweitlauf: nichts zu tun"; else bad "Zweitlauf meldet keine Gleichheit"; fi
 grep -q 'Neustart aus' "$W/aus" && bad "Zweitlauf startete neu" || ok "Zweitlauf: kein Neustart"
 check "Zweitlauf: source/ nicht neu geschrieben" "$(stat -c %Y "$SRC/VERSION")" "$_m1"
+
+# Reste aus einer alten Installation: der Inhalt ist gleich (Hash ignoriert
+# sie), also "nichts zu tun" -- aufgeraeumt werden muessen sie trotzdem,
+# sonst blieben sie fuer immer liegen.
+mkdir -p "$SRC/.pytest_cache/v/cache" "$SRC/src/chimera/__pycache__"
+printf 'x' >"$SRC/.pytest_cache/CACHEDIR.TAG"
+printf 'x' >"$SRC/src/chimera/__pycache__/m.pyc"
+installer "$W/a"
+check "Reste: Lauf rc 0" "$(cat "$W/rc")" 0
+if grep -q 'Reste entfernt in' "$W/aus"; then ok "Reste: gemeldet"
+else bad "Reste: nicht gemeldet"; fi
+[ -e "$SRC/.pytest_cache" ] && bad "Reste: .pytest_cache liegt noch in source/" || ok "Reste: .pytest_cache entfernt"
+[ -e "$SRC/src/chimera/__pycache__" ] && bad "Reste: __pycache__ liegt noch in source/" || ok "Reste: __pycache__ entfernt"
+check "Reste: Inhalt unberuehrt (gleicher Hash)" "$(bib source_hash "$SRC")" "$_ha"
 
 # Aus einem anderen Startpfad, gleicher Inhalt: ebenfalls nichts zu tun.
 cp -r "$W/a" "$W/a2"; mkdir -p "$W/a2/.git"

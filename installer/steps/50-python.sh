@@ -190,6 +190,12 @@ _soll="$(source_hash "$REPO")" || _soll=""
 [ -n "$_soll" ] || { err "Pruefsumme von $REPO leer -- Abbruch."; log_close 2; exit 2; }
 _ist="$(source_hash "$CODE" 2>/dev/null || true)"
 if [ "$_soll" = "$_ist" ]; then
+	# Reste aus alten Laeufen entfernen: der Hash ignoriert sie, ohne dieses
+	# Aufraeumen blieben sie fuer immer liegen (29.11.2026, .pytest_cache).
+	if ! is_dry_run; then
+		_rest="$(source_aufraeumen "$CODE")"
+		[ "${_rest:-0}" = 0 ] || info "Reste entfernt in productive/code: $_rest Pfad(e)"
+	fi
 	info "productive/code ist bereits dieser Stand."
 elif is_dry_run; then
 	info "[wuerde kopieren] $REPO -> $CHIMERA_CODE"

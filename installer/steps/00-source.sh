@@ -124,6 +124,17 @@ info "source/:  ${IST_V:-fehlt}  ${IST_H:+${IST_H%"${IST_H#????????????}"}}"
 
 ENTSCHEID="$(source_entscheiden "$KAND_H" "$IST_H" "$KAND_V" "$IST_V" "$CHIMERA_DOWNGRADE")"
 
+# Reste, die vor dem 29.11.2026 mitkopiert wurden (.pytest_cache,
+# __pycache__, *.pyc), aus der laufenden Kopie entfernen. Noetig, weil der
+# Hash sie ignoriert: ohne dieses Aufraeumen meldet jeder weitere Lauf
+# "nichts zu tun" und der Muell bliebe fuer immer liegen.
+reste_entfernen() { # $1 Baum
+	is_dry_run && return 0
+	_re_n="$(source_aufraeumen "$1")"
+	[ "${_re_n:-0}" = 0 ] || info "Reste entfernt in $1: $_re_n Pfad(e)"
+	return 0
+}
+
 # Commit der Quelle festhalten, solange .git noch da ist (Schritt 55 braucht
 # ihn). Nicht im Trockenlauf; nicht, wenn source/ abgelehnt wird -- dann
 # bleibt der bisherige Stand und mit ihm sein Commit.
@@ -143,6 +154,7 @@ quelle_commit() {
 }
 case "$ENTSCHEID" in
 	gleich)
+		reste_entfernen "$ZIEL"
 		quelle_commit
 		log "source/ ist bereits dieser Stand -- nichts zu tun."
 		log_close 0; exit 0 ;;
@@ -170,6 +182,7 @@ if ! source_kopieren "$KAND" "$ZIEL" "$KAND_H"; then
 	log_close 2; exit 2
 fi
 manifest_has verzeich "$ZIEL" || manifest_record verzeich "$ZIEL" ""
+reste_entfernen "$ZIEL"
 quelle_commit
 log "source/ = $KAND_V (${KAND_H%"${KAND_H#????????????}"})"
 log_close 4; exit 4

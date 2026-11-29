@@ -1556,6 +1556,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   fertigen Fall bereitgestellt.
 
 ### Geändert
+- **`tools/abgleich.sh` fragt den Stand dort, wo er jetzt steht — und prüft,
+  ob das Binary zum Inhalt gehört** (29.11.2026). Nach dem Rust-Umbau schreibt
+  Schritt 55 `state/rust-stand` (`<commit> <hash des rust/-Baums> <version>`);
+  `state/quelle-commit` gibt es nicht mehr. Das Werkzeug las weiter die alte
+  Datei, bekam `""` und meldete „Commit im Zustand: ?" — ein stiller Erfolg
+  genau an der Stelle, an der es um „welcher Stand läuft hier?" geht. Jetzt:
+  `rust-stand` hat Vorrang, `quelle-commit` bleibt als Rückfall für alte
+  Installationen, und der Hash des `rust/`-Baums im Quellbaum wird gegen den
+  im Zustand gehalten (gleiche Rechnung wie `rust_baum_hash`). Fehlt der
+  Stand, obwohl ein `rust/`-Baum da ist, ist das ein **Befund**, kein
+  Hinweis. Der Vergleich selbst läuft über Prüfsummenlisten statt `diff -r
+  -x`: BusyBox-diff kennt `-x` nicht („unrecognized option") und das
+  Ausgabeformat hängt vom Werkzeug ab.
+  Beleg: am Pi `80f000b` / `rust/-Baum 224a522b…` wie im Zustand, 476
+  Dateien gleich, rc 0; `installer/tests/test-abgleich-tool.sh` 26 ok unter
+  `sh`, `dash` und `busybox sh`; `counter-check-abgleich-tool.sh` 5/5 rot.
 - **Der Zufall stellt nicht mehr das Gesicht — Systemzustände haben Vorrang**
   (smilez 25.11.2026: *„heute überschreibt der random Wechsel die system
   stati … system überschreibt filler"*). Am Gerät gemessen: ein endloser
@@ -2270,6 +2286,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Installer trägt keine Testreste mehr mit** (29.11.2026). `.pytest_cache`
+  stand im Arbeitsbaum, in dem jemand `pytest` laufen ließ, wurde bei jeder
+  Kopie weitergetragen (am Pi seit dem 11.10.) und lag auch in
+  `/opt/chimera/source`. Er steht jetzt in `_SRC_AUSSCHLUSS`
+  (`installer/lib/source.sh`), und `source_aufraeumen()` entfernt ihn samt
+  `__pycache__`, `.testtmp` und `*.pyc` aus **bestehenden** Kopien — ohne das
+  bliebe der Müll für immer liegen, weil der Hash ihn ignoriert und der
+  Installer „nichts zu tun" gemeldet hätte. `logs/` wird bewusst nicht
+  angetastet: das ist eine Ausschlussregel für den Quellbaum, kein Müll.
+  Beleg: `test-source.sh` 55 ok (vier neue Prüfungen: Hash ignoriert die
+  Reste, Aufräumen zählt und löscht sie, zweiter Lauf findet nichts mehr,
+  Reste in einer bestehenden `source/` werden beim Lauf entfernt);
+  `counter-check-source.sh` 10/10 rot, davon zwei neue Mutationen.
 - **Ein dynamisch gelinktes Binary kommt nicht mehr ins Repo** (Fund 27.11.2026,
   bei der Ablage des Ausführers). `cargo build --release` baut in Alpine zwar
   gegen musl, aber **dynamisch** — das läuft auf dem Entwicklungsrechner

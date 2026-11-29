@@ -6899,8 +6899,19 @@ ausschließlich die GitHub-noreply-Adresse.
 
 Der Installer ist der einzige Weg, auf dem Code auf ein Gerät kommt:
 `chimera-install` liest aus `/opt/chimera/source`, Modul 50 kopiert den
-Baum nach `/opt/chimera/productive/code` und hält die Prüfsumme fest,
-Modul 00 schreibt `state/quelle-commit`.
+Baum nach `/opt/chimera/productive/code` und hält die Prüfsumme fest.
+Modul 00 schreibt `state/quelle-commit`, solange der Startbaum ein `.git`
+hat; auf dem Gerät hat `source/` keins, dort fehlt die Datei. Den Stand
+hält seit dem Rust-Umbau (29.11.2026) **`state/rust-stand`**:
+`<commit> <hash des rust/-Baums> <version>`, geschrieben von Modul 55.
+
+Aus der Kopie bleiben Bau- und Testreste draußen (`.git`, `__pycache__`,
+`.pytest_cache`, `.testtmp`, `*.pyc`, `logs`). Die Ausschlussliste steht
+an **einer** Stelle (`installer/lib/source.sh`), weil Prüfsumme und Kopie
+sie beide benutzen. `source_aufraeumen()` räumt sie zusätzlich aus einer
+**bestehenden** Kopie: Der Hash ignoriert sie ja, ohne eigenes Aufräumen
+meldete jeder weitere Lauf „nichts zu tun" und der Müll bliebe liegen
+(so lag `.pytest_cache` vom 11.10. bis 29.11. in `source/`).
 
 **Kopieren per `scp` in `productive/code` ist verboten.** Was dort von Hand
 landet, kennt `source/` nicht; der nächste Boot-Abgleich
@@ -6915,8 +6926,13 @@ liegt, ist kein Stand; ein Commit, den kein Modul einspielt, ist ein
 offenes Ende (Abschnitt „Tests" in `docs/INSTALLER.md`).
 
 Nachweis: `tools/abgleich.sh --erwartet <commit>` auf dem Gerät —
-Quellbaum, eingespielter Stand und festgehaltener Commit müssen gleich
-sein.
+Quellbaum, eingespielter Stand, Stand im Zustand **und** der Hash des
+`rust/`-Baums müssen gleich sein. Die letzte Prüfung ist die wichtige:
+sie sagt, ob das abgelegte Binary zum Inhalt der Quelle gehört, und nicht
+nur, ob irgendwo derselbe Commit-Name steht. Fehlt der Stand, obwohl ein
+`rust/`-Baum da ist, meldet das Werkzeug einen Befund (rc 1) — der alte
+Zustand („Datei weg, also nichts zu vergleichen, alles gut") war ein
+stiller Erfolg.
 
 ### Architekturregel 13a — Vor jedem Push wird geprüft, und die Prüfung beweist ihre Sehfähigkeit
 
