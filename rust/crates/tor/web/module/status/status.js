@@ -10,8 +10,11 @@ class ChimeraStatus extends HTMLElement {
         :host { display:block; padding:1rem; }
         h3 { margin:1rem 0 .25rem; font-size:.8rem; color:#8a90a2; text-transform:uppercase; letter-spacing:.05em; }
         .z { padding:.45rem 0; border-bottom:1px solid #2b2f3b; }
-        .k { display:flex; justify-content:space-between; gap:.75rem; }
-        .t { color:#8a90a2; } .w { text-align:right; }
+        .k { display:flex; align-items:center; gap:.5rem; }
+        .t { color:#8a90a2; flex:1 1 auto; }
+        /* Feste Breite fuer den Zustand: "aktiv" steht dann in jeder Zeile an
+           derselben Stelle (smilez, 30.11.2026), der Knopf direkt links davon. */
+        .w { text-align:right; min-width:8rem; }
         .bahn { height:.35rem; background:#2b2f3b; border-radius:.2rem; margin-top:.3rem; overflow:hidden; }
         .bahn > div { height:100%; background:#7be0a0; }
         .warnung .bahn > div, .warnung .w { background:#ffd989; color:#ffd989; }
@@ -50,13 +53,13 @@ class ChimeraStatus extends HTMLElement {
       const k = document.createElement("div"); k.className = "k";
       const a = document.createElement("span"); a.className = "t"; a.textContent = z.titel;
       const b = document.createElement("span"); b.className = "w"; b.textContent = z.text;
-      k.append(a, b);
       // Der Knopf steht NUR an Dienstzeilen, fuer die es einen gibt. Der
       // Titel im Status ist der Unit-Name ohne ".service".
       // Die Gruppe heisst "Dienste" -- die Grossschreibung im Bild macht das
       // CSS (text-transform). Ein Vergleich gegen "DIENSTE" trifft nie, und
       // dann steht der Knopf nirgends (Fehler vom 29.11., erst am Geraet
       // gesehen). Deshalb ohne Ruecksicht auf Schreibweise.
+      k.append(a);
       if (String(z.gruppe || "").toLowerCase() === "dienste" && KNOPF.includes(z.titel)) {
         const knopf = document.createElement("button");
         knopf.textContent = "↻";
@@ -80,6 +83,7 @@ class ChimeraStatus extends HTMLElement {
         };
         k.append(knopf);
       }
+      k.append(b);
       d.appendChild(k);
       if (typeof z.anteil === "number") {
         const bahn = document.createElement("div"); bahn.className = "bahn";
@@ -91,11 +95,6 @@ class ChimeraStatus extends HTMLElement {
     // Wo kein Knopf steht, steht der Grund: Laeufer und Ausfuehrer werden
     // ueber Sockets gestartet und fahren bei Bedarf selbst hoch -- ein
     // "Neustart" waere dort eine Bezeichnung ohne Inhalt.
-    const hinweis = document.createElement("p");
-    hinweis.className = "klein";
-    hinweis.textContent = "Knopf nur bei Diensten, die dauerhaft laufen. "
-      + "chimera-runner und chimera-sohelper werden ueber Sockets gestartet und kommen bei Bedarf selbst.";
-    t.appendChild(hinweis);
     this.shadowRoot.getElementById("zeit").textContent = "Stand: " + new Date().toLocaleTimeString();
   }
 }
