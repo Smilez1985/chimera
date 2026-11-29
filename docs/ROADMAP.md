@@ -249,14 +249,6 @@ Commit.
 Aus der Durchsicht der Reiter durch smilez (29.11.). Jeder Punkt ist am Code
 nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
 
-- **GitHub-Token: Ein/Aus und Vollzugriff.** Löschen gibt es
-  (`github_einstellung.rs:219`, Knopf im Reiter). Es fehlt ein **Schalter**,
-  der den hinterlegten Token sperrt, ohne ihn zu verlieren, und die Ablage
-  kennt kein Feld dafür (`Einstellung` hat `token/konto/scopes/repo/zweig`).
-  Außerdem verlangt `push()` ein eingetragenes Repository
-  (`github_git.rs:288`: „Kein Repository eingetragen"), damit ist ein
-  Vollzugriff-Token für *alle* Repos nicht nutzbar; das Ziel muss pro Aufruf
-  mitkommen dürfen.
 - **Status: Dienste nur sichtbar, nicht steuerbar.** `status.js` zeigt die
   Zeilen des Gateways; es gibt keine Route, um einen Dienst neu zu starten
   (`neustart.rs` ist der Wiederaufnahme-Marker des Installers, nicht

@@ -129,7 +129,9 @@ fn git(p: &Pfade, repo: &Path, args: &[&str], frist: Duration) -> Result<(i32, S
         .env("GIT_EDITOR", "true");
     // Token nur fuer diesen Prozess, ueber GIT_ASKPASS.
     if let Ok(e) = crate::github_einstellung::lesen(p) {
-        if !e.token.is_empty() {
+        // Ein gesperrter Token bleibt liegen, wird aber nicht benutzt --
+        // sonst waere "sperren" nur ein Wort in der Oberflaeche.
+        if !e.token.is_empty() && !e.gesperrt {
             cmd.env("CHIMERA_GIT_TOKEN", &e.token);
             cmd.env("GIT_ASKPASS", askpass_pfad());
         }
@@ -285,8 +287,26 @@ fn push(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String> {
     if e.leer() {
         return Err("Kein GitHub-Token eingetragen -- im Reiter \"Schluesselverwaltung\" eintragen.".into());
     }
-    if e.repo.is_empty() {
+    if e.gesperrt {
+        return Err("Der GitHub-Token ist gesperrt -- im Reiter \"Schluesselverwaltung\" wieder freigeben.".into());
+    }
+    // Das Ziel darf pro Aufruf mitkommen (smilez, 29.11.2026: ein
+    // Vollzugriff-Token soll fuer ALLE Repositories taugen, nicht nur fuer
+    // das eine eingetragene). Ohne Angabe gilt das gespeicherte.
+    let ziel = v["repo"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| e.repo.clone());
+    if ziel.is_empty() {
         return Err("Kein Repository eingetragen.".into());
+    }
+    // Dieselbe Formpruefung wie beim Speichern (ziel_setzen): die Adresse
+    // wird daraus gebaut, also darf hier nichts durchrutschen, was wie ein
+    // Pfad oder eine Option aussieht.
+    if !ziel.contains('/') || ziel.chars().any(char::is_whitespace) || ziel.starts_with('-') {
+        return Err("Repository muss die Form 'besitzer/name' haben.".into());
     }
     let zweig = match v["zweig"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
         Some(z) => z.to_string(),
@@ -295,17 +315,17 @@ fn push(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String> {
     zweig_ok(&zweig)?;
     freigabe(p, &zweig)?;
     // Ziel-Adresse wird gebaut, nicht vom Modell uebernommen.
-    let url = format!("https://github.com/{}.git", e.repo);
+    let url = format!("https://github.com/{ziel}.git");
     let (rc, aus) = git(p, repo, &["push", &url, &format!("HEAD:refs/heads/{zweig}")], FRIST_NETZ)?;
     melden(
         if rc == 0 { Stufe::Info } else { Stufe::Warnung },
-        &format!("GitHub: push nach {} (Zweig {zweig}) -> rc {rc}", e.repo),
+        &format!("GitHub: push nach {ziel} (Zweig {zweig}) -> rc {rc}"),
     );
     Ok(json!({
         "ok": rc == 0,
         "rc": rc,
         "text": aus,
-        "repo": e.repo,
+        "repo": ziel,
         "zweig": zweig,
         // Der Satz, der den Push von einer Auslieferung unterscheidet.
         "hinweis": "Gepusht. Auf dem Geraet wirkt das erst mit dem naechsten Installerlauf.",
@@ -316,6 +336,9 @@ fn klon(p: &Pfade, v: &Value) -> Result<Value, String> {
     let e = crate::github_einstellung::lesen(p)?;
     if e.leer() {
         return Err("Kein GitHub-Token eingetragen -- ohne Token kein Klon.".into());
+    }
+    if e.gesperrt {
+        return Err("Der GitHub-Token ist gesperrt -- ohne Freigabe kein Klon.".into());
     }
     let repo = match v["repo"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
         Some(r) => r.to_string(),
@@ -462,6 +485,70 @@ mod tests {
             .arg("-C").arg(&repo).args(["commit", "-qm", "erster"])
             .status().unwrap().success());
         repo
+    }
+
+    /// Ein gesperrtes Token wird nicht benutzt -- und das wird gesagt, statt
+    /// an einem kryptischen Netzfehler zu scheitern.
+    ///
+    /// Alle Faelle enden **vor** dem ersten git-Aufruf: der Test braucht
+    /// kein Netz und keinen echten Remote.
+    #[test]
+    fn gesperrter_token_wird_nicht_benutzt() {
+        let (p, d) = leeres_pfade("gesperrt");
+        let repo = echtes_repo(&d);
+        let e = crate::github_einstellung::Einstellung {
+            token: "github_pat_REDACTED".into(),
+            konto: "Smilez1985".into(),
+            repo: "Smilez1985/chimera".into(),
+            zweig: "agent/test".into(),
+            ..Default::default()
+        };
+        crate::github_einstellung::schreiben(&p, &e).unwrap();
+        crate::github_einstellung::sperren(&p, true).unwrap();
+
+        let a = ausfuehren_in(&p, &repo, &json!({"aktion": "push"}));
+        let text = a.unwrap_err();
+        assert!(text.contains("gesperrt"), "{text}");
+
+        let k = ausfuehren_in(&p, &repo, &json!({"aktion": "klon", "repo": "a/b"}));
+        assert!(k.unwrap_err().contains("gesperrt"));
+
+        // Freigegeben: der Sperrgrund verschwindet (der Push selbst scheitert
+        // hier spaeter am Netz -- geprueft wird nur, dass die Sperre weg ist).
+        crate::github_einstellung::sperren(&p, false).unwrap();
+        let b = ausfuehren_in(&p, &repo, &json!({"aktion": "push"}));
+        let text = b.unwrap_err();
+        assert!(!text.contains("gesperrt"), "{text}");
+        let _ = e;
+    }
+
+    /// Das Ziel darf pro Aufruf mitkommen -- ein Vollzugriff-Token soll fuer
+    /// alle Repositories taugen (smilez, 29.11.2026). Ohne Ziel bleibt es
+    /// beim gespeicherten; ist auch das leer, kommt der alte Fehlertext.
+    #[test]
+    fn ziel_darf_pro_aufruf_kommen() {
+        let (p, d) = leeres_pfade("ziel");
+        let repo = echtes_repo(&d);
+        let e = crate::github_einstellung::Einstellung {
+            token: "github_pat_REDACTED".into(),
+            konto: "Smilez1985".into(),
+            repo: String::new(),          // bewusst leer: Vollzugriff
+            zweig: "agent/test".into(),
+            ..Default::default()
+        };
+        crate::github_einstellung::schreiben(&p, &e).unwrap();
+
+        // Ohne Ziel und ohne gespeichertes Repo: der alte, klare Fehler.
+        let a = ausfuehren_in(&p, &repo, &json!({"aktion": "push"}));
+        assert_eq!(a.unwrap_err(), "Kein Repository eingetragen.");
+
+        // Unsinnige Form wird abgelehnt, bevor eine Adresse gebaut wird.
+        let b = ausfuehren_in(&p, &repo, &json!({"aktion": "push", "repo": "-x/y"}));
+        let bt = b.unwrap_err();
+        assert!(bt.contains("Form"), "{bt}");
+        let c = ausfuehren_in(&p, &repo, &json!({"aktion": "push", "repo": "ohne-schraegstrich"}));
+        let ct = c.unwrap_err();
+        assert!(ct.contains("Form"), "{ct}");
     }
 
     #[test]

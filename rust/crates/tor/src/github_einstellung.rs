@@ -47,6 +47,11 @@ pub struct Einstellung {
     pub scopes: String,
     pub repo: String,
     pub zweig: String,
+    /// Der Token ist **gesperrt**: er bleibt liegen, wird aber nicht mehr
+    /// benutzt (smilez, 29.11.2026: „es muss möglich sein, einen
+    /// eingegebenen Token zu sperren (ein/aus schalten) und zu löschen").
+    /// Löschen gibt es; Sperren heißt: nichts wegwerfen, nichts benutzen.
+    pub gesperrt: bool,
 }
 
 impl Einstellung {
@@ -69,6 +74,7 @@ pub fn lesen(p: &Pfade) -> Result<Einstellung, String> {
         scopes: v["scopes"].as_str().unwrap_or("").to_string(),
         repo: v["repo"].as_str().unwrap_or(REPO_VORGABE).to_string(),
         zweig: v["zweig"].as_str().unwrap_or(ZWEIG_VORGABE).to_string(),
+        gesperrt: v["gesperrt"].as_bool().unwrap_or(false),
     })
 }
 
@@ -77,7 +83,7 @@ pub fn schreiben(p: &Pfade, e: &Einstellung) -> Result<(), String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let text = json!({
         "token": e.token, "konto": e.konto, "scopes": e.scopes,
-        "repo": e.repo, "zweig": e.zweig,
+        "repo": e.repo, "zweig": e.zweig, "gesperrt": e.gesperrt,
     });
     let pfad = datei(p);
     atomar_schreiben(&pfad, (text.to_string() + "\n").as_bytes(), 0o600)
@@ -157,6 +163,7 @@ pub fn stand(p: &Pfade) -> Value {
             "scopes": e.scopes,
             "repo": e.repo,
             "zweig": e.zweig,
+            "gesperrt": e.gesperrt,
             "beschreibbar": true,
         }),
         Err(f) => json!({"gesetzt": false, "fehler": f, "beschreibbar": false}),
@@ -190,6 +197,27 @@ pub fn token_setzen(p: &Pfade, token: &str) -> Result<Value, String> {
         &format!("GitHub: Token abgelegt (Konto {konto}, Rechte {scopes})."),
     );
     Ok(json!({"konto": konto, "scopes": scopes}))
+}
+
+/// Den Token sperren oder wieder freigeben. Der Wert bleibt dabei liegen --
+/// sperren ist kein Loeschen, und ein gesperrter Token soll nach dem
+/// Entsperren sofort wieder gelten.
+pub fn sperren(p: &Pfade, gesperrt: bool) -> Result<Value, String> {
+    let mut e = lesen(p)?;
+    if e.leer() {
+        return Err("Kein Token eingetragen -- es gibt nichts zu sperren.".into());
+    }
+    if e.gesperrt == gesperrt {
+        // Idempotent: der Zustand ist schon der gewuenschte.
+        return Ok(json!({"gesperrt": gesperrt, "geaendert": false}));
+    }
+    e.gesperrt = gesperrt;
+    schreiben(p, &e)?;
+    melden(
+        Stufe::Info,
+        &format!("GitHub: Token {}", if gesperrt { "gesperrt" } else { "wieder freigegeben" }),
+    );
+    Ok(json!({"gesperrt": gesperrt, "geaendert": true}))
 }
 
 /// Ziel (Repository und Zweig) setzen -- ohne den Token zu beruehren.
@@ -259,6 +287,36 @@ mod tests {
         assert_eq!(s["gesetzt"], true);
         assert_eq!(s["konto"], "Smilez1985");
         assert!(!s.to_string().contains("REDACTED"), "Token im Stand: {s}");
+    }
+
+    /// Sperren ist kein Loeschen: der Token bleibt liegen, wird aber nicht
+    /// mehr benutzt. Zweimal sperren ist kein Fehler (idempotent).
+    #[test]
+    fn sperren_laesst_den_token_liegen() {
+        let p = p("sperre");
+        // Ohne Token gibt es nichts zu sperren.
+        assert!(sperren(&p, true).is_err());
+
+        let e = Einstellung {
+            token: "github_pat_REDACTED".into(),
+            konto: "Smilez1985".into(),
+            repo: "Smilez1985/chimera".into(),
+            ..Default::default()
+        };
+        schreiben(&p, &e).unwrap();
+
+        let a = sperren(&p, true).expect("sperren");
+        assert_eq!(a["gesperrt"], true);
+        assert_eq!(a["geaendert"], true);
+        assert_eq!(stand(&p)["gesperrt"], true, "Stand meldet die Sperre");
+        // Der Token ist noch da -- gesperrt heisst nicht geloescht.
+        assert_eq!(lesen(&p).unwrap().token, "github_pat_REDACTED");
+
+        let b = sperren(&p, true).expect("nochmal sperren");
+        assert_eq!(b["geaendert"], false, "zweimal sperren aendert nichts");
+
+        sperren(&p, false).expect("freigeben");
+        assert_eq!(stand(&p)["gesperrt"], false);
     }
 
     #[test]
