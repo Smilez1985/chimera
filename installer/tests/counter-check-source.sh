@@ -89,7 +89,7 @@ mutation pytest-cache-im-hash \
 # Hash ihn ignoriert und "nichts zu tun" gemeldet wird.
 mutation aufraeumen-blind \
 	's|^	_sa_n=0$|	_sa_n=0; echo 0; return 0|' \
-	"Aufraeumen nennt 4 Pfade"
+	"Aufraeumen nennt 3 Pfade"
 
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
