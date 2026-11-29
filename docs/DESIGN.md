@@ -5614,6 +5614,43 @@ Daraus folgt:
   entschieden** und gehört, falls gewollt, in ein Installermodul mit
   Sicherung und Rückweg.
 
+**Bootdateien werden zeilenweise angefasst (entschieden 29.11.2026).**
+Seit dem 29.11. ändern zwei Module Bootdateien: **28-psi** (`psi=1` in
+`cmdline.txt`) und **29-temp** (`temp_limit` in `config.txt`). Beide
+folgen denselben Regeln, weil ein zerschossenes `cmdline.txt` oder
+`config.txt` auf einem Gerät ohne Bildschirm „SD-Karte ausbauen" heißt:
+
+1. **Nur aktive Zeilen zählen.** `#temp_limit=75` ist ein Kommentar und
+   heißt: der Nutzer will das nicht.
+2. **Genau eine Zeile wird geändert.** `cmdline.txt` ist einzeilig —
+   dort wird nur angehängt, bestehender Text bleibt Zeichen für Zeichen
+   vorne. In `config.txt` wird die eine passende Zeile ersetzt, der Rest
+   der Datei bleibt. Stehen mehrere aktive Zeilen, ist nicht zu sagen,
+   welche die Firmware nimmt — dann wird nicht angefasst.
+3. **Vorher sichern** (`backup_file`: Zeitstempel-Kopie plus
+   Manifest-Eintrag).
+4. **Nachlesen, nicht glauben.** Nach dem Schreiben wird die Datei
+   gelesen und gegen das Erwartete gehalten. Der Test speist dafür einen
+   Schreibfehler ein — sonst wäre „nachgelesen" auch bei abgeschaltetem
+   Nachweis grün.
+5. **Der Rückbau stellt nur die eigene Änderung zurück**, nie die Datei
+   aus der Sicherung: sonst gingen spätere Änderungen des Nutzers an
+   anderen Zeilen verloren. Ein ersetzter Wert bekommt seinen alten Text
+   zurück; dafür gibt es die Manifest-Art `zeile_getauscht`
+   (`alt:<zeile>`) — ein allgemeiner Rückbau würde die Zeile löschen und
+   den alten Wert mitnehmen.
+6. **Kein Neustart durch den Installer.** Beide Parameter liest das Gerät
+   beim Start; ein Gerät ungefragt durchstarten war genau der Fehler vom
+   29.11.2026 (Bootloop).
+
+**`temp_limit`: 75 °C, nicht 65 (Entscheidung smilez, 29.11.2026).** Auf
+dem Pi stand seit mindestens 4.11. `temp_limit=65` unter „Overclock" —
+bewusst gesetzt, aber zu früh: das Gerät lag im Ruhezustand bei 39 °C, und
+die Drosselung begann unterhalb der Code-Schwellen (Überlagerung ab 60,
+eigener Zustand ab 80). Bei 65 °C drosselt die Firmware dauerhaft, bevor
+das Gesicht überhaupt „heiß" zeigt. Jetzt: **drosseln ab 75 °C**, damit die
+Anzeige vor der Drosselung warnt und nicht danach.
+
 **Messreste gehören nicht nach `/tmp` (entschieden 13.11., am Pi
 gefunden).** Auf dem Pi ist `/tmp` eine **tmpfs** — jeder Messbaum liegt
 also im RAM und zählt gegen dieselben 462 MB, die der Dienst braucht. Am

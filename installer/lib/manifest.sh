@@ -22,6 +22,10 @@
 #   paket      per Paketverwaltung installiert     Angabe: vorher_da|neu
 #   datei      von uns angelegt                    Angabe: Pruefsumme
 #   zeile      an eine Fremddatei angehaengt       Angabe: die Zeile
+#   zeile_getauscht  Wert einer bestehenden Zeile ersetzt
+#              Angabe: alt:<die alte Zeile>. Nur der Rueckbau des Moduls, das
+#              sie getauscht hat, setzt sie wieder ein -- ein allgemeiner
+#              Rueckbau wuerde die Zeile loeschen und den alten Wert verlieren.
 #   sicherung  Kopie einer Fremddatei              Angabe: Originalpfad
 #   verzeich   von uns angelegtes Verzeichnis      Angabe: leer
 #   dienst     systemd-Einheit eingerichtet        Angabe: aktiviert|nur_da
@@ -296,7 +300,7 @@ manifest_report() {
 		return 0
 	}
 	log "Was Chimera am System geaendert hat"
-	for _bb_a in paket zeile datei verzeich dienst gruppe nutzer modul swapdatei sicherung; do
+	for _bb_a in paket zeile zeile_getauscht datei verzeich dienst gruppe nutzer modul swapdatei sicherung; do
 		_bb_n="$(manifest_list "$_bb_a" | grep -c . || true)"
 		[ "${_bb_n:-0}" -gt 0 ] && info "$_bb_a: $_bb_n"
 	done
