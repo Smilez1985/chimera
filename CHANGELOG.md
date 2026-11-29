@@ -2324,6 +2324,43 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **`repair_json` schließt, was offen ist** (Befund F2, 04.10.2026,
+  abgearbeitet 29.11.). Die feste Suffix-Liste kannte nur zwei Ebenen:
+  `{"a": {"b": "c` braucht `"}}` und ergab vorher `{}` — das Werkzeug bekam
+  nichts und das Modell erfuhr „nicht lesbar", obwohl der Aufruf bis auf das
+  Ende vollständig war. Neu: `_schliessen()` zählt die offenen Klammern und
+  ein offenes Anführungszeichen und hängt genau das Fehlende an. Die alte
+  Liste bleibt als erster Versuch davor.
+  Beleg: `test_agent.py` vier neue Fälle (verschachteltes Objekt, zwei
+  Ebenen, offene Liste, Liste im Objekt) — 215 ok.
+- **`test_panel.py` misst nicht mehr gegen ein Viertel des Budgets**
+  (Befund F3, 04.10.2026). Die Zusage lautet „ein Bild passt in die
+  Zielrate"; geprüft wurde `< budget / 4`, eine Zahl ohne Bezug zur Zusage,
+  die unter Last flatterte. Jetzt gilt das Budget selbst, die gemessene Zeit
+  steht weiter im Text.
+- **`pytest` sammelt die Skripte nicht mehr ein** (Befund F5, 04.10.2026).
+  `pytest tests` endete mit `INTERNALERROR … SystemExit: 0`, weil die
+  Testdateien auf Modulebene `sys.exit()` rufen. Neu: `conftest.py` mit
+  `collect_ignore_glob = ["tests/*.py"]` — die Tests sind Skripte, `docs/CI.md`
+  sagt das seit jeher, jetzt steht es auch maschinenlesbar da. 64 Dateien
+  umzubauen hätte nichts gewonnen. Grenze, die bleibt: `pytest
+  tests/test_agent.py` (Datei ausdrücklich genannt) importiert sie weiterhin,
+  so arbeitet pytest.
+  Beleg: `tests/test_pytest_sammler.py` 6 ok; Gegenprobe
+  `tests/gegenprobe_pytest_sammler.py` **3/3 rot** (conftest fehlt, Regel
+  leer, falsches Muster → jeweils INTERNALERROR zurück).
+- **Die Werkzeugliste kommt aus einer Methode, nicht aus `_tools`**
+  (Befund F6a, 04.10.2026): `loop.py:501` griff auf das private Feld der
+  Toolbox zu. Neu `Toolbox.specs()`.
+- **`run: Callable[..., str]` statt `run: callable`** (Befund F6b): der alte
+  Name ist kein Typ, sondern eine eingebaute Funktion — eine Prüfung darauf
+  hätte nie angeschlagen.
+- **Der Wächter schützt sich selbst** (Befund F6c, 04.10.2026): Geschützt war
+  nur `safety.py`. Wer `preflight.py`, `loopguard.py` oder `loop.py`
+  schreiben darf, hebelt denselben Wächter eine Datei weiter aus. Jetzt stehen
+  alle vier in `Limits.protected` — und in der Rust-Spiegelung.
+  Beleg: `test_agent.py` vier neue Prüfungen, Gleichheitstest Python↔Rust
+  **55 ok** (drei neue Pfadfälle: beide Seiten lehnen ab, gleicher Text).
 - **Was `preflight` repariert, erfährt das Modell** (Befund F1 der Durchsicht
   vom 04.10.2026, abgearbeitet 29.11.). `preflight()` verwarf überzählige
   Felder und flickte abgeschnittenes JSON zusammen — und sagte es niemandem:

@@ -20,6 +20,7 @@ import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from .preflight import ToolSpec
 from .safety import Limits, Rejected, clip, safe_path
@@ -133,7 +134,7 @@ def guthaben_als_text(antwort: dict) -> str:
 @dataclass
 class Tool:
     spec: ToolSpec
-    run: callable
+    run: Callable[..., str]
 
     @property
     def name(self) -> str:
@@ -192,6 +193,15 @@ class Toolbox:
     def schemas(self) -> list[dict]:
         """Was dem Modell geschickt wird."""
         return [t.spec.schema() for t in self._tools.values()]
+
+    def specs(self) -> list[ToolSpec]:
+        """Die Beschreibungen selbst, nach Namen sortiert.
+
+        Fuer Aufrufer, die den Prompt bauen (Befund F6a, 04.10.2026): Sie
+        griffen auf ``_tools`` zu -- ein privates Feld als Schnittstelle.
+        Wer es umbenennt, bricht den Prompt, und keine Typpruefung merkt es.
+        """
+        return [self._tools[n].spec for n in sorted(self._tools)]
 
     def call(self, name: str, args: dict) -> str:
         tool = self._tools.get(name)

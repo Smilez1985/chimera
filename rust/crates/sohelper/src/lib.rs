@@ -41,6 +41,13 @@ impl Default for Grenzen {
                 ".git".into(),
                 "installer/".into(),
                 "src/chimera/agent/safety.py".into(),
+                // Derselbe Waechter in Python: preflight, loopguard, loop.
+                // Ein Modell, das nur seine Schranke nicht schreiben darf,
+                // die Aufrufpruefung aber schon, hat die Schranke eine Datei
+                // weit (Befund F6c, 04.10.2026).
+                "src/chimera/agent/preflight.py".into(),
+                "src/chimera/agent/loopguard.py".into(),
+                "src/chimera/agent/loop.py".into(),
             ],
         }
     }
@@ -531,7 +538,10 @@ mod tests {
         let d = std::env::temp_dir().join(format!("sohelper-schutz-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        for p in [".env", ".git/config", "installer/x.sh"] {
+        for p in [".env", ".git/config", "installer/x.sh",
+                  "src/chimera/agent/preflight.py",
+                  "src/chimera/agent/loopguard.py",
+                  "src/chimera/agent/loop.py"] {
             let m = pfad_pruefen(p, &d, &g(), true).unwrap_err().0;
             assert!(m.contains("schreibgeschützt"), "{p}: {m}");
         }
