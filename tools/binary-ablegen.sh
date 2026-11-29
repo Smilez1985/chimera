@@ -36,13 +36,14 @@ REPO="$(cd "$_HERE/.." && pwd)"
 . "$REPO/installer/lib/source.sh"
 
 # art | Ordner im Repo | Dateiname | Programmname in --version
-ABLEGE_ARTEN="tor sohelper fdpass"
+ABLEGE_ARTEN="tor sohelper fdpass neustart"
 
 art_ordner() {
 	case "$1" in
 		tor)      printf '%s\n' gateway ;;
 		sohelper) printf '%s\n' sohelper ;;
 		fdpass)   printf '%s\n' sohelper ;;
+		neustart) printf '%s\n' neustart ;;
 		*) return 1 ;;
 	esac
 }
@@ -52,6 +53,7 @@ art_asset() {
 		tor)      printf '%s\n' chimera-tor-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
+		neustart) printf '%s\n' chimera-neustart-aarch64 ;;
 		*) return 1 ;;
 	esac
 }
@@ -61,6 +63,7 @@ art_programm() {
 		tor)      printf '%s\n' chimera-tor ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
+		neustart) printf '%s\n' chimera-neustart ;;
 		*) return 1 ;;
 	esac
 }
