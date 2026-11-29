@@ -1164,6 +1164,9 @@ fn netz_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
     let (recht, nur_post) = match was {
         "tailscale" => ("netz-lesen", false),
         "steuern" => ("netz-schreiben", true),
+        // Der Authkey ist ein Geheimnis: eintragen, loeschen, verbinden.
+        // Alle drei brauchen `netz-schreiben` und gehen nur per POST.
+        "schluessel" | "schluessel-loeschen" | "verbinden" => ("netz-schreiben", true),
         _ => return fehler(404, "nicht gefunden"),
     };
     if !schreibrecht_vergeben(m, recht) {
@@ -1176,6 +1179,32 @@ fn netz_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
         "tailscale" => {
             let r = crate::dienst::antworten(&json!({"op": "tailscale"}), &z.stand);
             json_antwort(200, r)
+        }
+        "schluessel" => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v @ Value::Object(_)) => v,
+                _ => return fehler(400, "kein JSON-Objekt"),
+            };
+            let Some(wert) = v["wert"].as_str() else {
+                return fehler(400, "Feld \"wert\" fehlt");
+            };
+            match crate::tailscale::schluessel_setzen(&z.stand.daten, wert) {
+                // Der Wert kommt nicht zurueck -- nur, dass er steht.
+                Ok(()) => json_antwort(200, json!({"ok": true, "hinterlegt": true})),
+                Err(g) => fehler(400, &g),
+            }
+        }
+        "schluessel-loeschen" => match crate::tailscale::schluessel_loeschen(&z.stand.daten) {
+            Ok(gab) => json_antwort(200, json!({"ok": true, "geloescht": gab})),
+            Err(g) => fehler(500, &g),
+        },
+        "verbinden" => {
+            let v: Value = serde_json::from_slice(a.body).unwrap_or(json!({}));
+            let ls = v["login_server"].as_str();
+            match crate::tailscale::verbinden(&z.stand.daten, ls) {
+                Ok(text) => json_antwort(200, json!({"ok": true, "text": text})),
+                Err(g) => fehler(400, &g),
+            }
         }
         _ => {
             let v: Value = match serde_json::from_slice(a.body) {

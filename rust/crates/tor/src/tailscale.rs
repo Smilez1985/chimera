@@ -181,6 +181,114 @@ pub fn steuern(aktion: &str) -> Result<String, String> {
     Ok(if text.is_empty() { format!("Tailnet {was}.") } else { text })
 }
 
+// --- Authkey: eintragen, verbinden, nie anzeigen -------------------------
+//
+// **Warum ueberhaupt:** Ein Authkey ist ein Geheimnis wie der GitHub-Token und
+// das SSH-Passwort -- er darf nicht im Chat und nicht im Verlauf landen.
+// Deshalb derselbe Weg: eigene Ablage (`config/geheim/tailscale/authkey`,
+// 0600), und die Oberflaeche erfaehrt nur, OB einer hinterlegt ist.
+//
+// **Warum hier und nicht ueber eine Bruecke:** `tailscaled` laeuft als root,
+// aber das Gateway ist als **Operator** eingetragen (`"OperatorUser":
+// "chimera-tor"`, am 29.11.2026 in `tailscale debug prefs` gemessen). Damit
+// darf es `up`/`down` selbst rufen -- genau wie das Ein-/Ausschalten, das seit
+// 13.11. so laeuft.
+
+/// Wo der Authkey liegt (relativ zur Konfiguration).
+pub fn schluessel_pfad(p: &crate::daten::Pfade) -> std::path::PathBuf {
+    p.config.join("geheim").join("tailscale").join("authkey")
+}
+
+/// Ist ein Authkey hinterlegt? **Nie** der Wert.
+pub fn schluessel_da(p: &crate::daten::Pfade) -> bool {
+    schluessel_lesen(p).is_some()
+}
+
+/// Den Authkey lesen -- nur fuer `verbinden`, nie fuer eine Anzeige.
+pub fn schluessel_lesen(p: &crate::daten::Pfade) -> Option<String> {
+    let t = std::fs::read_to_string(schluessel_pfad(p)).ok()?;
+    let t = t.trim().to_string();
+    (!t.is_empty()).then_some(t)
+}
+
+/// Den Authkey ablegen. Gibt **nichts** vom Wert zurueck.
+pub fn schluessel_setzen(p: &crate::daten::Pfade, wert: &str) -> Result<(), String> {
+    let wert = wert.trim();
+    if wert.is_empty() {
+        return Err("Der Authkey ist leer.".into());
+    }
+    if wert.len() > 200 {
+        return Err(format!(
+            "Der Authkey ist zu lang ({} Zeichen, Grenze 200).",
+            wert.len()
+        ));
+    }
+    if wert.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("Der Authkey enthaelt Leerzeichen oder Steuerzeichen -- beim Kopieren mitgenommen?".into());
+    }
+    let pfad = schluessel_pfad(p);
+    if let Some(dir) = pfad.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    crate::daten::atomar_schreiben(&pfad, (wert.to_string() + "\n").as_bytes(), 0o600)
+        .map_err(|e| format!("{}: {e}", pfad.display()))?;
+    gemein::protokoll::melden(gemein::protokoll::Stufe::Info, "Tailscale: Authkey abgelegt.");
+    Ok(())
+}
+
+/// Den Authkey loeschen. Gibt zurueck, ob es etwas zu loeschen gab.
+pub fn schluessel_loeschen(p: &crate::daten::Pfade) -> Result<bool, String> {
+    let pfad = schluessel_pfad(p);
+    if !pfad.is_file() {
+        return Ok(false);
+    }
+    std::fs::remove_file(&pfad).map_err(|e| format!("{}: {e}", pfad.display()))?;
+    gemein::protokoll::melden(gemein::protokoll::Stufe::Info, "Tailscale: Authkey geloescht.");
+    Ok(true)
+}
+
+/// Mit dem hinterlegten Authkey verbinden (ggf. mit eigenem Login-Server).
+///
+/// Der Schluessel geht ueber **`TS_AUTHKEY`** an den Prozess, nicht ueber die
+/// Kommandozeile: `ps` wuerde ihn sonst jedem zeigen (dieselbe Regel wie beim
+/// GitHub-Token ueber `GIT_ASKPASS`).
+pub fn verbinden(p: &crate::daten::Pfade, login_server: Option<&str>) -> Result<String, String> {
+    let key = schluessel_lesen(p)
+        .ok_or("Kein Tailscale-Authkey hinterlegt -- im Reiter \"Netz\" eintragen.")?;
+    let mut cmd = std::process::Command::new("tailscale");
+    cmd.arg("up")
+        .env("TS_AUTHKEY", key)
+        .stdin(std::process::Stdio::null());
+    if let Some(ls) = login_server.map(str::trim).filter(|s| !s.is_empty()) {
+        if !(ls.starts_with("http://") || ls.starts_with("https://")) {
+            return Err("Der Login-Server braucht eine Adresse mit http:// oder https://.".into());
+        }
+        if ls.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err("Der Login-Server enthaelt Leerzeichen oder Steuerzeichen.".into());
+        }
+        cmd.arg(format!("--login-server={ls}"));
+    }
+    let ausgabe = cmd
+        .output()
+        .map_err(|e| format!("tailscale laesst sich nicht starten: {e}"))?;
+    let text = String::from_utf8_lossy(&ausgabe.stdout).trim().to_string();
+    let fehler = String::from_utf8_lossy(&ausgabe.stderr).trim().to_string();
+    if !ausgabe.status.success() {
+        // Der Text von tailscale sagt oft schon, was fehlt (abgelaufen,
+        // falscher Server) -- er geht unveraendert weiter.
+        return Err(if fehler.is_empty() {
+            format!("tailscale up endete mit {:?}", ausgabe.status.code())
+        } else {
+            fehler
+        });
+    }
+    Ok(if text.is_empty() {
+        "Mit dem Tailnet verbunden.".to_string()
+    } else {
+        text
+    })
+}
+
 /// Sonde für die Statusseite — mit Frist, damit nicht alle 3 s ein
 /// Socket-Aufruf nötig ist.
 pub struct Tailnet {
@@ -346,5 +454,68 @@ mod tests {
         h.join().unwrap();
         assert!(e.contains("403"), "{e}");
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod authkey_tests {
+    use super::*;
+
+    fn pfade(name: &str) -> crate::daten::Pfade {
+        let d = std::env::temp_dir().join(format!("chimera-ts-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("config")).unwrap();
+        crate::daten::Pfade::neu(d.join("config"), d.join("state"))
+    }
+
+    #[test]
+    fn authkey_wird_abgelegt_und_nie_ausgegeben() {
+        let p = pfade("key");
+        assert!(!schluessel_da(&p), "am Anfang keiner");
+        schluessel_setzen(&p, "  tskey-auth-abcdef  ").expect("setzen");
+        assert!(schluessel_da(&p));
+        assert_eq!(schluessel_lesen(&p).as_deref(), Some("tskey-auth-abcdef"));
+
+        // 0600 -- der Wert ist ein Geheimnis wie der GitHub-Token.
+        use std::os::unix::fs::PermissionsExt;
+        let modus = std::fs::metadata(schluessel_pfad(&p)).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modus, 0o600, "Modus {modus:o}");
+
+        assert!(schluessel_loeschen(&p).unwrap());
+        assert!(!schluessel_da(&p));
+        assert!(!schluessel_loeschen(&p).unwrap(), "zweimal loeschen ist kein Fehler");
+    }
+
+    #[test]
+    fn unbrauchbare_authkeys_werden_abgelehnt() {
+        let p = pfade("abwehr");
+        for (wert, grund) in [
+            ("", "leer"),
+            ("   ", "nur Leerzeichen"),
+            ("tskey auth mit leerzeichen", "Leerzeichen"),
+            ("abc\nnull", "Steuerzeichen"),
+        ] {
+            assert!(schluessel_setzen(&p, wert).is_err(), "{grund} haette abgelehnt werden muessen");
+        }
+        assert!(schluessel_setzen(&p, &"x".repeat(201)).is_err(), "zu lang");
+        assert!(!schluessel_da(&p), "nichts abgelegt");
+    }
+
+    #[test]
+    fn verbinden_ohne_key_sagt_was_fehlt() {
+        let p = pfade("ohne");
+        let e = verbinden(&p, None).unwrap_err();
+        assert!(e.contains("Kein Tailscale-Authkey"), "{e}");
+    }
+
+    #[test]
+    fn login_server_wird_geprueft_bevor_tailscale_laeuft() {
+        let p = pfade("ls");
+        schluessel_setzen(&p, "tskey-auth-x").unwrap();
+        // Ohne Schema abgelehnt -- die Pruefung steht VOR dem Prozessstart.
+        let e = verbinden(&p, Some("headscale.example")).unwrap_err();
+        assert!(e.contains("http"), "{e}");
+        let e2 = verbinden(&p, Some("https://head scale.example")).unwrap_err();
+        assert!(e2.contains("Leerzeichen"), "{e2}");
     }
 }

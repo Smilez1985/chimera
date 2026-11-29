@@ -234,7 +234,10 @@ pub fn antworten(anfrage: &Value, stand: &Stand) -> Value {
                 match crate::tailscale::holen(&pfad) {
                     Ok(z) => json!({"ok": true, "eingerichtet": true, "socket": pfad,
                         "zustand": z.backend, "hostname": z.hostname, "adressen": z.adressen,
-                        "peers_gesamt": z.peers_gesamt, "peers_online": z.peers_online}),
+                        "peers_gesamt": z.peers_gesamt, "peers_online": z.peers_online,
+                        // Nur OB ein Authkey liegt -- der Wert verlaesst die
+                        // Ablage nie (dieselbe Regel wie beim GitHub-Token).
+                        "authkey": crate::tailscale::schluessel_da(&stand.daten)}),
                     Err(e) => zeile::fehlerantwort("nicht_lesbar", &format!("Die Tailscale-LocalAPI antwortet nicht: {e}")),
                 }
             }
