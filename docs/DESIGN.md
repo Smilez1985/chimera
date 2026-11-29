@@ -5677,7 +5677,12 @@ Anzeige vor der Drosselung warnt und nicht danach.
 **Zwei Speicherzahlen, nie nur eine (smilez, 29.11.2026).** `MemTotal −
 MemAvailable` enthält die **tmpfs** — Seiten, die keinem Prozess gehören und
 nicht freigebbar sind. Wer nur diese Zahl sieht, sucht den Verbraucher beim
-Prozess, während eine RAM-Disk den Speicher hält (am Pi: 100 MB von 462 MB).
+Prozess, während eine RAM-Disk den Speicher hält. **Gemessen am Pi
+(29.11.2026):** `MemTotal 473 668 kB`, `MemAvailable 339 524 kB`,
+`Shmem 3 664 kB` — also 128 MiB belegt, davon 3,6 MiB in tmpfs. Die Zahl
+„100 MB", die vorher hier stand, war eine Erinnerung aus einer anderen
+Messung (13.11.: 276 MB alte Messbäume in `/tmp`) und ist **keine
+Reservierung**: eine tmpfs belegt nur, was in ihr liegt.
 Deshalb nennt jede Stelle, die eine RAM-Zahl zeigt, **beide**: „verwendet
 gesamt (mit RAM-Disk)" und „verwendet raw (ohne RAM-Disk)", berechnet als
 `MemTotal − MemAvailable` bzw. dieselbe Zahl minus `Shmem`. Das gilt für die
