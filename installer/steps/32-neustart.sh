@@ -37,7 +37,20 @@ if ! is_dry_run && [ -z "${CHIMERA_ROOT:-}" ] && [ "$(id -u)" != 0 ]; then
 	log_close 2; exit 2
 fi
 
+# **Nicht eingeschaltet, bis smilez entschieden hat** (29.11.2026): Der Knopf
+# laeuft ueber die vorhandenen Sockets; diese Kapsel deckt nur den HAENGENDEN
+# Dienst ab und braucht dafuer eine eigene root-Einheit je Dienst. Solange die
+# Entscheidung offen ist, tut das Modul nichts -- und sagt das, statt still zu
+# schweigen (Regel 8a). Einschalten: CHIMERA_NEUSTART_KAPSEL=an
+if [ "${CHIMERA_NEUSTART_KAPSEL:-aus}" != "an" ]; then
+	info "Neustart-Kapsel nicht eingeschaltet (CHIMERA_NEUSTART_KAPSEL=an setzt sie)."
+	info "Der Knopf im Reiter Status laeuft ueber die vorhandenen Sockets."
+	log_close 0; exit 0
+fi
+
 # Das Programm zuerst: ohne es braucht der Knopf gar nicht angelegt zu werden.
+BINARY_REPO="$(cd "$_HERE/.." && pwd)"
+export BINARY_REPO
 set +e
 binary_aus_baum neustart 32-neustart
 _brc=$?
