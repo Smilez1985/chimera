@@ -720,19 +720,48 @@ fn neustart_knopf(a: &Anfrage) -> Antwort {
             NEUSTART_DIENSTE.join(", ")
         ));
     }
-    let pfad = format!("/run/chimera/neustart/{dienst}.sock");
-    match std::os::unix::net::UnixStream::connect(&pfad) {
-        Ok(_s) => {
-            // Verbindung steht = Auftrag erteilt. systemd arbeitet jetzt; wir
-            // warten kurz und sagen dann, was wir sehen -- nicht mehr.
-            std::thread::sleep(std::time::Duration::from_millis(800));
-            json_antwort(200, json!({"ok": true, "dienst": dienst,
-                "text": format!("Neustart von {dienst}.service angestossen.")}))
+    // **Der Dienst startet sich selbst neu** -- ueber seinen eigenen Socket
+    // (smilez, 29.11.2026). Er nimmt den Auftrag an, antwortet und beendet
+    // sich dann mit Code 3; `Restart=on-failure` zieht ihn wieder hoch. Kein
+    // root, kein neuer Kanal: wer an diesen Socket kommt, durfte dort schon
+    // mehr (der Ausfuehrer fuehrt Befehle aus).
+    let pfad = match dienst {
+        "chimera" => "/run/chimera/sitzung.sock",
+        "chimera-sohelper" => "/run/chimera/sohelper.sock",
+        "chimera-runner" => "/run/chimera/runner.sock",
+        // Das Gateway ist dieser Prozess: es beendet sich mit Code 3 und
+        // systemd startet es neu (derselbe Weg wie nach dem Speichern einer
+        // Einstellung, seit 25.11.).
+        "chimera-tor" => {
+            neustart_anfordern("Knopf im Reiter Status");
+            return json_antwort(200, json!({"ok": true, "dienst": dienst,
+                "text": "Gateway startet in 1,5 s neu."}));
         }
-        Err(e) => fehler(503, &format!(
-            "Kein Knopf erreichbar ({pfad}): {e}. Fehlt Modul 32 im Installer?"
-        )),
+        _ => unreachable!("oben geprueft"),
+    };
+    match op_senden(pfad, &json!({"op": "neustart"})) {
+        Ok(a) if a["ok"] == true => json_antwort(200, json!({"ok": true, "dienst": dienst,
+            "text": format!("{dienst}.service wird neu gestartet.")})),
+        Ok(a) => fehler(409, &format!("{dienst} hat abgelehnt: {a}")),
+        Err(e) => fehler(503, &format!("{dienst} nicht erreichbar ({pfad}): {e}")),
     }
+}
+
+/// Eine Zeile JSON an einen Socket schicken und eine Zeile Antwort lesen.
+fn op_senden(pfad: &str, anfrage: &Value) -> Result<Value, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let s = std::os::unix::net::UnixStream::connect(pfad)
+        .map_err(|e| format!("verbinden: {e}"))?;
+    let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(10)));
+    let _ = s.set_write_timeout(Some(std::time::Duration::from_secs(10)));
+    let mut schreib = s.try_clone().map_err(|e| format!("clone: {e}"))?;
+    schreib
+        .write_all(format!("{anfrage}\n").as_bytes())
+        .map_err(|e| format!("schreiben: {e}"))?;
+    let mut leser = BufReader::new(s);
+    let mut zeile = String::new();
+    leser.read_line(&mut zeile).map_err(|e| format!("lesen: {e}"))?;
+    serde_json::from_str(zeile.trim()).map_err(|e| format!("keine JSON-Antwort: {e}"))
 }
 
 /// Haben die Module das Recht? Zaehlen tun nur eingebaute: ein nachgelegtes

@@ -26,6 +26,8 @@ Der Server hält keinen Zustand außer der Sitzung selbst (Regel 5i).
 from __future__ import annotations
 
 import json
+import os
+import time
 import logging
 import os
 import queue
@@ -38,6 +40,11 @@ log = logging.getLogger(__name__)
 
 HAUPT = "haupt"
 #: Obergrenze einer Zeile; größere Anfragen werden abgewiesen.
+#: Exitcode fuer "bitte neu starten". 0 hiesse "sauber beendet" (kein
+#: Neustart durch systemd), 2 ist in den Units von der Wiederholung
+#: ausgenommen -- also 3, wie beim Gateway und beim Ausfuehrer.
+NEUSTART_CODE = 3
+
 MAX_ZEILE = 1 << 20
 #: Ein Leser, der so viele Ereignisse nicht abholt, wird abgemeldet.
 PUFFER = 256
@@ -352,6 +359,25 @@ class SitzungsServer:
                                      "eintraege": stueck})
                         except Exception as exc:              # noqa: BLE001
                             antwort({"ok": False, "fehler": str(exc)})
+                    elif op == "neustart":
+                        # **Sich selbst neu starten** (smilez, 29.11.2026:
+                        # „die Dienste haben doch jeweils selbst eigene
+                        # Sockets -- reicht der nicht fuer einen Neustart?").
+                        # Antwort geht raus, dann beendet sich der Dienst mit
+                        # einem Code ausserhalb von 0 und 2: die Unit hat
+                        # `Restart=on-failure`, und 2 ist von der Wiederholung
+                        # ausgenommen. 0 waere "sauber beendet" -- dann bliebe
+                        # der Dienst aus, was genau das Gegenteil des Auftrags
+                        # waere.
+                        antwort({"ok": True, "neustart": True})
+                        try:
+                            f.close()
+                        except Exception:                      # noqa: BLE001
+                            pass
+                        # Kurz warten, damit die Antwort beim Gegenueber ist,
+                        # bevor der Prozess verschwindet.
+                        time.sleep(0.2)
+                        os._exit(NEUSTART_CODE)
                     elif op == "frage":
                         tuer = str(q.get("tuer") or "").strip()
                         text = str(q.get("text") or "").strip()
