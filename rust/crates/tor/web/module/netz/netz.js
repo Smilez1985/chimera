@@ -54,14 +54,19 @@ class ChimeraNetz extends HTMLElement {
     }
 
     const laeuft = r.zustand === "Running";
-    // Authkey: eintragen, loeschen, verbinden. Der Wert geht nur an das
-    // Gateway (config/geheim/tailscale/authkey, 0600) und kommt nie zurueck --
-    // hier steht nur, OB einer hinterlegt ist.
-    k.append(this.el("p",
-      r.authkey ? "Authkey hinterlegt (wird nicht angezeigt)" : "Kein Authkey hinterlegt",
-      r.authkey ? "ja" : "klein"));
-    k.append(this.el("p", `${r.zustand}${r.hostname ? " · " + r.hostname : ""}${(r.adressen && r.adressen[0]) ? " " + r.adressen[0] : ""}`, laeuft ? "ja" : "warn"));
-    if (typeof r.peers_gesamt === "number") {
+    // Klartext statt Rohzustand: "Stopped - chimera-pi" liest sich, als sei das
+    // GERAET chimera-pi gestoppt (smilez, 30.11.2026). Gemeint ist das
+    // Tailnet; der Geraetename ist nur der Knotenname.
+    const text = laeuft
+      ? `Tailnet an${r.hostname ? " - Knoten " + r.hostname : ""}${(r.adressen && r.adressen[0]) ? " " + r.adressen[0] : ""}`
+      : (r.zustand === "Stopped"
+          ? "Tailnet aus" + (r.hostname ? ` (Knoten ${r.hostname})` : "")
+          : `Zustand: ${r.zustand}`);
+    k.append(this.el("p", text, laeuft ? "ja" : "warn"));
+    // Peers nur, solange das Tailnet laeuft: im ausgeschalteten Zustand
+    // meldet tailscaled die zuletzt gesehenen Peers, und eine Zahl ohne
+    // Verbindung liest sich wie eine Verbindung.
+    if (laeuft && typeof r.peers_gesamt === "number") {
       k.append(this.el("p", `${r.peers_online} von ${r.peers_gesamt} Peers online`, "klein"));
     }
 
@@ -76,6 +81,17 @@ class ChimeraNetz extends HTMLElement {
         meldung.className = "fehler";
         meldung.textContent = (b.fehler && b.fehler.text) || b.fehler || "Fehler";
         return;
+      }
+      // Neu lesen erst, wenn tailscaled den neuen Zustand meldet -- sonst
+      // zeigt die Seite noch eine halbe Sekunde den alten ("aus" geklickt,
+      // weiter "Running").
+      for (let i = 0; i < 6; i++) {
+        await new Promise((f) => setTimeout(f, 500));
+        const jetzt = await window.chimera.api("/api/netz/tailscale");
+        const passt = jetzt.ok && (aktion === "an"
+          ? jetzt.zustand === "Running"
+          : jetzt.zustand !== "Running");
+        if (passt) break;
       }
       this.laden();
     };

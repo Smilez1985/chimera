@@ -314,7 +314,17 @@ pub fn sonden() -> Vec<Box<dyn Sonde>> {
 }
 
 /// Units, deren Zustand angezeigt wird.
-pub const DIENSTE: &[&str] = &["chimera", "chimera-tor", "chimera-tor.socket", "chimera-sitzung.socket"];
+//: Was in der Gruppe „Dienste" steht. **Nur Dienste**, die man neu starten
+//: kann (smilez, 30.11.2026: *„die Sockets sollte man nicht sehen, wenn man
+//: sie nicht neu starten kann"*). Fuer den Laeufer und den Ausfuehrer, die
+//: ueber Sockets gestartet werden, zeigt die Sonde „bereit (Socket)" statt
+//: „inaktiv" -- sie sind erreichbar, auch wenn gerade kein Prozess laeuft.
+pub const DIENSTE: &[&str] = &[
+    "chimera",
+    "chimera-tor",
+    "chimera-runner",
+    "chimera-sohelper",
+];
 
 const TEMP_WARN: f64 = 70.0;
 const TEMP_KRIT: f64 = 80.0; // Pi drosselt ab etwa 80 Grad
@@ -607,6 +617,7 @@ pub fn dienststufe(zustand: &str) -> Stufe {
     match zustand {
         "aktiv" => Stufe::Ok,
         "startet" | "stoppt" => Stufe::Warnung,
+        "bereit (Socket)" => Stufe::Ok,
         "unbekannt" => Stufe::Unbekannt,
         _ => Stufe::Kritisch,
     }
@@ -620,10 +631,25 @@ impl Sonde for Dienste {
         self.namen
             .iter()
             .map(|d| {
-                let z = if k.mit_befehlen {
-                    befehl("systemctl", &["is-active", d], Duration::from_secs(2)).map(|t| dienstzustand(&t)).unwrap_or("unbekannt")
-                } else {
+                let z = if !k.mit_befehlen {
                     "unbekannt"
+                } else {
+                    let dienst = befehl("systemctl", &["is-active", d], Duration::from_secs(2))
+                        .map(|t| dienstzustand(&t))
+                        .unwrap_or("unbekannt");
+                    // Socket-aktivierte Dienste (Laeufer, Ausfuehrer) laufen
+                    // nur waehrend eines Auftrags. „inaktiv" waere dann kein
+                    // Befund, sondern der Normalfall -- solange ihr Socket
+                    // offen ist. Das wird ehrlich benannt.
+                    if dienst == "inaktiv" {
+                        let sock = format!("{d}.socket");
+                        let s_zustand = befehl("systemctl", &["is-active", &sock], Duration::from_secs(2))
+                            .map(|t| dienstzustand(&t))
+                            .unwrap_or("unbekannt");
+                        if s_zustand == "aktiv" { "bereit (Socket)" } else { dienst }
+                    } else {
+                        dienst
+                    }
                 };
                 Zeile {
                     id: format!("dienst-{d}"),

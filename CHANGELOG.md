@@ -1691,6 +1691,33 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   fertigen Fall bereitgestellt.
 
 ### Geändert
+- **Der Status-Reiter zeigt nur noch, was man auch bedienen kann** (smilez,
+  30.11.2026, am Gerät gesehen). Vier Punkte:
+  1. **Die Socket-Zeilen sind weg.** `chimera-tor.socket` und
+     `chimera-sitzung.socket` standen in der Liste, obwohl man sie nicht neu
+     starten kann — was man nicht bedienen kann, gehört nicht unter einen
+     Knopf. Stattdessen stehen dort die vier **Dienste**.
+  2. **`chimera-sohelper` und `chimera-runner` sind sichtbar.** Sie werden
+     über Sockets gestartet und laufen nur während eines Auftrags; „inaktiv"
+     wäre dort der Normalfall, kein Befund. Die Sonde fragt deshalb den Socket
+     und zeigt **„bereit (Socket)"** statt „inaktiv".
+  3. **Der Zustand steht überall an derselben Stelle** (feste Breite,
+     rechtsbündig), der Knopf **direkt links daneben** — vorher rutschte der
+     Knopf an den Rand und „aktiv" in die Mitte.
+  4. **Der Hinweissatz unter der Liste ist weg** — er erklärte eine
+     Beschriftung, die es nach Punkt 1 und 2 nicht mehr braucht.
+  Beleg: `tests/test_status_knopf_js.py` **8 ok** (lädt die echte `status.js`:
+  Knopf bei den drei Diensten, keiner bei Laufzeit/Tailnet, Reihenfolge
+  Titel→Knopf→Zustand, Klick schickt genau den Dienstnamen); Gegenprobe
+  `tests/gegenprobe_status_knopf.py` **4/4 rot** — darunter genau der Fehler
+  von gestern (`"DIENSTE"` statt `"Dienste"`).
+- **Tailnet sagt jetzt, was gemeint ist.** „Stopped · chimera-pi" las sich,
+  als sei das *Gerät* gestoppt; gemeint ist das Tailnet, der Name ist nur der
+  Knoten. Jetzt „Tailnet aus (Knoten chimera-pi)" bzw. „Tailnet an — Knoten
+  …". Die Peer-Zahl erscheint **nur, solange das Tailnet läuft** (im
+  ausgeschalteten Zustand meldet tailscaled die zuletzt gesehenen Peers), und
+  nach dem Schalten wird bis zu 3 s gewartet, bis tailscaled den neuen
+  Zustand meldet — statt eine halbe Sekunde den alten zu zeigen.
 - **Die RAM-Angabe nennt beide Zahlen** (smilez, 29.11.2026: *„da muss RAM
   verwendet gesamt (mit ramdisk) und RAM verwendet raw (ohne ramdisk)
   getrennt gezeigt werden"*). `MemTotal − MemAvailable` enthält die tmpfs —
