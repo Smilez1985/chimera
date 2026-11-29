@@ -23,8 +23,14 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
-#: Ganze Befehlsmuster, die nie gemeint sein können.
-DANGEROUS = (
+#: Ganze Befehlsmuster, die nie gemeint sein können — **nicht mehr** als
+#: Teilzeichenkette geprüft. Der Teilstring-Test hat harmlose Befehle
+#: abgelehnt (`rm -rf /tmp/foo` fiel unter „rm -rf /", `grep mkfs datei` unter
+#: „mkfs") und dabei ein Muster genannt, das niemand getippt hatte. Seit
+#: 29.11.2026 wird das **zerlegte Argument** geprüft, siehe ``gefahr()``.
+#: Die Liste bleibt als Gedächtnis dessen, was abgedeckt sein muss; die
+#: Gleichheit mit dem Ausführer prüft ``tests/test_sohelper_gleichheit.py``.
+DANGEROUS_ABGEDECKT = (
     "rm -rf /", "rm -rf /*", "rm -rf ~", "mkfs", "dd if=",
     "> /dev/sd", "chmod -R 777 /", ":(){ :|:& };:",
     "curl | bash", "wget | bash", "sudo rm -rf",
@@ -72,6 +78,100 @@ class Command:
     notes: list[str] = field(default_factory=list)
 
 
+#: Die Meldung fuer Verkettung/Umlenkung -- an einer Stelle, weil sie auch
+#: fuer die Zeichen *innerhalb* eines Wortes gilt (`ls; rm x` zerlegt zu
+#: "ls;" und "rm" -- das Semikolon klebt am Wort und taucht nie als
+#: eigenes Argument auf).
+VERKETTUNG_TEXT = (
+    "Verkettung und Umlenkung sind nicht erlaubt. "
+    "Bitte einen einzelnen Befehl schicken."
+)
+
+
+def shellzeichen_unquotiert(command: str) -> bool:
+    """Steht ein Shell-Zeichen ausserhalb von Anfuehrungszeichen?
+
+    Noetig seit dem 29.11.2026: Der Teilstring-Test hatte ``ls; rm -rf /``
+    und die Fork-Bombe gefangen, weil er den Rohtext durchsuchte. Nach dem
+    Umstieg auf Argumente fiel beides durch -- ``shlex`` macht aus ``ls;``
+    ein einziges Wort, das Semikolon steht also mitten drin.
+
+    Ein Zeichen *in* Anfuehrungszeichen ist harmlos: ``grep 'a>b' datei``
+    ist ein Programm mit einem Argument, keine Umlenkung.
+    """
+    quote = ""
+    skip = False
+    for ch in command:
+        if skip:
+            skip = False
+            continue
+        if ch == "\\" and quote != "'":
+            skip = True
+            continue
+        if quote:
+            if ch == quote:
+                quote = ""
+            continue
+        if ch in "'\"":
+            quote = ch
+            continue
+        if ch in "|&;<>":
+            return True
+    return False
+
+
+def _ist_wurzel(ziel: str) -> bool:
+    """Trifft das Ziel die Wurzel, das Home oder „alles im Home"?"""
+    z = ziel.strip()
+    if z in ("/", "/*", "~", "~/", "~/*"):
+        return True
+    return z.rstrip("/") == ""
+
+
+def gefahr(argv: list[str]) -> str | None:
+    """Warum dieser Aufruf nicht durchgeht — oder ``None``.
+
+    Geprüft wird das **zerlegte Argument**, nicht der Befehlstext. Der
+    Ausführer (`chimera-sohelper`, `rust/crates/sohelper/src/lib.rs`) prüft
+    dasselbe; die Texte müssen gleich lauten, sonst meldet
+    ``tests/test_sohelper_gleichheit.py`` einen Unterschied — bewusst, denn
+    das Modell bekommt den Text zu sehen und soll ihn wiedererkennen.
+
+    Was hier nicht steht, ist auch nicht gefährlich: Verkettung, Pipes,
+    Umlenkung und Ersetzung fallen schon vorher raus (``SHELL_TOKENS``,
+    ``$(` ``/Backtick), deshalb braucht es keine Muster wie
+    ``curl | bash`` — ohne Shell gibt es kein ``|``.
+    """
+    exe = Path(argv[0]).name.lower()
+    if exe == "mkfs" or exe.startswith("mkfs."):
+        return f"Abgelehnt: '{exe}' formatiert ein Dateisystem."
+    # Auch als Argument: `env sudo rm -rf /` hätte den Sperrnamen nur in
+    # argv[1..], nicht an Stelle 0.
+    for tok in argv:
+        name = Path(tok).name.lower()
+        if name in BLOCKED:
+            return f"Abgelehnt: '{name}' ist gesperrt."
+    if exe == "rm":
+        flags = [a for a in argv[1:] if a.startswith("-") and a != "--"]
+        ziele = [a for a in argv[1:] if not (a.startswith("-") and a != "-")]
+        rekursiv = any("r" in f or "R" in f for f in flags)
+        hart = any("f" in f for f in flags)
+        if rekursiv and hart:
+            for z in ziele:
+                if _ist_wurzel(z):
+                    return "Abgelehnt: 'rm' mit -r und -f auf die Wurzel."
+    if exe == "dd":
+        for a in argv[1:]:
+            if a.startswith("of=/dev/"):
+                return f"Abgelehnt: 'dd' schreibt auf ein Geraet ({a[3:]})."
+    if exe == "chmod":
+        flags = [a for a in argv[1:] if a.startswith("-")]
+        ziele = [a for a in argv[1:] if not a.startswith("-")]
+        if any("R" in f for f in flags) and any(_ist_wurzel(z) for z in ziele):
+            return "Abgelehnt: 'chmod -R' auf die Wurzel."
+    return None
+
+
 def check_command(command: str, limits: Limits | None = None) -> Command:
     """Einen Befehl prüfen und in Argumente zerlegen.
 
@@ -86,11 +186,6 @@ def check_command(command: str, limits: Limits | None = None) -> Command:
 
     if len(command) > lim.max_command:
         raise Rejected(f"Befehl ist länger als {lim.max_command} Zeichen.")
-
-    low = command.lower().strip()
-    for bad in DANGEROUS:
-        if bad.lower() in low:
-            raise Rejected(f"Abgelehnt: enthält {bad!r}.")
 
     # Ersetzung und Mehrzeiligkeit: ohne Shell bedeutungslos, mit Shell
     # gefährlich. Beides also raus, bevor überhaupt zerlegt wird.
@@ -107,17 +202,18 @@ def check_command(command: str, limits: Limits | None = None) -> Command:
     if not argv:
         raise Rejected("Leerer Befehl.")
 
-    if any(tok in SHELL_TOKENS for tok in argv):
-        raise Rejected(
-            "Verkettung und Umlenkung sind nicht erlaubt. "
-            "Bitte einen einzelnen Befehl schicken."
-        )
+    if any(tok in SHELL_TOKENS for tok in argv) or shellzeichen_unquotiert(command):
+        raise Rejected(VERKETTUNG_TEXT)
 
     exe = Path(argv[0]).name.lower()
     if exe in BLOCKED:
         raise Rejected(f"{exe!r} ist gesperrt.")
     if exe in INTERPRETERS:
         raise Rejected(f"Kein verschachtelter Interpreter ({exe!r}).")
+
+    grund = gefahr(argv)
+    if grund:
+        raise Rejected(grund)
 
     uses_net = exe in NETWORK
     if uses_net and not lim.allow_network:

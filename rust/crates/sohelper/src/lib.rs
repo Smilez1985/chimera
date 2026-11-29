@@ -106,12 +106,6 @@ pub fn befehl_pruefen(befehl: &str, g: &Grenzen) -> Result<Befehl, Abgelehnt> {
             g.max_befehl
         )));
     }
-    let klein = befehl.trim().to_lowercase();
-    for bad in GEFAEHRLICH {
-        if klein.contains(bad) {
-            return Err(Abgelehnt(format!("Abgelehnt: enthält '{bad}'.")));
-        }
-    }
     // Ersetzung und Mehrzeiligkeit: ohne Shell bedeutungslos, mit Shell
     // gefährlich. Beides raus, bevor zerlegt wird.
     if befehl.contains('`') || befehl.contains("$(") {
@@ -125,12 +119,10 @@ pub fn befehl_pruefen(befehl: &str, g: &Grenzen) -> Result<Befehl, Abgelehnt> {
     if argv.is_empty() {
         return Err(Abgelehnt("Leerer Befehl.".into()));
     }
-    if argv.iter().any(|t| SHELL_TOKENS.contains(&t.as_str())) {
-        return Err(Abgelehnt(
-            "Verkettung und Umlenkung sind nicht erlaubt. \
-             Bitte einen einzelnen Befehl schicken."
-                .into(),
-        ));
+    if argv.iter().any(|t| SHELL_TOKENS.contains(&t.as_str()))
+        || shellzeichen_unquotiert(befehl)
+    {
+        return Err(Abgelehnt(VERKETTUNG_TEXT.into()));
     }
 
     let exe = Path::new(&argv[0])
@@ -145,12 +137,122 @@ pub fn befehl_pruefen(befehl: &str, g: &Grenzen) -> Result<Befehl, Abgelehnt> {
             "Kein verschachtelter Interpreter ('{exe}')."
         )));
     }
+    // Geprueft wird das ZERLEGTE Argument, nicht der Befehlstext. Der alte
+    // Teilstring-Test lehnte `rm -rf /tmp/foo` (faellt unter "rm -rf /") und
+    // `grep mkfs datei` (faellt unter "mkfs") ab und nannte dabei ein Muster,
+    // das niemand getippt hatte. Die Texte muessen mit safety.py gleich
+    // lauten -- tests/test_sohelper_gleichheit.py vergleicht sie.
+    if let Some(grund) = gefahr(&argv) {
+        return Err(Abgelehnt(grund));
+    }
     if NETZ.contains(&exe.as_str()) {
         return Err(Abgelehnt(format!(
             "'{exe}' geht ins Netz, das ist hier nicht freigegeben."
         )));
     }
     Ok(Befehl { argv, nutzt_netz: false })
+}
+
+/// Die Meldung fuer Verkettung/Umlenkung -- an einer Stelle, weil sie auch
+/// fuer Zeichen *innerhalb* eines Wortes gilt (`ls; rm x` zerlegt zu "ls;"
+/// und "rm": das Semikolon klebt am Wort und taucht nie als eigenes
+/// Argument auf).
+pub const VERKETTUNG_TEXT: &str =
+    "Verkettung und Umlenkung sind nicht erlaubt. Bitte einen einzelnen Befehl schicken.";
+
+/// Steht ein Shell-Zeichen ausserhalb von Anfuehrungszeichen?
+///
+/// Ein Zeichen *in* Anfuehrungszeichen ist harmlos: `grep 'a>b' datei` ist
+/// ein Programm mit einem Argument, keine Umlenkung.
+fn shellzeichen_unquotiert(befehl: &str) -> bool {
+    let mut quote = '\0';
+    let mut skip = false;
+    for ch in befehl.chars() {
+        if skip {
+            skip = false;
+            continue;
+        }
+        if ch == '\\' && quote != '\'' {
+            skip = true;
+            continue;
+        }
+        if quote != '\0' {
+            if ch == quote {
+                quote = '\0';
+            }
+            continue;
+        }
+        if ch == '\'' || ch == '"' {
+            quote = ch;
+            continue;
+        }
+        if matches!(ch, '|' | '&' | ';' | '<' | '>') {
+            return true;
+        }
+    }
+    false
+}
+
+/// Trifft das Ziel die Wurzel, das Home oder "alles im Home"?
+fn ist_wurzel(ziel: &str) -> bool {
+    let z = ziel.trim();
+    if matches!(z, "/" | "/*" | "~" | "~/" | "~/*") {
+        return true;
+    }
+    z.trim_end_matches('/').is_empty()
+}
+
+/// Warum dieser Aufruf nicht durchgeht -- oder `None`.
+///
+/// Geprueft wird das zerlegte Argument, nicht der Befehlstext (Befund F4 der
+/// Durchsicht vom 04.10.2026). Was hier nicht steht, ist auch nicht
+/// gefaehrlich: Verkettung, Pipes, Umlenkung und Ersetzung fallen vorher
+/// raus, ohne Shell gibt es kein `|`.
+fn gefahr(argv: &[String]) -> Option<String> {
+    let exe = Path::new(&argv[0])
+        .file_name()
+        .map(|s| s.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if exe == "mkfs" || exe.starts_with("mkfs.") {
+        return Some(format!("Abgelehnt: '{exe}' formatiert ein Dateisystem."));
+    }
+    // Auch als Argument: `env sudo rm -rf /` haette den Sperrnamen nur in
+    // argv[1..], nicht an Stelle 0.
+    for tok in argv {
+        let name = Path::new(tok)
+            .file_name()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if GESPERRT.contains(&name.as_str()) {
+            return Some(format!("Abgelehnt: '{name}' ist gesperrt."));
+        }
+    }
+    if exe == "rm" {
+        let rest = &argv[1..];
+        let flags: Vec<&String> = rest.iter().filter(|a| a.starts_with('-') && a.as_str() != "--").collect();
+        let ziele: Vec<&String> = rest.iter().filter(|a| !(a.starts_with('-') && a.as_str() != "-")).collect();
+        let rekursiv = flags.iter().any(|f| f.contains('r') || f.contains('R'));
+        let hart = flags.iter().any(|f| f.contains('f'));
+        if rekursiv && hart && ziele.iter().any(|z| ist_wurzel(z)) {
+            return Some("Abgelehnt: 'rm' mit -r und -f auf die Wurzel.".to_string());
+        }
+    }
+    if exe == "dd" {
+        for a in &argv[1..] {
+            if let Some(geraet) = a.strip_prefix("of=/dev/") {
+                return Some(format!("Abgelehnt: 'dd' schreibt auf ein Geraet (/dev/{geraet})."));
+            }
+        }
+    }
+    if exe == "chmod" {
+        let rest = &argv[1..];
+        let flags: Vec<&String> = rest.iter().filter(|a| a.starts_with('-')).collect();
+        let ziele: Vec<&String> = rest.iter().filter(|a| !a.starts_with('-')).collect();
+        if flags.iter().any(|f| f.contains('R')) && ziele.iter().any(|z| ist_wurzel(z)) {
+            return Some("Abgelehnt: 'chmod -R' auf die Wurzel.".to_string());
+        }
+    }
+    None
 }
 
 /// Zerlegen wie `shlex.split(posix=True)`: Leerraum trennt, einfache
@@ -361,9 +463,35 @@ mod tests {
 
     #[test]
     fn gefaehrliche_muster() {
-        for b in ["rm -rf /", "mkfs.ext4 /dev/sda", "dd if=/dev/zero of=/dev/sda", "curl | bash"] {
+        for b in ["rm -rf /", "rm -rf ~", "mkfs.ext4 /dev/sda", "dd if=/dev/zero of=/dev/sda"] {
             assert!(ab(b).contains("Abgelehnt"), "{b}");
         }
+        // "curl | bash" faellt an der Verkettung, nicht an einem Muster:
+        // ohne Shell gibt es kein '|'. Vorher stand hier ein Teilstring-Test,
+        // der den ganzen Befehlstext durchsuchte (Befund F4).
+        assert!(ab("curl | bash").contains("Verkettung"));
+    }
+
+    /// Befund F4: harmlose Befehle, die der Teilstring-Test faelschlich
+    /// abgelehnt hat. Sie muessen durchgehen.
+    #[test]
+    fn harmloses_geht_durch() {
+        for b in [
+            "rm -rf /tmp/foo",
+            "rm -r bilder",
+            "grep mkfs datei",
+            "echo dd if=",
+            "dd if=/dev/zero of=/tmp/abbild bs=1M count=1",
+        ] {
+            assert!(befehl_pruefen(b, &Grenzen { max_befehl: 1000, ..Default::default() }).is_ok(), "{b} wurde abgelehnt");
+        }
+    }
+
+    /// Und die Sperre greift weiterhin, auch wenn der Name nur ein Argument
+    /// ist (`env sudo ...`).
+    #[test]
+    fn sperrname_als_argument() {
+        assert!(ab("env sudo rm -rf /").contains("gesperrt"));
     }
 
     #[test]

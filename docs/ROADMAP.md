@@ -227,7 +227,67 @@ zram wird nicht angefasst, wenn es läuft.
 Aus dem Code-Review vom 11.11. Erledigt und dort beschrieben (2.1 Oracle-Cache,
 2.2 Reparatursperre, 2.3a Kontextfenster, 2.5 Sidecar-Namen, 2.9 sicheres
 Schreiben) stehen im CHANGELOG. Mit dem neu gebauten Gateway-Binary
-(`cba71db`) ist dieser Durchgang abgearbeitet — offen bleibt hier nichts.
+(`cba71db`) ist dieser Durchgang abgearbeitet.
+
+**Nicht mitgezählt hat dieser Durchgang die Durchsicht vom 04.10.2026**
+(`FINDINGS-notes.md`, Stand `fa983b9`). Sie ist am 29.11. gegen `beb6dc0`
+nachgeprüft worden: **alle acht Befunde stehen noch**, unverändert an
+derselben Stelle (`git log fa983b9..HEAD` zeigt für `safety.py` null und für
+`preflight.py` einen reinen Doku-Commit). Deshalb steht sie hier einzeln und
+nicht mehr hinter dem Satz „abgearbeitet":
+
+- **F1 — `preflight()` sagt dem Modell nichts** (`preflight.py:160-167`):
+  Der Kommentar behauptet „Es wird verworfen und gesagt", gesagt wird nichts —
+  `rep.steps` hat keinen Leser (`loop.py:764`). Betrifft auch jede
+  JSON-Reparatur („Schlusszeichen ergänzt").
+- **F2 — `repair_json` kann verschachtelte offene Strings nicht**
+  (`preflight.py:86`): `{"a": {"b": "c` liefert `{}` statt eines Args.
+  Heute latent harmlos (alle Werkzeuge haben flache Parameter), scharf,
+  sobald ein Werkzeug ein Objekt bekommt.
+- **F5 — `pytest` bricht mit `INTERNALERROR`** (`tests/test_agent.py:806`
+  und weitere): `sys.exit()` auf Modulebene. Einzeln laufen die Dateien.
+- **F3 — `test_panel.py:91-93` misst Wanduhrzeit** gegen ein Viertel des
+  15-fps-Budgets: unter Last rot ohne Codeänderung.
+- **F6a — `loop.py:501` greift auf `tools._tools`** statt auf eine Methode.
+- **F6b — `tools.py:136` annotiert `run: callable`** statt
+  `Callable[..., str]`.
+- **F6c — `safety.protected` schützt nur sich selbst** (`safety.py:57-59`),
+  nicht `preflight.py`, `loopguard.py`, `loop.py`; Rust-Spiegel gleich.
+
+## Offen aus dem 29.11.2026 — Oberfläche
+
+Aus der Durchsicht der Reiter durch smilez (29.11.). Jeder Punkt ist am Code
+nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
+
+- **GitHub-Token: Ein/Aus und Vollzugriff.** Löschen gibt es
+  (`github_einstellung.rs:219`, Knopf im Reiter). Es fehlt ein **Schalter**,
+  der den hinterlegten Token sperrt, ohne ihn zu verlieren, und die Ablage
+  kennt kein Feld dafür (`Einstellung` hat `token/konto/scopes/repo/zweig`).
+  Außerdem verlangt `push()` ein eingetragenes Repository
+  (`github_git.rs:288`: „Kein Repository eingetragen"), damit ist ein
+  Vollzugriff-Token für *alle* Repos nicht nutzbar; das Ziel muss pro Aufruf
+  mitkommen dürfen.
+- **Reiter „Wahl" kann keine Kette anlegen.** `wahl.js` sortiert und entfernt
+  nur, was schon in `reihenfolge` steht; es gibt keinen Weg, ein Modell
+  **hinzuzufügen** — und keinen Hinweis darauf, wo die Kandidaten herkommen.
+  Dasselbe für **Suchquellen**: reine Anzeige, kein POST im Gateway.
+  Der Reitername sagt außerdem nicht, worum es geht.
+- **Status: Dienste nur sichtbar, nicht steuerbar.** `status.js` zeigt die
+  Zeilen des Gateways; es gibt keine Route, um einen Dienst neu zu starten
+  (`neustart.rs` ist der Wiederaufnahme-Marker des Installers, nicht
+  Dienststeuerung).
+- **Netz: Tailscale nur schaltbar.** `netz.js` kennt an/aus/neu-lesen;
+  Authkey und Login-Server sind nicht eingebbar. Das widerspricht der
+  DESIGN-Regel „Tailscale — gelesen, nicht gesteuert" und braucht dort eine
+  Änderung, keine stille Erweiterung.
+- **RAM-Angabe: tmpfs getrennt ausweisen.** Die Statusseite tut es schon
+  (`status.rs:467` rechnet die RAM-Disk heraus, eigene Zeile daneben). Offen
+  ist, ob die **Speicherlage** (`speicherlage.rs:190`, `MemAvailable`) und die
+  Anzeige am Gerät mitgezogen werden — dort zählt die tmpfs weiter als belegt.
+- **Fremde Hinweise in „Anbieter" und „Ollama".** smilez sieht dort Texte zu
+  Tailscale und SSH. Im Baum steht davon nichts (geprüft in `anbieter.js`,
+  `ollama.js`, und in der eingespielten Fassung auf dem Gerät): erst den
+  Wortlaut holen, dann ändern.
 
 ## Phase ACP — Chimera als Agent für Editoren und IDEs (DESIGN: Regel „ACP“)
 

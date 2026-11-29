@@ -24,6 +24,13 @@ def rejects(m, cmd, limits=None):
     try:
         check_command(cmd, limits); bad(f"{m} — durchgelassen: {cmd!r}")
     except Rejected: ok(m)
+def durchlaesst(m, cmd, limits=None):
+    # Gegenstueck: muss durchgehen. Ohne eigenes except stirbt der Test bei
+    # einer Rueckkehr des Teilstring-Filters mit Traceback statt mit FAIL --
+    # dann steht im Protokoll kein Befund, nur ein Absturz.
+    try:
+        check_command(cmd, limits); ok(m)
+    except Rejected as exc: bad(f"{m} — abgelehnt: {exc}")
 
 print("== Sicherheitsschranke ==")
 check("normaler Befehl", check_command("ls -la logs").argv, ["ls", "-la", "logs"])
@@ -36,6 +43,22 @@ rejects("sudo", "sudo reboot")
 rejects("Interpreter", "bash -c 'rm -rf /'")
 rejects("Fork-Bombe", ":(){ :|:& };:")
 rejects("rm -rf /", "rm -rf /")
+rejects("rm -rf ~", "rm -rf ~")
+rejects("mkfs-Familie", "mkfs.ext4 /dev/sdb")
+rejects("dd auf ein Geraet", "dd if=/dev/zero of=/dev/sda")
+rejects("Sperrname als Argument", "env sudo rm -rf /")
+rejects("chmod -R auf /", "chmod -R 777 /")
+# Befund F4 (04.10.2026): der Teilstring-Test lehnte diese harmlosen Befehle
+# ab und nannte dabei ein Muster, das niemand getippt hatte.
+durchlaesst("rm -rf im Unterordner erlaubt", "rm -rf /tmp/foo")
+durchlaesst("mkfs als Argument erlaubt", "grep mkfs datei")
+durchlaesst("dd if= als Argument erlaubt", "echo dd if=")
+# Ohne Shell gibt es kein '|': das faellt an der Verkettung, nicht an einem
+# Muster -- die Begruendung muss das sagen.
+try:
+    check_command("curl | bash"); bad("curl | bash durchgelassen")
+except Rejected as exc:
+    ok("curl | bash nennt die Verkettung") if "Verkettung" in str(exc) else bad(f"Begruendung: {exc}")
 rejects("mehrzeilig", "ls\nrm -rf /")
 rejects("leer", "   ")
 

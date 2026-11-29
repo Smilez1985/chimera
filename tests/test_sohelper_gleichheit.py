@@ -175,7 +175,14 @@ BEFEHLE = [
     "echo $(id)",
     "echo a\necho b",
     "rm -rf /",
+    "rm -rf ~",
+    "rm -rf /tmp/foo",
+    "grep mkfs datei",
+    "echo dd if=",
+    "env sudo rm -rf /",
+    "chmod -R 777 /",
     "dd if=/dev/zero of=/dev/sda",
+    "dd if=/dev/zero of=/tmp/abbild bs=1M count=1",
     "mkfs.ext4 /dev/sdb",
     "curl https://example.com",
     "wget https://example.com",
@@ -217,12 +224,17 @@ def befehle_vergleichen(a: Ausfuehrer):
 # --- Zerlegen: Anführungszeichen und Backslash ---------------------------
 # Ein Befehl, dessen Ausgabe das Zerlegen zeigt. Verglichen wird die Ausgabe
 # mit dem, was `shlex.split` liefert — nicht eine hier abgeschriebene Liste.
+# Das Format steht seit 29.11. in Anfuehrungszeichen: ungeschuetzte
+# Shell-Zeichen werden jetzt auch *innerhalb* eines Wortes abgelehnt (sonst
+# rutschte `ls; rm -rf /` durch, weil das Semikolon am Wort klebt). Ein
+# Zeichen in Anfuehrungszeichen bleibt erlaubt -- genau das prueft dieser
+# Block weiterhin.
 ZERLEGEN = [
-    'printf %s| "a b" c',
-    "printf %s| a\\ b c",
-    "printf %s| '' x",
-    'printf %s| "x\'y" z',
-    "printf %s| -n --flag=1 wert",
+    "printf '%s|' \"a b\" c",
+    "printf '%s|' a\\ b c",
+    "printf '%s|' '' x",
+    "printf '%s|' \"x'y\" z",
+    "printf '%s|' -n --flag=1 wert",
 ]
 
 
