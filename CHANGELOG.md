@@ -34,6 +34,23 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Neustart-Knopf als Kapsel: ein Befehl je Dienst, im Binary verdrahtet**
+  (smilez, 29.11.2026: *„der Button macht genau diesen Befehl … nicht möglich,
+  das im laufenden Betrieb umzumappen"*). Neues Programm `chimera-neustart`
+  mit **einkompilierter** Liste (`chimera`, `chimera-tor`, `chimera-runner`,
+  `chimera-sohelper`); alles andere wird abgelehnt, **bevor** es etwas tut.
+  Je Dienst ein eigener Unix-Socket (`/run/chimera/neustart/<dienst>.sock`,
+  `0660 root:chimera-tor`): **die Verbindung ist der Befehl** — es wird nichts
+  gesendet, nichts gelesen, kein Text ausgewertet. Der Befehl steht in der
+  root-eigenen Unit und im Binary; kein `setuid`, kein `sudo`, kein Skript.
+  Missbrauchsbremse ohne Zustandsdatei: `StartLimitBurst=3` je Minute.
+  Argumentliste fest gebaut (`restart`, `--`, Name), `PATH` fest, `env_clear`.
+  Belege: `cargo test chimera-neustart` 4 ok (exakte Liste, Präfix-Fall
+  `chimera` ≠ `chimera-tor`, Semikolon/Zeilenumbruch/`--force` abgelehnt,
+  Trennzeichen in der Argumentliste, fremder Name erreicht den Prozess nicht);
+  `installer/tests/test-neustart-knopf.sh` 24 ok;
+  `counter-check-neustart-knopf.sh` **4/4 rot** (ohne Programm trotzdem
+  schreiben, weltweit offener Socket, Bremse auf 0, nicht idempotent).
 - **Tailscale-Authkey eintragen und verbinden — aus einer Maske, nicht aus dem
   Chat** (smilez, 29.11.2026: *„die Maske kann es doch direkt an den Halter von
   Passwörtern und Tokens durchreichen"*). Der Authkey geht über eine neue
