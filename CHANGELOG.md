@@ -2324,6 +2324,25 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Die Sicherheitsschranke prüft Argumente, nicht Zeichenketten**
+  (Befund F4 der Durchsicht vom 04.10.2026, abgearbeitet 29.11.). Geprüft
+  wurde `bad in command` — deshalb fiel `rm -rf /tmp/foo` unter `rm -rf /`,
+  `grep mkfs datei` unter `mkfs`, `echo dd if=` unter `dd if=`, und die
+  Meldung nannte ein Muster, das niemand getippt hatte. Jetzt entscheidet das
+  **zerlegte Argument** (`safety.gefahr()` und `sohelper::gefahr()`,
+  gleiche Texte): `mkfs`-Familie über den Programmnamen, `rm` nur mit `-r`
+  **und** `-f` auf `/`, `~` oder `/*`, `dd` nur mit `of=/dev/…`, `chmod -R`
+  nur auf die Wurzel, Sperrnamen (`sudo`, `su`, `doas`, `pkexec`) auch als
+  Argument (`env sudo …`). Neu dazu: ein Shell-Zeichen **außerhalb von
+  Anführungszeichen** wird abgelehnt, auch mitten im Wort — sonst wäre
+  `ls; rm -rf /` durchgerutscht, weil `shlex` aus `ls;` ein einziges Wort
+  macht. `grep 'a>b' datei` bleibt erlaubt.
+  Beleg: `tests/test_agent.py` 204 ok (vier neue Fälle), `cargo test
+  chimera-sohelper` 20 ok (zwei neue), `tests/test_sohelper_gleichheit.py`
+  **52 ok** — Urteil *und* Text beider Seiten gleich. Gegenprobe gemessen:
+  mit wieder eingebautem Teilstring-Filter wird der Python-Test an vier
+  Stellen rot und der Gleichheitstest an sechs (u. a. `rm -rf /tmp/foo`:
+  „Python nein, Rust ja").
 - **Der Installer trägt keine Testreste mehr mit** (29.11.2026). `.pytest_cache`
   stand im Arbeitsbaum, in dem jemand `pytest` laufen ließ, wurde bei jeder
   Kopie weitergetragen (am Pi seit dem 11.10.) und lag auch in
