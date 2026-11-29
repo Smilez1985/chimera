@@ -249,6 +249,18 @@ Commit.
 Aus der Durchsicht der Reiter durch smilez (29.11.). Jeder Punkt ist am Code
 nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
 
+**Erledigt und im CHANGELOG:** GitHub-Token sperren und Vollzugriff ohne
+festes Repository (`449f75c`), Reiter „Wahl" → „Modelle" mit Kette anlegen
+und Suchquellen (`fa30908`), RAM-Angabe mit und ohne RAM-Disk getrennt
+(`1598102`). Offen sind die drei Punkte unten — **zwei davon hängen an
+derselben Frage**: das Gateway läuft als `chimera-tor` mit
+`NoNewPrivileges=yes` und `ProtectSystem=strict`, auf dem Gerät gibt es
+weder polkit noch eine sudoers-Regel. Ein Dienst-Neustart und
+`tailscale up --authkey` brauchen aber **root**. Ohne eine Brücke (Vorschlag:
+root-Path-Unit auf `/run/chimera/neustart/<unit>` mit fester Namensliste)
+kann kein Knopf der Oberfläche das leisten — und eine Brücke ist eine
+Entscheidung über Rechte, nicht über Oberfläche.
+
 - **Status: Dienste nur sichtbar, nicht steuerbar.** `status.js` zeigt die
   Zeilen des Gateways; es gibt keine Route, um einen Dienst neu zu starten
   (`neustart.rs` ist der Wiederaufnahme-Marker des Installers, nicht
