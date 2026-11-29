@@ -684,7 +684,54 @@ fn status_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
     }
     match (a.methode, was) {
         ("GET", "messwerte") => json_antwort(200, crate::status::messen(&crate::status::Kontext { wurzel: Path::new("/"), mit_befehlen: true })),
+        ("POST", "neustart") => neustart_knopf(a),
         _ => fehler(404, "nicht gefunden"),
+    }
+}
+
+/// Dienste, fuer die es einen Knopf gibt -- **dieselbe Liste** wie im
+/// einkompilierten `chimera-neustart` und in den Socket-Einheiten.
+///
+/// Der Gateway prueft hier nur, damit er einen brauchbaren Fehlertext geben
+/// kann; die eigentliche Entscheidung faellt hinter dem Socket (Binary und
+/// root-eigene Unit). Zwei Riegel, gleiche Liste.
+const NEUSTART_DIENSTE: &[&str] = &[
+    "chimera",
+    "chimera-tor",
+    "chimera-runner",
+    "chimera-sohelper",
+];
+
+/// `POST /api/status/neustart` -- **die Verbindung ist der Befehl**.
+///
+/// Es wird nichts gesendet: Der Socket je Dienst ist der Endpunkt, systemd
+/// startet daraufhin die Kapsel (`chimera-neustart <dienst>.service`). Der
+/// Gateway kann also nur waehlen, **welchen** der vier Knoepfe er drueckt --
+/// nicht, was dann laeuft.
+fn neustart_knopf(a: &Anfrage) -> Antwort {
+    let v: Value = match serde_json::from_slice(a.body) {
+        Ok(v @ Value::Object(_)) => v,
+        _ => return fehler(400, "kein JSON-Objekt"),
+    };
+    let dienst = v["dienst"].as_str().unwrap_or("").trim();
+    if !NEUSTART_DIENSTE.contains(&dienst) {
+        return fehler(400, &format!(
+            "Dienst {dienst:?} hat keinen Knopf (bekannt: {}).",
+            NEUSTART_DIENSTE.join(", ")
+        ));
+    }
+    let pfad = format!("/run/chimera/neustart/{dienst}.sock");
+    match std::os::unix::net::UnixStream::connect(&pfad) {
+        Ok(_s) => {
+            // Verbindung steht = Auftrag erteilt. systemd arbeitet jetzt; wir
+            // warten kurz und sagen dann, was wir sehen -- nicht mehr.
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            json_antwort(200, json!({"ok": true, "dienst": dienst,
+                "text": format!("Neustart von {dienst}.service angestossen.")}))
+        }
+        Err(e) => fehler(503, &format!(
+            "Kein Knopf erreichbar ({pfad}): {e}. Fehlt Modul 32 im Installer?"
+        )),
     }
 }
 

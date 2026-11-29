@@ -42,10 +42,16 @@ set +e
 binary_aus_baum neustart 32-neustart
 _brc=$?
 set -e
-if [ "$_brc" = 2 ]; then
-	err "Binary nicht ablegbar -- der Knopf wird nicht angelegt."
-	log_close 2; exit 2
-fi
+case "$_brc" in
+	0) : ;;
+	1) # Kein Binary im Startbaum (z. B. ein Baum ohne Rust-Teil): es gibt
+	   # nichts anzulegen, und das ist kein Fehler des Laufs -- der Rest des
+	   # Installers soll weiterlaufen. Benannt wird es trotzdem.
+	   info "Kein chimera-neustart im Startbaum -- der Neustart-Knopf entfaellt."
+	   log_close 0; exit 0 ;;
+	*) err "Binary nicht ablegbar -- der Knopf wird nicht angelegt."
+	   log_close 2; exit 2 ;;
+esac
 
 set +e
 neustart_knopf_einrichten
