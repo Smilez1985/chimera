@@ -443,48 +443,6 @@ pub fn neu_vorzuschlagen(letzter: Option<u32>, jetzt: Option<&Verbraucher>) -> b
 /// Die Wacht im Dienst: alle 30 s messen; unter der Schwelle sofort sichern
 /// und **einen** Vorschlag ablegen. Es wird nichts ausgefuehrt — wer pausieren
 /// will, entscheidet der Nutzer ueber die Freigabe.
-/// Wie oft wurde wegen Speichermangel schon neu gestartet (in Folge)?
-///
-/// Die Zahl steht in der Ablage, nicht im Speicher: nach dem Neustart ist der
-/// Prozess neu, die Erinnerung waere weg -- und genau dann braucht man sie.
-fn neustart_in_folge(ablage: &Path) -> u32 {
-    std::fs::read_to_string(ablage)
-        .ok()
-        .and_then(|t| t.trim().parse::<u32>().ok())
-        .unwrap_or(0)
-}
-
-fn neustart_zaehlen(ablage: &Path, wert: u32) {
-    if let Some(dir) = ablage.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let _ = std::fs::write(ablage, format!("{wert}\n"));
-}
-
-/// Geordneter Neustart: sichern ist schon geschehen, hier `sync` und reboot.
-///
-/// `systemctl reboot` (nicht `reboot -f`): systemd beendet die Dienste der
-/// Reihe nach, das ist der Unterschied zwischen "gently" und einem Abriss.
-fn geordnet_neustarten() -> Result<(), String> {
-    let sync = std::process::Command::new("sync").status();
-    if let Ok(s) = sync {
-        if !s.success() {
-            return Err(format!("sync endete mit {s}"));
-        }
-    }
-    // Ohne sudo-Recht geht es nicht: der Dienst laeuft als chimera-tor. Die
-    // Regel steht in /etc/sudoers.d/10-chimera-neustart (Schritt 98) und
-    // erlaubt genau diesen einen Befehl.
-    match std::process::Command::new("sudo")
-        .args(["-n", "/usr/bin/systemctl", "reboot"])
-        .status()
-    {
-        Ok(s) if s.success() => Ok(()),
-        Ok(s) => Err(format!("systemctl reboot endete mit {s} -- sudo-Regel fehlt?")),
-        Err(e) => Err(format!("systemctl nicht ausfuehrbar: {e}")),
-    }
-}
-
 pub fn starten(pfade: crate::daten::Pfade) {
     use gemein::protokoll::{melden, Stufe};
     const TAKT_S: u64 = 30;
@@ -525,43 +483,6 @@ pub fn starten(pfade: crate::daten::Pfade) {
                     lage_vorher,
                     &schwellen,
                 );
-                // Bei "unmittelbar": entscheiden (siehe speicherlage::entscheiden).
-                let n_ablage = Path::new("/opt/chimera/state/speicher-neustart");
-                let folge = neustart_in_folge(n_ablage);
-                // Ist die Lage wieder ruhig, faengt die Zaehlung von vorn an.
-                // Ohne das waeren nach drei Neustarts (ueber Monate) keine
-                // weiteren mehr moeglich -- die Schleifensicherung wuerde zur
-                // Dauerbremse.
-                if lage.stufe == crate::speicherlage::Stufe::Ruhig && folge > 0 {
-                    neustart_zaehlen(n_ablage, 0);
-                }
-                match crate::speicherlage::entscheiden(lage.stufe, stufe_vorher, folge) {
-                    crate::speicherlage::Aktion::Neustart => {
-                        melden(
-                            Stufe::Fehler,
-                            &crate::speicherlage::neustart_grund(&lage, folge),
-                        );
-                        match geordnet_neustarten() {
-                            Ok(()) => {
-                                neustart_zaehlen(n_ablage, folge + 1);
-                                std::thread::sleep(std::time::Duration::from_secs(30));
-                            }
-                            Err(f) => {
-                                melden(Stufe::Fehler, &format!(
-                                    "Speicherwacht: Neustart nicht moeglich ({f}) -- es bleibt beim Melden"));
-                                // Kein Zaehler: was nicht passiert ist, zaehlt nicht.
-                            }
-                        }
-                    }
-                    crate::speicherlage::Aktion::Melden
-                        if lage.stufe == crate::speicherlage::Stufe::Unmittelbar =>
-                    {
-                        melden(Stufe::Fehler, &format!(
-                            "Speicherwacht: unmittelbar, aber {} Neustarts in Folge -- kein weiterer",
-                            folge));
-                    }
-                    _ => {}
-                }
                 if Some(lage.stufe) != stufe_vorher {
                     let st = match lage.stufe {
                         crate::speicherlage::Stufe::Ruhig => Stufe::Info,
