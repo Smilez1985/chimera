@@ -54,6 +54,12 @@ class ChimeraNetz extends HTMLElement {
     }
 
     const laeuft = r.zustand === "Running";
+    // Authkey: eintragen, loeschen, verbinden. Der Wert geht nur an das
+    // Gateway (config/geheim/tailscale/authkey, 0600) und kommt nie zurueck --
+    // hier steht nur, OB einer hinterlegt ist.
+    k.append(this.el("p",
+      r.authkey ? "Authkey hinterlegt (wird nicht angezeigt)" : "Kein Authkey hinterlegt",
+      r.authkey ? "ja" : "klein"));
     k.append(this.el("p", `${r.zustand}${r.hostname ? " · " + r.hostname : ""}${(r.adressen && r.adressen[0]) ? " " + r.adressen[0] : ""}`, laeuft ? "ja" : "warn"));
     if (typeof r.peers_gesamt === "number") {
       k.append(this.el("p", `${r.peers_online} von ${r.peers_gesamt} Peers online`, "klein"));
@@ -80,6 +86,58 @@ class ChimeraNetz extends HTMLElement {
     const neu = this.el("button", "Neu lesen", "stumm");
     neu.onclick = () => this.laden();
     k.append(an, neu, meldung);
+
+    // --- Verbinden mit eigenem Authkey -----------------------------------
+    const form = this.el("div", undefined, "karte");
+    form.append(this.el("strong", "Mit dem Tailnet verbinden"));
+    const keyFeld = this.el("input");
+    keyFeld.type = "password";
+    keyFeld.autocomplete = "off";
+    keyFeld.spellcheck = false;
+    keyFeld.placeholder = "tskey-auth-…";
+    const lsFeld = this.el("input");
+    lsFeld.placeholder = "https://headscale.example (leer = Tailscale)";
+    const keyMeldung = this.el("p", "", "klein");
+    const keyKnopf = this.el("button", "Verbinden");
+    keyKnopf.onclick = async () => {
+      keyKnopf.disabled = true;
+      keyMeldung.className = "klein";
+      keyMeldung.textContent = "verbinde …";
+      if (keyFeld.value.trim()) {
+        const a = await this.post("/api/netz/schluessel", { wert: keyFeld.value.trim() });
+        keyFeld.value = "";
+        if (!a.ok) {
+          keyKnopf.disabled = false;
+          keyMeldung.className = "fehler";
+          keyMeldung.textContent = (a.fehler && a.fehler.text) || a.fehler || "nicht gespeichert";
+          return;
+        }
+      }
+      const b = await this.post("/api/netz/verbinden", { login_server: lsFeld.value.trim() });
+      keyKnopf.disabled = false;
+      if (!b.ok) {
+        keyMeldung.className = "fehler";
+        keyMeldung.textContent = (b.fehler && b.fehler.text) || b.fehler || "nicht verbunden";
+        return;
+      }
+      keyMeldung.className = "klein";
+      keyMeldung.textContent = b.text || "verbunden";
+      this.laden();
+    };
+    form.append(keyFeld, lsFeld, keyKnopf, keyMeldung);
+    if (r.authkey) {
+      const weg = this.el("button", "Authkey löschen", "stumm");
+      weg.onclick = async () => {
+        const a = await this.post("/api/netz/schluessel-loeschen", {});
+        keyMeldung.className = a.ok ? "klein" : "fehler";
+        keyMeldung.textContent = a.ok ? "Authkey gelöscht." : ((a.fehler && a.fehler.text) || "nicht gelöscht");
+        this.laden();
+      };
+      form.append(weg);
+    }
+    form.append(this.el("p",
+      "Der Authkey geht über TS_AUTHKEY an tailscale, nicht über die Kommandozeile — er steht in keiner Antwort und in keinem Protokoll. Der Login-Server ist nur für eigenes Headscale nötig.", "klein"));
+    k.append(form);
     k.append(this.el("p", "Schalten hängt an der Freigabe „tailscale“ — ohne sie sagt die Antwort warum.", "klein"));
   }
 }

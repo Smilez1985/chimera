@@ -7790,6 +7790,26 @@ Abhängigkeit.
    Chimera: `tailscale up --login-server … --authkey …` ist ein Vorgang mit
    einem Geheimnis, und Geheimnisse gehören nicht in einen Agentenlauf.
 
+**Nachtrag 29.11.2026 — der Schlüssel wird eingetragen, nicht getippt.** smilez:
+*„Es geht um das Eintragen in einer Maske, ohne dass es vom Web-UI selbst gelesen
+wird — die Maske kann es doch direkt an den Halter von Passwörtern und Tokens
+durchreichen, wie das mit dem SSH-Key und dem GitHub-Token auch gemacht wird."*
+
+Damit gilt für Punkt 7 die Ausnahme, die schon für SSH und GitHub gilt: Der
+Authkey geht über eine **Maske** an die Geheim-Ablage
+(`config/geheim/tailscale/authkey`, 0600) und wird von dort an den Prozess
+gegeben — über **`TS_AUTHKEY`**, nicht über die Kommandozeile (`ps` würde ihn
+sonst jedem zeigen, dieselbe Regel wie `GIT_ASKPASS` beim Token). Die
+Oberfläche erfährt nur, **ob** einer hinterlegt ist; es gibt keine Antwort und
+keinen Protokolleintrag mit dem Wert. `--login-server` steht dagegen offen in
+der Ablage — eine Adresse ist kein Geheimnis.
+
+Das ist möglich, ohne die Punkte 1–3 zu verletzen: Das Gateway **steuert
+tailscaled weiter nicht**, es ruft das **Programm** `tailscale` (Punkt 4) und
+ist dafür `operator` — seit 13.11. so entschieden. „Gelesen, nicht gesteuert"
+gilt also für den **Daemon**; das Programm darf mehr, und der Schlüssel liegt
+bei der Ablage, nicht im Agenten.
+
 ## Verzeichnis der Architekturregeln
 
 - **1** — Die GPL-Grenze ist hart

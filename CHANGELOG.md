@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Tailscale-Authkey eintragen und verbinden — aus einer Maske, nicht aus dem
+  Chat** (smilez, 29.11.2026: *„die Maske kann es doch direkt an den Halter von
+  Passwörtern und Tokens durchreichen"*). Der Authkey geht über eine neue
+  Maske im Reiter „Netz" in die Geheim-Ablage
+  (`config/geheim/tailscale/authkey`, 0600) — derselbe Weg wie SSH-Passwort und
+  GitHub-Token. `verbinden` ruft `tailscale up` und übergibt den Schlüssel über
+  **`TS_AUTHKEY`**, nicht als Argument (`ps` würde ihn sonst zeigen). Die
+  Oberfläche erfährt nur, *ob* einer hinterlegt ist; Löschen ist ein eigener
+  Knopf. `--login-server` für eigenes Headscale ist ein optionales Feld (eine
+  Adresse ist kein Geheimnis) und wird auf `http(s)://` geprüft, **bevor**
+  irgendetwas gestartet wird.
+  Das geht ohne neue Rechte: das Gateway ist seit 13.11. `operator` von
+  `tailscaled` (am 29.11. gemessen: `"OperatorUser": "chimera-tor"`, Socket
+  0666), `tailscale up`/`down` lief also schon.
+  Beleg: `cargo test chimera-tor` **595 ok**, vier neue Fälle — ablegen/lesen/
+  löschen mit Modusprüfung 0600, vier unbrauchbare Werte abgelehnt, „ohne Key
+  sagt es was fehlt", und Login-Server ohne Schema abgelehnt *vor* dem
+  Prozessstart.
 - **Der GitHub-Token lässt sich sperren, und ein Vollzugriff-Token braucht
   kein festes Repository** (smilez, 29.11.2026). Sperren heißt: der Token
   bleibt liegen und wird **nicht benutzt** — `git` bekommt ihn dann gar nicht
