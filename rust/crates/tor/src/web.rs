@@ -1208,7 +1208,7 @@ fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
     let (m, _) = module_erkennen(z.modul_dir.as_deref());
     let (recht, nur_post) = match was {
         "stand" => ("github-lesen", false),
-        "token" | "ziel" | "loeschen" | "repository" | "api" => ("github-schreiben", true),
+        "token" | "ziel" | "loeschen" | "sperren" | "repository" | "api" => ("github-schreiben", true),
         _ => return fehler(404, "nicht gefunden"),
     };
     if !schreibrecht_vergeben(&m, recht) {
@@ -1240,6 +1240,19 @@ fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
             match crate::github_git::api(p, &v) {
                 Ok(w) => json_antwort(200, w),
                 Err(text) => fehler(400, &text),
+            }
+        }
+        "sperren" => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v @ Value::Object(_)) => v,
+                _ => return fehler(400, "kein JSON-Objekt"),
+            };
+            let Some(an) = v["gesperrt"].as_bool() else {
+                return fehler(400, "Feld \"gesperrt\" fehlt (true oder false)");
+            };
+            match crate::github_einstellung::sperren(p, an) {
+                Ok(r) => json_antwort(200, json!({"ok": true, "gesperrt": r["gesperrt"], "geaendert": r["geaendert"]})),
+                Err(g) => fehler(409, &g),
             }
         }
         "loeschen" => match crate::github_einstellung::loeschen(p) {

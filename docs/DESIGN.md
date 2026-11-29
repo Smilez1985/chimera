@@ -2828,9 +2828,22 @@ ohnehin nur HTTPS. Deshalb liegt das Token **beim Gateway** — dort, wo das Net
 ist. Der Preis ist bekannt: wer das Gateway übernimmt, kann das Token
 mitnehmen. Er wird begrenzt, nicht geleugnet:
 
-- **Fein granuliert, ein Repository, Ablaufdatum.** Kein Classic-Token mit
-  `repo`-Scope. Empfohlen: `Contents: write` + `Pull requests: write` +
-  `Issues: write`, 90 Tage, danach neu eintragen (das Modul sagt es rechtzeitig).
+- **Fein granuliert mit Ablaufdatum — oder Vollzugriff, wenn der Nutzer es
+  will** (geändert 29.11.2026, smilez: *„Außerdem sollen auch Vollzugriff
+  Tokens ohne Ziel repo eingabe möglich sein für alle repos ... So wie dein
+  GH token"*). Empfohlen bleibt der feine Token (`Contents: write` +
+  `Pull requests: write` + `Issues: write`, 90 Tage). Ein Vollzugriff-Token
+  ist erlaubt: dann bleibt das Feld **Repository** leer, und das Ziel kommt
+  **pro Aufruf** mit (`push` nimmt `repo` als Parameter, geprüft mit
+  derselben Formprüfung wie beim Speichern). Ohne Ziel und ohne gespeichertes
+  Repository bleibt es beim alten Fehlertext „Kein Repository eingetragen." —
+  geraten wird nichts.
+- **Der Token lässt sich sperren, ohne ihn zu verlieren** (29.11.2026, smilez:
+  *„es muss möglich sein, einen eingegebenen token zu sperren (ein/aus
+  schalten) und zu löschen"*). `gesperrt: true` in der Ablage heißt: er bleibt
+  liegen, wird aber **nicht benutzt** — `git` bekommt ihn dann gar nicht erst
+  über `GIT_ASKPASS`, `push` und `klon` sagen den Grund im Klartext. Sperren
+  ist idempotent und umkehrbar; Löschen bleibt der getrennte Weg.
 - **Das Token steht in keiner Antwort und keinem Protokoll** — `stand` nennt
   Konto und Rechte, nie den Wert (dieselbe Regel wie beim Telegram-Token).
 - **Der Agent sieht es nie.** Er hat kein Netz (`IPAddressDeny`) und bekommt

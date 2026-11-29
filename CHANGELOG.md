@@ -34,6 +34,22 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der GitHub-Token lässt sich sperren, und ein Vollzugriff-Token braucht
+  kein festes Repository** (smilez, 29.11.2026). Sperren heißt: der Token
+  bleibt liegen und wird **nicht benutzt** — `git` bekommt ihn dann gar nicht
+  erst über `GIT_ASKPASS`, `push` und `klon` nennen den Grund. Umkehrbar und
+  idempotent; Löschen bleibt der getrennte Weg. Dazu darf das Ziel jetzt
+  **pro Aufruf** mitkommen (`push` mit `repo`), geprüft mit derselben
+  Formprüfung wie beim Speichern — damit taugt ein Token für alle
+  Repositories, ohne dass eines fest eingetragen ist. Ohne Ziel und ohne
+  gespeichertes Repository bleibt es beim alten Fehlertext; geraten wird
+  nichts.
+  Beleg: `cargo test chimera-tor` **588 ok**, darunter drei neue Fälle —
+  `sperren_laesst_den_token_liegen` (sperren, zweimal sperren, freigeben,
+  Token danach unverändert da), `gesperrter_token_wird_nicht_benutzt`
+  (push und klon sagen „gesperrt", nach dem Freigeben nicht mehr) und
+  `ziel_darf_pro_aufruf_kommen` (`-x/y` und `ohne-schraegstrich` werden
+  abgelehnt, bevor eine Adresse gebaut wird).
 - **Der Reiter „Wahl" heißt „Modelle" und kann Ketten anlegen** (smilez,
   29.11.2026). Vorher ließ sich nur umsortieren und entfernen, was schon in
   `wahl.json` stand — ein neues Modell kam nur über `/model` im Telegram

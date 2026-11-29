@@ -596,6 +596,7 @@ class ChimeraGithub extends HTMLElement {
         <label class="klein">Token (fein granuliert: nur dieses Repository, nur Contents lesen und schreiben)</label>
         <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
         <button id="pruefen">Prüfen und speichern</button>
+        <button id="sperr" class="stumm">Sperren</button>
         <button id="weg" class="gefahr stumm">Eintrag löschen</button>
         <p class="klein" id="meldung"></p>
       </div>
@@ -603,8 +604,8 @@ class ChimeraGithub extends HTMLElement {
         <h4>Ziel</h4>
         <p class="klein">Wohin gepusht wird. Auf <code>main</code>, <code>master</code>,
         <code>entwicklung</code> und <code>v*</code> wird nie gepusht — auch nicht mit Freigabe.</p>
-        <label class="klein">Repository (besitzer/name)</label>
-        <input id="repo" placeholder="Smilez1985/chimera">
+        <label class="klein">Repository (besitzer/name) — leer lassen für „alle Repositories"</label>
+        <input id="repo" placeholder="Smilez1985/chimera (leer = Vollzugriff)">
         <label class="klein">Zweig (Vorgabe für den Push)</label>
         <input id="zweig" placeholder="entwicklung">
         <button id="ziel">Ziel speichern</button>
@@ -627,9 +628,17 @@ class ChimeraGithub extends HTMLElement {
     if (!a.ok) { ziel.innerHTML = `<span class="fehler">${a.fehler || "nicht lesbar"}</span>`; return; }
     const s = a.stand || {};
     ziel.innerHTML = s.gesetzt
-      ? `<span class="ja">Token gesetzt</span> — Konto <b>${s.konto || "?"}</b>`
-        + (s.scopes ? `, Rechte: ${s.scopes}` : "")
+      ? (s.gesperrt
+          ? `<span class="fehler">Token gesperrt</span> — Konto <b>${s.konto || "?"}</b>`
+            + ` · gesperrt heißt: liegt da, wird nicht benutzt.`
+          : `<span class="ja">Token gesetzt</span> — Konto <b>${s.konto || "?"}</b>`
+            + (s.scopes ? `, Rechte: ${s.scopes}` : ""))
       : `<span class="klein">Noch kein Token eingetragen.</span>`;
+    const sperrKnopf = this.shadowRoot.getElementById("sperr");
+    if (sperrKnopf) {
+      sperrKnopf.disabled = !s.gesetzt;
+      sperrKnopf.textContent = s.gesperrt ? "Freigeben" : "Sperren";
+    }
     const r = this.shadowRoot.getElementById("repo");
     const z = this.shadowRoot.getElementById("zweig");
     if (r && !r.value) r.value = s.repo || "";
@@ -645,6 +654,19 @@ class ChimeraGithub extends HTMLElement {
       ? `Angenommen: ${a.konto}${a.scopes ? " (" + a.scopes + ")" : ""}`
       : (a.fehler || "nicht angenommen");
     if (a.ok) { t.value = ""; this.laden(); }
+  }
+
+  async sperren() {
+    // Sperren ist kein Loeschen: der Token bleibt liegen und gilt nach dem
+    // Freigeben sofort wieder. Deshalb kein confirm-Dialog -- umkehrbar.
+    const stand = await this.ruf("/api/github/stand");
+    const jetzt = !!(stand && stand.stand && stand.stand.gesperrt);
+    const a = await this.ruf("/api/github/sperren", {gesperrt: !jetzt});
+    this.shadowRoot.getElementById("meldung").textContent = a.ok
+      ? (a.gesperrt ? "Token gesperrt — er wird nicht mehr benutzt."
+                    : "Token wieder freigegeben.")
+      : (a.fehler || "nicht geändert");
+    this.laden();
   }
 
   async loeschen() {
@@ -665,6 +687,7 @@ class ChimeraGithub extends HTMLElement {
 
   verbinden() {
     this.shadowRoot.getElementById("pruefen").onclick = () => this.pruefen();
+    this.shadowRoot.getElementById("sperr").onclick = () => this.sperren();
     this.shadowRoot.getElementById("weg").onclick = () => this.loeschen();
     this.shadowRoot.getElementById("ziel").onclick = () => this.zielSpeichern();
   }
