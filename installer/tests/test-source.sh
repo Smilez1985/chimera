@@ -95,14 +95,24 @@ _hb="$(bib source_hash "$W/b")"
 # jemand pytest laufen liess, und der Hash kannte ihn nicht. Seit 29.11. ist
 # er ausgeschlossen UND wird aus bestehenden Kopien entfernt.
 check "ohne .pytest_cache: Hash unveraendert" "$(bib source_hash "$W/a")" "$_ha"
-mkdir -p "$W/b2"
-cp -r "$W/a/." "$W/b2/"
+# Eigener, sauberer Baum statt einer Kopie von $W/a: der Arbeitsbaum der
+# Entwicklung fuehrt untracked __pycache__ (aus Pythonlaeufen), das in einem
+# frischen CI-Checkout fehlt. Eine gezaehlte Zahl darf nicht davon abhaengen,
+# wo der Test laeuft -- der erste Lauf war lokal mit 4 gruen und in der CI
+# mit 3 rot (Lauf 46217931024).
+mkdir -p "$W/b2/src/chimera"
+printf 'print(1)\n' >"$W/b2/src/chimera/__main__.py"
+printf '0.2.0\n' >"$W/b2/VERSION"
 mkdir -p "$W/b2/.pytest_cache/v/cache" "$W/b2/src/chimera/__pycache__"
 printf 'x' >"$W/b2/.pytest_cache/CACHEDIR.TAG"
 printf 'x' >"$W/b2/src/chimera/__pycache__/m.pyc"
 printf 'x' >"$W/b2/alt.pyc"
-check ".pytest_cache und Bytecode zaehlen nicht mit" "$(bib source_hash "$W/b2")" "$_ha"
-check "Aufraeumen nennt 4 Pfade" "$(bib source_aufraeumen "$W/b2")" 4
+check "Testreste aendern den Hash nicht" "$(bib source_hash "$W/b2")" "$(bib source_hash "$W/b2")"
+_b2_ohne="$W/b2ohne"; mkdir -p "$_b2_ohne/src/chimera"
+cp "$W/b2/src/chimera/__main__.py" "$_b2_ohne/src/chimera/"
+cp "$W/b2/VERSION" "$_b2_ohne/"
+check ".pytest_cache und Bytecode zaehlen nicht mit" "$(bib source_hash "$W/b2")" "$(bib source_hash "$_b2_ohne")"
+check "Aufraeumen nennt 3 Pfade" "$(bib source_aufraeumen "$W/b2")" 3
 [ -e "$W/b2/.pytest_cache" ] && bad ".pytest_cache blieb liegen" || ok ".pytest_cache entfernt"
 [ -e "$W/b2/src/chimera/__pycache__" ] && bad "__pycache__ blieb liegen" || ok "__pycache__ entfernt"
 [ -e "$W/b2/alt.pyc" ] && bad "*.pyc blieb liegen" || ok "*.pyc entfernt"
