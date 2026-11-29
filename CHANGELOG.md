@@ -34,6 +34,26 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Modul 29 setzt `temp_limit=75` in `config.txt`** (Entscheidung smilez,
+  29.11.2026). Auf dem Pi stand seit mindestens 4.11. `temp_limit=65` unter
+  „Overclock" — zu früh: bei 39 °C Ruhetemperatur begann die Drosselung
+  unterhalb der Code-Schwellen (Überlagerung ab 60, eigener Zustand ab 80),
+  das Gerät wurde also gedrosselt, bevor das Gesicht „heiß" zeigte. Der
+  Schritt arbeitet **zeilenweise** (97-Zeilen-Datei mit Abschnitten), zählt
+  nur aktive Zeilen (`#temp_limit=` ist ein Kommentar und bleibt), ersetzt
+  genau eine, sichert vorher mit Zeitstempel, liest nach und ist idempotent.
+  Fehlt die Zeile, wird sie angehängt (`manifest_line` → `neu:`, der
+  allgemeine Rückbau entfernt sie); steht sie anders da, wird der Wert
+  ersetzt und die **alte Zeile** als `zeile_getauscht` (`alt:…`) vermerkt —
+  eine neue Manifest-Art, weil ein allgemeiner Rückbau die Zeile löschen und
+  den alten Wert mitnehmen würde. Der Rückbau stellt genau diese Zeile
+  wieder her, nie die Datei aus der Sicherung (sonst gingen spätere
+  Änderungen des Nutzers verloren). Kein Neustart durch den Installer.
+  Beleg: `installer/tests/test-temp.sh` 44 ok (inkl. Fehlereinspeisung:
+  `write_atomic` schreibt „kaputt" → der Nachweis muss rc 1 melden),
+  `counter-check-temp.sh` 7/7 rot (Kommentar zählt mit, mehrere Zeilen
+  angefasst, ohne Sicherung, alter Wert nicht vermerkt, Anhängen ohne
+  Vermerk, Nachweis abgeschaltet, Rückbau löscht statt wiederherzustellen).
 - **Modul 28 setzt `psi=1` in die Kernel-Kommandozeile** (29.11.2026).
   `speicherlage.rs` misst den Speicherdruck über `/proc/pressure/memory`; die
   Datei gibt es nur mit `psi=1` beim Start. Auf dem Pi stand der Parameter von

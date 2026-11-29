@@ -120,9 +120,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   + `swappiness=1` machen einen OOM-Kill praktisch unmöglich, der reale Notfall
   ist Thrashing. Wer ihn wieder einbauen will, muss zuerst diese Messung
   widerlegen.
-- **`config.txt`: `temp_limit=75`** — die Recherche empfiehlt es (Drosselung
-  beginnt bei 80 °C, harte Grenze 85). `config.txt` ist eine Bootdatei: vorher
-  sichern, Rettungsweg prüfen, `--dry-run` zuerst.
 - **`CAP_KILL` für den Läufer prüfen.** Der Wächter soll Befehle beenden, die
   der Agent gestartet hat — die laufen als `chimera-run` und sind damit für
   ihn erreichbar. Soll er auch *fremde* Prozesse anhalten dürfen (etwa einen
