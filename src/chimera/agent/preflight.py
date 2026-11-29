@@ -55,6 +55,40 @@ class Repair:
     steps: list[str] = field(default_factory=list)
 
 
+def _schliessen(text: str) -> str:
+    """Schliessen, was offen ist: Anfuehrungszeichen und Klammern.
+
+    Gibt den Text unveraendert zurueck, wenn nichts offen ist oder die
+    Klammern nicht zusammenpassen -- dann ist hier nichts zu retten.
+    """
+    stack: list[str] = []
+    in_str = False
+    esc = False
+    for ch in text:
+        if esc:
+            esc = False
+            continue
+        if ch == "\\":
+            esc = True
+            continue
+        if in_str:
+            if ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+            continue
+        if ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch in "}]":
+            if not stack or stack[-1] != ch:
+                return text
+            stack.pop()
+    if not stack and not in_str:
+        return text
+    return text + ('"' if in_str else "") + "".join(reversed(stack))
+
+
 def repair_json(raw: str | dict | None) -> Repair:
     """Aus einer möglicherweise kaputten Argumentangabe ein Dict machen.
 
@@ -90,6 +124,20 @@ def repair_json(raw: str | dict | None) -> Repair:
                 return Repair(val, [f"Schlusszeichen {suffix!r} ergänzt"])
         except json.JSONDecodeError:
             continue
+
+    # Allgemeiner als die feste Liste (Befund F2, 04.10.2026): alles
+    # schließen, was offen ist -- offenes Anführungszeichen zuerst, dann die
+    # Klammern von innen nach außen. Die Liste oben kennt nur zwei Ebenen;
+    # `{"a": {"b": "c` braucht `"}}` und fiel durch (Ergebnis war `{}`, das
+    # Werkzeug bekam nichts).
+    geschlossen = _schliessen(text)
+    if geschlossen and geschlossen != text:
+        try:
+            val = json.loads(geschlossen)
+            if isinstance(val, dict):
+                return Repair(val, ["offene Klammern/Anführungszeichen ergänzt"])
+        except json.JSONDecodeError:
+            pass
 
     # Nachgeplapper: bis zur passenden schließenden Klammer schneiden.
     if text.startswith("{"):

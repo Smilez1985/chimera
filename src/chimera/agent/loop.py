@@ -498,7 +498,7 @@ class Agent:
             text = SYSTEM_TEMPLATE_NATIV
         else:
             lines = []
-            for spec in (t.spec for t in self.tools._tools.values()):
+            for spec in self.tools.specs():
                 args = ", ".join(spec.params) or "keine"
                 lines.append(f"- {spec.name}({args}): {spec.description}")
             text = SYSTEM_TEMPLATE.replace("{tools}", "\n".join(lines))

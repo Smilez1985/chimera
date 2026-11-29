@@ -79,6 +79,19 @@ with tempfile.TemporaryDirectory() as td:
     try:
         safe_path(".env", root, for_write=True); bad(".env beschreibbar")
     except Rejected: ok(".env ist schreibgeschützt")
+    # Befund F6c (04.10.2026): Geschützt war nur safety.py selbst. Wer
+    # preflight.py oder loop.py schreiben darf, hebelt denselben Wächter aus.
+    for _p in ("src/chimera/agent/safety.py",
+               "src/chimera/agent/preflight.py",
+               "src/chimera/agent/loopguard.py",
+               "src/chimera/agent/loop.py"):
+        ziel = root / _p
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        ziel.write_text("x")
+        try:
+            safe_path(_p, root, for_write=True); bad(f"{_p} beschreibbar")
+        except Rejected:
+            ok(f"{_p} ist schreibgeschützt")
     ok(".env ist lesbar") if safe_path(".env", root) else bad("nicht lesbar")
 
 check("Kürzen meldet sich", "gekürzt" in clip("x" * 5000, Limits(max_output=100)), True)
@@ -95,6 +108,18 @@ check("unrettbar", repair_json("völlig kaputt").args, {})
 check("schon ein Dict", repair_json({"a": 1}).args, {"a": 1})
 check("leer", repair_json("").args, {})
 
+# Befund F2 (04.10.2026): `{"a": {"b": "c` ergab {} — zwei Ebenen waren zu
+# viel fuer die feste Suffix-Liste. Jetzt schliesst _schliessen() alles, was
+# offen ist.
+print("== JSON-Reparatur, verschachtelt (F2) ==")
+check("verschachtelt, offener String", repair_json('{"a": {"b": "c').args,
+      {"a": {"b": "c"}})
+check("zwei Ebenen, offener String", repair_json('{"a": "x", "meta": {"b": "c').args,
+      {"a": "x", "meta": {"b": "c"}})
+check("offene Liste", repair_json('{"a": [1, 2').args, {"a": [1, 2]})
+check("verschachtelt, offene Liste im Objekt", repair_json('{"a": [{"b": "c').args,
+      {"a": [{"b": "c"}]})
+
 print("== Vorprüfung ==")
 spec = ToolSpec("t", "Test", {"path": "Pfad", "mode": "Modus"}, ("path",))
 check("gültig", preflight(spec, '{"path": "a.txt"}'), {"path": "a.txt"})
@@ -110,6 +135,17 @@ check("unbekanntes Feld verworfen",
 # Schema und Prüfung aus EINER Quelle.
 check("Schema kennt dieselben Pflichtfelder",
       tuple(spec.schema()["parameters"]["required"]), spec.required)
+
+print("== Werkzeugliste ohne Privatfeld (F6a) ==")
+with tempfile.TemporaryDirectory() as _td:
+    _tb = Toolbox(_td)
+    _tb.add(ToolSpec("zeta", "Z", {"x": "X"}, ()), lambda x: "z")
+    _tb.add(ToolSpec("alpha", "A", {"y": "Y"}, ()), lambda y: "a")
+    _namen = [s.name for s in _tb.specs()]
+    check("specs() enthält beide eigenen Werkzeuge",
+          _namen.count("alpha") + _namen.count("zeta"), 2)
+    check("specs() ist nach Namen sortiert", _namen, sorted(_namen))
+    check("schemas() und specs() zählen gleich", len(_tb.schemas()), len(_tb.specs()))
 
 print("== Schleifenerkennung ==")
 g = LoopGuard(Config(warn_at=3, block_at=5, stop_at=8), known_tools={"t"})

@@ -236,19 +236,13 @@ derselben Stelle (`git log fa983b9..HEAD` zeigt für `safety.py` null und für
 `preflight.py` einen reinen Doku-Commit). Deshalb steht sie hier einzeln und
 nicht mehr hinter dem Satz „abgearbeitet":
 
-- **F2 — `repair_json` kann verschachtelte offene Strings nicht**
-  (`preflight.py:86`): `{"a": {"b": "c` liefert `{}` statt eines Args.
-  Heute latent harmlos (alle Werkzeuge haben flache Parameter), scharf,
-  sobald ein Werkzeug ein Objekt bekommt.
-- **F5 — `pytest` bricht mit `INTERNALERROR`** (`tests/test_agent.py:806`
-  und weitere): `sys.exit()` auf Modulebene. Einzeln laufen die Dateien.
-- **F3 — `test_panel.py:91-93` misst Wanduhrzeit** gegen ein Viertel des
-  15-fps-Budgets: unter Last rot ohne Codeänderung.
-- **F6a — `loop.py:501` greift auf `tools._tools`** statt auf eine Methode.
-- **F6b — `tools.py:136` annotiert `run: callable`** statt
-  `Callable[..., str]`.
-- **F6c — `safety.protected` schützt nur sich selbst** (`safety.py:57-59`),
-  nicht `preflight.py`, `loopguard.py`, `loop.py`; Rust-Spiegel gleich.
+**Stand 29.11.2026: alle acht abgearbeitet** — F4 (`b1aa488`), F1
+(`55e8371`), F2/F3/F5/F6a–c. Jeder Punkt steht mit Beleg im
+CHANGELOG. Was hier bleibt, ist die Lehre und nicht der Befund: Eine
+Durchsicht, deren Ergebnis niemand in diese Datei einträgt, sieht nach einem
+Jahr wie „nichts offen" aus — genau das war am 29.11. der Fall. Wer künftig
+eine Durchsicht macht, trägt ihre Befunde **sofort** hier ein, mit Datum und
+Commit.
 
 ## Offen aus dem 29.11.2026 — Oberfläche
 

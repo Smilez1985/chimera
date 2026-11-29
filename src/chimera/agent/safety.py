@@ -60,8 +60,19 @@ class Limits:
     allow_network: bool = False
 
     #: Pfade, die nie beschrieben werden. Relativ zum Arbeitsverzeichnis.
+    #:
+    #: Der Eintrag fuer ``safety.py`` stand hier von Anfang an -- und nur er
+    #: (Befund F6c, 04.10.2026). Ein Modell, das seine eigene Schranke nicht
+    #: schreiben darf, aber ``preflight.py`` oder ``loop.py`` schon, hat die
+    #: Schranke nur eine Datei weit. Seit 29.11. steht der ganze Waechter
+    #: drin; die Liste muss mit ``sohelper/src/lib.rs`` gleich bleiben
+    #: (``tests/test_sohelper_gleichheit.py`` vergleicht das Urteil).
     protected: tuple[str, ...] = (
-        ".env", ".git", "installer/", "src/chimera/agent/safety.py",
+        ".env", ".git", "installer/",
+        "src/chimera/agent/safety.py",
+        "src/chimera/agent/preflight.py",
+        "src/chimera/agent/loopguard.py",
+        "src/chimera/agent/loop.py",
     )
 
 

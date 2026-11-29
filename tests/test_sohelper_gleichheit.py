@@ -278,6 +278,10 @@ def pfade_vergleichen(a: Ausfuehrer):
         ("write", "neu.txt", True),
         ("write", "../aussen.txt", True),
         ("write", ".env", True),
+        # Befund F6c: der Waechter schuetzt sich selbst, auf beiden Seiten.
+        ("write", "src/chimera/agent/preflight.py", True),
+        ("write", "src/chimera/agent/loopguard.py", True),
+        ("write", "src/chimera/agent/loop.py", True),
         ("list", "", False),
         ("list", "unter", False),
         ("list", "../..", False),
