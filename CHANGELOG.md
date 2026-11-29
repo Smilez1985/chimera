@@ -2375,6 +2375,28 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Keine „Schlüssel ohne Anbieter"-Warnung mehr für Ordner** (Fund 29.11.2026,
+  gemeldet von smilez mit Screenshot). Im Geheimordner liegen neben den
+  Anbieterschlüsseln die Ordner der anderen Subsysteme — `ssh/` (0775) und
+  `telegram/` (0755). `schluessel_pruefen` hielt sie für Schlüssel und meldete
+  „Schlüssel ohne Anbieter (bleibt liegen)" und „Modus 775 ist offener als
+  0600" — beides gelb im Reiter „Anbieter" und „Ollama", wo es nichts über
+  Anbieter sagt. Jetzt zählen nur **Dateien**; was ein Ordner an Rechten
+  braucht, entscheidet sein Subsystem.
+  Beleg: neuer Test `ordner_im_geheimordner_sind_keine_schluessel` mit genau
+  diesem Spielfeld; Gegenprobe gemessen — ohne die Dateiprüfung meldet der
+  Test exakt die vier Zeilen vom Screenshot.
+- **Die Speichergrenze von `tailscaled` ist jetzt Installer-Sache**
+  (`31-tailscale`, Gegenstück `31-remove-tailscale`). Sie stand seit heute
+  früh von Hand in `/etc/systemd/system/tailscaled.service.d/` — also weg beim
+  nächsten Neuaufsetzen. Der Schritt ist **idempotent**: steht der Drop-in mit
+  demselben Inhalt, wird weder geschrieben noch `tailscaled` neu gestartet
+  (ein Neustart kappt kurz das Tailnet). Ohne `tailscaled` passiert nichts,
+  und das wird gesagt. Nach dem Schreiben wird nachgesehen: Dienst läuft *und*
+  trägt `GOMEMLIMIT=40MiB` in seiner Umgebung.
+  Beleg: `installer/tests/test-tailscale-grenze.sh` 29 ok,
+  `counter-check-tailscale-grenze.sh` **4/4 rot** (ohne Einheit trotzdem
+  schreiben, nicht idempotent, Nachweis abgeschaltet, Rückbau löscht nicht).
 - **`repair_json` schließt, was offen ist** (Befund F2, 04.10.2026,
   abgearbeitet 29.11.). Die feste Suffix-Liste kannte nur zwei Ebenen:
   `{"a": {"b": "c` braucht `"}}` und ergab vorher `{}` — das Werkzeug bekam

@@ -273,6 +273,16 @@ pub fn schluessel_pruefen(p: &Pfade, anbieter_ids: &[String]) -> Vec<Meldung> {
     for e in rd.filter_map(|e| e.ok()) {
         let Ok(n) = e.file_name().into_string() else { continue };
         if n.starts_with('.') { continue; }
+        // **Nur Dateien** (Befund 29.11.2026). Im Geheimordner liegen neben
+        // den Anbieterschluesseln auch die Ordner der anderen Subsysteme --
+        // `ssh/` und `telegram/`. Sie als "Schluessel ohne Anbieter" zu
+        // melden und ihren ORDNER-Modus (775, 755) als "offener als 0600" zu
+        // rügen war ein Fehlalarm: die Meldung erschien gelb im Reiter
+        // "Anbieter" und "Ollama" und sagte dort nichts über Anbieter.
+        // Was ein Ordner fuer Rechte braucht, entscheidet sein Subsystem.
+        if e.file_type().map(|t| !t.is_file()).unwrap_or(true) {
+            continue;
+        }
         if !anbieter_ids.contains(&n) {
             msg.push(meldung(&n, "Schluessel ohne Anbieter (bleibt liegen)"));
         }
@@ -888,6 +898,25 @@ mod tests {
         let m = schluessel_pruefen(&p, &[]);
         assert_eq!(m.len(), 2, "{m:?}");
         assert!(p.geheim_dir().join("waise").exists(), "nichts geloescht");
+    }
+
+    /// Ordner im Geheimordner sind keine Schluessel (Befund 29.11.2026).
+    ///
+    /// Am Pi standen `ssh/` (0775) und `telegram/` (0755) im Geheimordner --
+    /// beide wurden als "Schluessel ohne Anbieter" gemeldet, und ihr
+    /// Ordnermodus als "offener als 0600". Die Warnung erschien damit im
+    /// Reiter "Anbieter" und sagte dort nichts ueber Anbieter.
+    #[test]
+    fn ordner_im_geheimordner_sind_keine_schluessel() {
+        let p = tmp("keyordner");
+        schluessel_setzen(&p, "deepseek", "sk-da").unwrap();
+        for (name, modus) in [("ssh", 0o775), ("telegram", 0o755)] {
+            let d = p.geheim_dir().join(name);
+            fs::create_dir_all(&d).unwrap();
+            fs::set_permissions(&d, fs::Permissions::from_mode(modus)).unwrap();
+        }
+        let m = schluessel_pruefen(&p, &["deepseek".into()]);
+        assert!(m.is_empty(), "Fehlalarm fuer Ordner: {m:?}");
     }
 
     fn gemeldet(namen: &[&str]) -> Map<String, Value> {
