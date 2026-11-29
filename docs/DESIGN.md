@@ -775,27 +775,30 @@ während sshd −900 hatte: unter Speicherdruck wäre unser Gateway das Opfer
 gewesen. Jetzt −900 für die drei; `chimera.service` bleibt bei 0, weil er der
 wahrscheinliche Verursacher ist und von systemd neu gestartet wird.
 
-**Geordneter Neustart bei Stufe „unmittelbar" (Entscheidung smilez, 29.11.2026:
-*„Bei Stufe unmittelbar sollte ein gently reboot angestrebt werden"*).** Ablauf:
-die Stufe muss **zweimal hintereinander** gemessen werden (bei 30 s Takt eine
-Minute) — ein Ausreißer startet nichts. Dann `sync` und
-`sudo -n systemctl reboot`, also **geordnet** (systemd beendet die Dienste der
-Reihe nach), nicht `reboot -f`. Vorher ist das tmpfs bereits gesichert.
+**Automatischer Neustart vor OOM: VERWORFEN (29.11.2026, nach Messung).**
+Er war gebaut und wurde wieder ausgebaut — nicht aus Vorsicht, sondern weil die
+Zahlen dagegen sprechen. Am Gerät gemessen: 462 MB RAM, **343 MB verfügbar**
+(72 %) im Betrieb, zram 347 MB (Priorität 100, wird zuerst genutzt), dazu eine
+16-GB-Swap-Datei auf SD (Priorität −2), `vm.swappiness = 1`.
 
-**Schleifensicherung:** höchstens **drei** erzwungene Neustarts in Folge, gezählt
-in `state/speicher-neustart`; beim vierten bleibt es beim Melden. Drei
-Neustarts hintereinander heißen: der Speicher ist nicht die Ursache. Wird die
-Lage wieder ruhig, beginnt die Zählung von vorn.
+Damit gilt: bevor der Speicher „ausgeht", lagert der Kernel aus — ein **OOM-Kill
+ist praktisch ausgeschlossen**, und der reale Notfall ist **Thrashing** (die
+Arbeitsseite liegt auf der SD, alles wird zäh), nicht der Absturz. Ein
+Automatik-Neustart träfe also entweder nie ein (toter Code) oder **genau den
+Zustand, in dem die Kiste noch lebt** — und würde den rettbaren Stand
+wegwerfen. Was er „sichert", ist `/run`, und das wird ohnehin regelmäßig
+gesichert; die Chimera-Daten liegen journalisiert auf der Platte.
 
-**Das Recht dafür ist eng.** Auf dem Gerät ist **polkit inactive** (gemessen
-29.11.), der Gateway läuft als `chimera-tor` — also eine sudo-Regel in
-`/etc/sudoers.d/10-chimera-neustart` (0440): `NOPASSWD: /usr/bin/systemctl
-reboot`, **genau ein Befehl ohne Argumente**, kein Shell-Zugang, keine
-Wildcard. Fehlt `visudo` (am Pi nicht installiert), wird die Datei gesetzt und
-danach mit `sudo -l -U` geprüft; fällt die Prüfung durch, wird sie sofort
-entfernt — sonst wäre jedes sudo auf dem Gerät gesperrt.
+**Stattdessen:** messen und laut melden (Stufen, siehe oben), und als Eingriff
+den **größten Verbraucher pausieren oder beenden** — nach Freigabe, umkehrbar
+(`prozess_pausieren` / `prozess_beenden`). Ein Neustart bleibt eine
+**Entscheidung**, kein Automatismus: ein Befehl über den Läufer
+(`sync && reboot`), wenn ein Mensch ihn auslöst.
 
-**Noch nicht gebaut (ROADMAP):** der geordnete Neustart vor OOM. Die Zusage
+Damit entfällt auch der Grund, dem Gateway irgendein Recht zu geben — es bleibt
+beim Zugang nach draußen und führt nichts aus.
+
+ Die Zusage
 steht hier, damit sie nicht als Nebenwirkung entsteht:
 
 - **Erst messen, dann fragen.** Der Wächter nennt den größten Verbraucher

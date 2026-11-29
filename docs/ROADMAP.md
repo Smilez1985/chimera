@@ -115,12 +115,11 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 
 ## Offen aus dem 28.11.2026 (Rollen)
 
-- **Geordneter Neustart bei Speicherstufe 3 — Entscheidung nötig.** Die
-  Messung steht (`speicherlage.rs`, Stufen ruhig/Vorsicht/knapp/unmittelbar aus
-  MemAvailable, PSI und Direct-Reclaim-Zählern, am Pi belegt). Was fehlt, ist
-  die Erlaubnis: **darf das Gerät ohne Freigabe neu starten, wenn Stufe 3
-  erreicht ist?** Ohne diese Antwort bleibt es bei „meldet und schlägt vor".
-  Der Ablauf wäre: tmpfs sichern → `sync` → `reboot`, protokolliert.
+- **Automatischer Neustart bei Speicherstufe 3 — verworfen (29.11.2026).**
+  Begründung mit Messwerten in DESIGN, Regel „Speicherwacht": zram + 16 GB Swap
+  + `swappiness=1` machen einen OOM-Kill praktisch unmöglich, der reale Notfall
+  ist Thrashing. Wer ihn wieder einbauen will, muss zuerst diese Messung
+  widerlegen.
 - **`psi=1` in die Kernel-Kommandozeile** — seit 29.11. gesetzt
   (`/boot/firmware/cmdline.txt`, Sicherung daneben) und `/proc/pressure/memory`
   liefert Werte. Der Installer kennt die Zeile noch **nicht**: ein neu
