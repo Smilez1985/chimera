@@ -53,7 +53,11 @@ class ChimeraStatus extends HTMLElement {
       k.append(a, b);
       // Der Knopf steht NUR an Dienstzeilen, fuer die es einen gibt. Der
       // Titel im Status ist der Unit-Name ohne ".service".
-      if (z.gruppe === "DIENSTE" && KNOPF.includes(z.titel)) {
+      // Die Gruppe heisst "Dienste" -- die Grossschreibung im Bild macht das
+      // CSS (text-transform). Ein Vergleich gegen "DIENSTE" trifft nie, und
+      // dann steht der Knopf nirgends (Fehler vom 29.11., erst am Geraet
+      // gesehen). Deshalb ohne Ruecksicht auf Schreibweise.
+      if (String(z.gruppe || "").toLowerCase() === "dienste" && KNOPF.includes(z.titel)) {
         const knopf = document.createElement("button");
         knopf.textContent = "↻";
         knopf.title = "Dienst neu starten";
