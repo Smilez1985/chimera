@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Modul 28 setzt `psi=1` in die Kernel-Kommandozeile** (29.11.2026).
+  `speicherlage.rs` misst den Speicherdruck über `/proc/pressure/memory`; die
+  Datei gibt es nur mit `psi=1` beim Start. Auf dem Pi stand der Parameter von
+  Hand in `/boot/firmware/cmdline.txt` (mit Sicherung daneben) — ein frisch
+  aufgesetztes Gerät hatte ihn nicht und fiel still auf MemAvailable zurück.
+  Der Schritt hängt das Wort **nur an** (bestehender Text bleibt Zeichen für
+  Zeichen vorne), sichert vorher mit Zeitstempel ins Manifest, setzt genau
+  eine Zeile voraus, liest nach dem Schreiben nach und ist idempotent („steht
+  schon" → nichts tun, keine zweite Sicherung). Der Rückbau
+  (`uninstaller/steps/28-remove-psi.sh`) nimmt **nur das Wort** heraus —
+  andere Parameter des Nutzers bleiben stehen. Kein Neustart durch den
+  Installer: PSI ist eine Startoption.
+  Beleg: `installer/tests/test-psi.sh` 39 ok, darunter eine
+  **Fehlereinspeisung** (Schreibvorgang schreibt „kaputt" → der Nachweis muss
+  rc 1 melden; ohne ihn wäre das ein stiller Erfolg);
+  `counter-check-psi.sh` 6/6 rot (Sicherung entfernt, Idempotenz weg,
+  mehrzeilige Datei angefasst, Teilstring statt Wort, Wort vorne angehängt,
+  Nachweis abgeschaltet). Portabilität: reines ASCII, keine Bashismen.
 - **Drei Rollen, drei Kennungen** (DESIGN, Regel „Drei Rollen", 28.11.2026).
   Der Agent hatte im Chat selbst gefunden, dass der Umbau vom selben Tag die
   Trennung nur verschob: der Befehlsläufer lief unter **derselben Kennung**
