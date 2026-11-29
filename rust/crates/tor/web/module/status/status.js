@@ -10,11 +10,12 @@ class ChimeraStatus extends HTMLElement {
         :host { display:block; padding:1rem; }
         h3 { margin:1rem 0 .25rem; font-size:.8rem; color:#8a90a2; text-transform:uppercase; letter-spacing:.05em; }
         .z { padding:.45rem 0; border-bottom:1px solid #2b2f3b; }
-        .k { display:flex; align-items:center; gap:.5rem; }
+        .k { display:flex; align-items:center; gap:.6rem; }
+        /* Der Titel nimmt den Platz, alles andere haengt rechts zusammen:
+           [Titel] .... [Knopf] [Zustand]. Kein Auseinanderziehen -- der
+           Zustand bekommt keine feste Breite mehr (smilez, 30.11.2026). */
         .t { color:#8a90a2; flex:1 1 auto; }
-        /* Feste Breite fuer den Zustand: "aktiv" steht dann in jeder Zeile an
-           derselben Stelle (smilez, 30.11.2026), der Knopf direkt links davon. */
-        .w { text-align:right; min-width:8rem; }
+        .w { text-align:right; white-space:nowrap; }
         .bahn { height:.35rem; background:#2b2f3b; border-radius:.2rem; margin-top:.3rem; overflow:hidden; }
         .bahn > div { height:100%; background:#7be0a0; }
         .warnung .bahn > div, .warnung .w { background:#ffd989; color:#ffd989; }
@@ -23,7 +24,8 @@ class ChimeraStatus extends HTMLElement {
         .ok .w { color:#e6e8ee; }
         .warnung .bahn > div, .kritisch .bahn > div { color:inherit; }
         small { color:#8a90a2; }
-        button.stumm { background:transparent; color:#8a90a2; border:1px solid #2b2f3b; border-radius:.3rem; font:inherit; cursor:pointer; padding:0 .35rem; margin-left:.4rem; }
+        button.stumm { background:transparent; color:#8a90a2; border:1px solid #2b2f3b; border-radius:.3rem; font:inherit; font-size:.8rem; cursor:pointer; padding:.15rem .5rem; white-space:nowrap; }
+        button.stumm:hover { color:#e6e8ee; border-color:#3a4157; }
         button.stumm:disabled { opacity:.4; cursor:default; }
       </style>
       <div id="t"></div><p><small id="zeit"></small></p>`;
@@ -62,8 +64,10 @@ class ChimeraStatus extends HTMLElement {
       k.append(a);
       if (String(z.gruppe || "").toLowerCase() === "dienste" && KNOPF.includes(z.titel)) {
         const knopf = document.createElement("button");
-        knopf.textContent = "↻";
-        knopf.title = "Dienst neu starten";
+        // Beschriftung statt blossem Symbol: ein nacktes Pfeil-Icon zwischen
+        // zwei Textspalten liest niemand als "Dienst neu starten".
+        knopf.textContent = "↻ Dienst neu starten";
+        knopf.title = z.titel + ".service neu starten";
         knopf.className = "stumm";
         knopf.onclick = async () => {
           if (!window.confirm("Dienst " + z.titel + " neu starten?")) return;
