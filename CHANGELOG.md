@@ -34,6 +34,30 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
+  29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
+  der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
+  neu baust"* — berechtigt, ich hatte es nicht getan). Gemessen: alle vier
+  Sockets sind `0660` und gehören Dienstnutzer + Gruppe; **alle vier Dienste
+  haben `Restart=on-failure` mit `RestartPreventExitStatus=2`**. Damit
+  braucht der Knopf **kein neues Recht**: der Dienst nimmt
+  `{"op":"neustart"}` auf **seinem eigenen** Socket an, antwortet und beendet
+  sich mit **Code 3** — systemd zieht ihn wieder hoch. Das ist die
+  schwächste Operation, die es dort gibt: wer am Ausführer-Socket sitzt,
+  durfte schon Befehle ausführen.
+  Betroffen: `chimera-sohelper` **und** `chimera-runner` (dasselbe Binary mit
+  `--rolle run`), der Python-Dienst über `sitzung.sock`; das Gateway startet
+  sich selbst wie bisher (Code 3, seit 25.11.). Die Web-Route
+  `/api/status/neustart` schickt den Auftrag an den passenden Socket, der
+  Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
+  Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
+  beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
+  chimera-tor` 595 ok.
+- **Die Kapsel (`chimera-neustart`, Modul 32) bleibt vorerst liegen.** Sie
+  deckt den Fall ab, den die Sockets prinzipiell nicht können — ein
+  **hängender** Dienst antwortet nicht und kann sich nicht selbst beenden.
+  Gebaut und getestet (`test-neustart-knopf.sh` 24 ok, Gegenprobe 4/4), aber
+  **bewusst nicht eingespielt**, bis entschieden ist, ob sie gebraucht wird.
 - **Der Neustart-Knopf als Kapsel: ein Befehl je Dienst, im Binary verdrahtet**
   (smilez, 29.11.2026: *„der Button macht genau diesen Befehl … nicht möglich,
   das im laufenden Betrieb umzumappen"*). Neues Programm `chimera-neustart`

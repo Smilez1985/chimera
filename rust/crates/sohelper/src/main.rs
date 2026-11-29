@@ -77,8 +77,14 @@ fn lebt_noch(pid: u32) -> bool {
 /// setzen die Rolle ausdruecklich (siehe installer/lib/sohelper.sh).
 pub fn rolle_erlaubt(rolle: &str, op: &str) -> bool {
     match rolle {
-        "ssh" => matches!(op, "ping" | "ssh" | "ssh_aufnahme" | "_ende" | "_zu_lang"),
-        "run" => matches!(op, "ping" | "run" | "pausieren" | "beenden" | "_ende" | "_zu_lang"),
+        // `neustart` steht in BEIDEN Rollen: es ist die schwaechste Operation
+        // ueberhaupt -- wer an diesen Socket kommt, darf in der Rolle "run"
+        // ohnehin Befehle ausfuehren. Ein Dienst, der sich neu startet, gibt
+        // niemandem etwas, das er nicht schon haette (smilez, 29.11.2026:
+        // *"die Dienste haben doch jeweils selbst eigene Sockets -- reicht der
+        // nicht fuer einen Neustart?"*).
+        "ssh" => matches!(op, "ping" | "ssh" | "ssh_aufnahme" | "neustart" | "_ende" | "_zu_lang"),
+        "run" => matches!(op, "ping" | "run" | "pausieren" | "beenden" | "neustart" | "_ende" | "_zu_lang"),
         _ => true,
     }
 }
@@ -281,9 +287,16 @@ fn bedienen(
     // jemand sie sieht.
     let (erste, fds, rest) = erste_nachricht(&strom)?;
     let mut schreiber = strom.try_clone()?;
-    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &bearbeite(&erste, arbeit, &schluessel, rolle, tor, grenzen, start, nummer, &fds)) {
+    let erste_antwort = bearbeite(&erste, arbeit, &schluessel, rolle, tor, grenzen, start, nummer, &fds);
+    if let Err(e) = gemein::zeile::schreiben(&mut schreiber, &erste_antwort) {
         eprintln!("<4>Antwort nicht geschrieben: {e}");
         return Ok(());
+    }
+    // Neustart-Auftrag: die Antwort ist raus, jetzt ist Beenden dran. Der
+    // Code 3 faellt bei `Restart=on-failure` in die Wiederholung (2 nicht,
+    // das ist "Fehlkonfiguration"), und er ist von aussen unterscheidbar.
+    if erste_antwort.get("neustart").and_then(Value::as_bool).unwrap_or(false) {
+        std::process::exit(SOHELPER_NEUSTART_CODE);
     }
     let quelle = std::io::Cursor::new(rest).chain(strom.try_clone()?);
     let mut leser = BufReader::new(quelle);
@@ -304,8 +317,16 @@ fn bedienen(
             eprintln!("<4>Antwort nicht geschrieben: {e}");
             return Ok(());
         }
+        if a.get("neustart").and_then(Value::as_bool).unwrap_or(false) {
+            std::process::exit(SOHELPER_NEUSTART_CODE);
+        }
     }
 }
+
+/// Exitcode fuer "bitte neu starten". 0 waere "sauber beendet" (kein Neustart
+/// durch systemd), 2 ist in den Units ausdruecklich von der Wiederholung
+/// ausgenommen -- also 3, wie beim Gateway.
+pub const SOHELPER_NEUSTART_CODE: i32 = 3;
 
 /// Die erste Nachricht lesen -- mit möglichen Deskriptoren.
 ///
@@ -451,6 +472,12 @@ fn bearbeite(
             let fdpass = fdpass_pfad();
             antwort_ok(ssh_ausfuehren(&auftrag, &keydir, &known_hosts, &fdpass, fd, grenzen))
         }
+        // **Sich selbst neu starten.** Antwort geht raus, DANACH beendet
+        // sich der Prozess mit einem Code, den systemd als Fehler wertet
+        // (`Restart=on-failure`, `RestartPreventExitStatus=2` -- also nicht 0
+        // und nicht 2). Der Auftraggeber bekommt also eine Antwort und nicht
+        // einen Verbindungsabbruch.
+        "neustart" => antwort_ok(json!({"neustart": true, "rolle": rolle})),
         // Die Aufnahme: Passwort-Anmeldung, Schluesselpaar hier erzeugen,
         // **eine** authorized_keys-Zeile auf dem Ziel, Passwortdatei weg.
         // Der Hostschluessel wird dabei erfasst und zurueckgegeben; die
@@ -1301,5 +1328,48 @@ mod tests {
             assert_eq!(a["ok"], false, "{befehl}: {a}");
             assert_eq!(a["fehler"]["code"], "abgelehnt", "{befehl}: {a}");
         }
+    }
+}
+
+#[cfg(test)]
+mod neustart_tests {
+    use super::*;
+
+    /// `neustart` steht in **beiden** Rollen -- es ist die schwaechste
+    /// Operation, die es hier gibt.
+    #[test]
+    fn neustart_ist_in_beiden_rollen_erlaubt() {
+        assert!(rolle_erlaubt("ssh", "neustart"));
+        assert!(rolle_erlaubt("run", "neustart"));
+        // Und die Grenze bleibt sonst bestehen.
+        assert!(!rolle_erlaubt("ssh", "run"));
+        assert!(!rolle_erlaubt("run", "ssh"));
+    }
+
+    /// Die Antwort traegt den Marker, an dem `bedienen` das Beenden erkennt.
+    #[test]
+    fn neustart_antwort_traegt_den_marker() {
+        let a = bearbeite(
+            &json!({"op": "neustart"}),
+            Path::new("/tmp"),
+            Path::new("/tmp"),
+            "run",
+            Path::new("/run/chimera/tor.sock"),
+            &Grenzen::default(),
+            Instant::now(),
+            1,
+            &[],
+        );
+        assert_eq!(a["ok"], true, "{a}");
+        assert_eq!(a["neustart"], true, "Marker fehlt: {a}");
+    }
+
+    /// Der Code ist 3 und nicht 0 oder 2: 0 hiesse "sauber beendet" (systemd
+    /// startet NICHT neu), 2 ist in den Units von der Wiederholung
+    /// ausgenommen. Beides waere der falsche Befehl.
+    #[test]
+    fn der_neustart_code_ist_kein_sauberes_ende() {
+        assert_ne!(SOHELPER_NEUSTART_CODE, 0);
+        assert_ne!(SOHELPER_NEUSTART_CODE, 2);
     }
 }

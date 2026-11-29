@@ -261,10 +261,6 @@ root-Path-Unit auf `/run/chimera/neustart/<unit>` mit fester Namensliste)
 kann kein Knopf der Oberfläche das leisten — und eine Brücke ist eine
 Entscheidung über Rechte, nicht über Oberfläche.
 
-- **Status: Dienste nur sichtbar, nicht steuerbar.** `status.js` zeigt die
-  Zeilen des Gateways; es gibt keine Route, um einen Dienst neu zu starten
-  (`neustart.rs` ist der Wiederaufnahme-Marker des Installers, nicht
-  Dienststeuerung).
 - **Netz: Tailscale nur schaltbar.** `netz.js` kennt an/aus/neu-lesen;
   Authkey und Login-Server sind nicht eingebbar. Das widerspricht der
   DESIGN-Regel „Tailscale — gelesen, nicht gesteuert" und braucht dort eine
