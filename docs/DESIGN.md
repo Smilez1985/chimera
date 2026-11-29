@@ -2919,6 +2919,16 @@ stehen in `wahl.json` unter `suche.quellen` als Liste, in dieser Reihenfolge:
   JSON nicht führt (sonst sucht jemand an der falschen Stelle).
 - `ollama` — `https://ollama.com/api/web_search` mit **`OLLAMA_API_KEY`** aus
   der Umgebung des Gateways (`.env`, nur das Gateway liest sie).
+**Seit 29.11.2026 sind die Quellen im Reiter „Modelle" einstellbar** (vorher
+nur Anzeige): hinzufügen aus `ollama` / `ddg` / `searxng:<adresse>`,
+entfernen, alles über `POST /api/wahl/suche` mit dem Recht `wahl-schreiben`.
+Geprüft wird in `daten::feld_wert_pruefen` (`suche_wert`) — **dieselbe
+Stelle**, die auch die Kette prüft, damit es nicht zwei Wahrheiten über
+gültige Werte gibt. Unbekannte Quelle, `searxng` ohne `http(s)://`, dop­pelte
+Einträge und mehr als acht Quellen werden abgelehnt; der Text sagt, was
+erlaubt ist. Eine fremde öffentliche SearXNG bleibt **keine Vorgabe** — das
+ist die Regel oben und keine Höflichkeit.
+
 - `ddg` — `https://lite.duckduckgo.com/lite/`, **ohne Schlüssel und ohne
   eigene Instanz**. Bewusst Opt-in: kein Vertrag, die Seite kann sich ändern
   oder bremsen. Die Treffer stehen hinter einem Weiterleitungs-Link

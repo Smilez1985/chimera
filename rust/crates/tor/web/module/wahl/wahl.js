@@ -104,26 +104,143 @@ class ChimeraWahl extends HTMLElement {
     }
     reihe.appendChild(kettenAusgabe);
     reihe.appendChild(this.el("p", "Die Reihenfolge bestimmt, welches Modell zuerst gefragt wird. Ein Modell ohne Werkzeuge wird bei Aufgaben mit Werkzeugen übersprungen.", "klein"));
-    reihe.appendChild(this.el("p", "Angelegte Modelle pflegst du im Modul Ollama; /model im Telegram schreibt in dieselbe Datei.", "klein"));
+    reihe.appendChild(this.el("p", "Modelle anlegen tust du im Modul Ollama (Server) bzw. Anbieter; /model im Telegram schreibt in dieselbe Datei.", "klein"));
     liste.appendChild(reihe);
+    // Kandidaten erst holen, wenn die Kette steht: sie brauchen die Anbieter-
+    // und Modellliste. Fehler dabei duerfen die Kette nicht kaputtmachen --
+    // deshalb eigener Block mit eigener Meldung.
+    await this.kandidaten(reihe, rl);
 
-    // Suchquellen
+    // Suchquellen: ansehen, hinzufuegen, entfernen.
+    //
+    // Erlaubt sind nur die drei aus DESIGN (Tabelle "Suchquellen"):
+    // `ollama`, `ddg` und `searxng:<adresse>`. Eine fremde oeffentliche
+    // SearXNG ist bewusst keine Vorgabe -- wer eine will, tippt seine eigene
+    // Adresse ein. Geprueft wird im Gateway (daten::feld_wert_pruefen); was
+    // es ablehnt, sagt es im Klartext.
     const quellen = (w.suche && w.suche.quellen) || [];
     const suche = this.el("div", undefined, "karte");
     suche.appendChild(this.el("strong", "Suchquellen"));
+    const qListe = this.el("ul");
     if (quellen.length) {
-      const ul = this.el("ul");
-      for (const x of quellen) ul.appendChild(this.el("li", x === "ollama" ? "ollama (Schluessel aus der Umgebung)" : x));
-      suche.appendChild(ul);
+      for (const x of quellen) {
+        const li = this.el("li");
+        li.appendChild(this.el("span", x === "ollama" ? "ollama (Schlüssel aus der Umgebung)" : x, "verweis"));
+        const weg = this.el("button", "✕", "gefahr klein-knopf");
+        weg.title = "Quelle entfernen";
+        weg.onclick = () => this.sucheSetzen(quellen.filter((y) => y !== x));
+        li.append(weg);
+        qListe.appendChild(li);
+      }
     } else {
-      suche.appendChild(this.el("p", "Keine Quelle eingetragen: die Websuche meldet dann \"keine_quelle\".", "klein"));
+      qListe.appendChild(this.el("li", "Keine Quelle eingetragen: die Websuche meldet dann \"keine_quelle\".", "klein"));
     }
-    suche.appendChild(this.el("p", "In wahl.json unter suche.quellen. Reihenfolge gilt; ddg ist kostenlos und ohne Schluessel (Opt-in).", "klein"));
+    suche.appendChild(qListe);
+
+    const qWahl = this.el("select");
+    for (const [wert, text] of [["ollama", "ollama (Schlüssel aus der Umgebung)"],
+                                ["ddg", "ddg (DuckDuckGo, ohne Schlüssel — Opt-in)"],
+                                ["searxng", "searxng (eigene Instanz)"]]) {
+      const o = document.createElement("option");
+      o.value = wert; o.textContent = text;
+      qWahl.appendChild(o);
+    }
+    const qAdr = this.el("input");
+    qAdr.placeholder = "http://127.0.0.1:8888";
+    qAdr.className = "klein";
+    qAdr.style.display = "none";
+    qWahl.onchange = () => { qAdr.style.display = qWahl.value === "searxng" ? "" : "none"; };
+    const qKnopf = this.el("button", "Hinzufügen", "stumm");
+    const qMeldung = this.el("p", "", "klein");
+    qKnopf.onclick = () => {
+      const wert = qWahl.value === "searxng" ? "searxng:" + qAdr.value.trim() : qWahl.value;
+      this.sucheSetzen([...quellen, wert], qMeldung);
+    };
+    const qReihe = this.el("div", undefined, "klein");
+    qReihe.append(qWahl, qAdr, qKnopf);
+    suche.append(qReihe, qMeldung);
+    suche.appendChild(this.el("p", "Reihenfolge gilt: die erste Quelle, die antwortet, gewinnt. In wahl.json unter suche.quellen.", "klein"));
     liste.appendChild(suche);
 
     for (const m of r.meldungen || []) {
       liste.appendChild(this.el("p", m.quelle + ": " + m.text, "meldung"));
     }
+  }
+
+  // Kandidaten zum Hinzufuegen: alle Modelle der eingetragenen Anbieter,
+  // die noch nicht in der Kette stehen. Ein Verweis ist "<anbieter>/<modell>"
+  // -- genau die Form, die daten::feld_wert_pruefen verlangt.
+  async kandidaten(eltern, kette) {
+    const box = this.el("div", undefined, "klein");
+    box.textContent = "Kandidaten werden geladen …";
+    eltern.appendChild(box);
+    let r;
+    try {
+      r = await window.chimera.api("/api/anbieter/liste");
+    } catch (e) {
+      box.textContent = "Anbieter nicht lesbar: " + e;
+      return;
+    }
+    if (!r.ok) {
+      box.className = "fehler";
+      box.textContent = "Anbieter nicht lesbar: " + ((r.fehler && r.fehler.text) || r.fehler || "?");
+      return;
+    }
+    const vorhanden = new Set(kette);
+    const kandidaten = [];
+    for (const a of r.anbieter || []) {
+      if (a.an === false) continue;
+      let k;
+      try {
+        k = await window.chimera.api("/api/anbieter/katalog?id=" + encodeURIComponent(a.id));
+      } catch (e) { continue; }
+      const modelle = (k && k.katalog && k.katalog.modelle) || {};
+      for (const name of Object.keys(modelle)) {
+        const v = a.id + "/" + name;
+        if (!vorhanden.has(v)) kandidaten.push(v);
+      }
+    }
+    box.replaceChildren();
+    if (!kandidaten.length) {
+      box.textContent = "Keine weiteren Modelle gefunden — Katalog im Modul Ollama holen.";
+      return;
+    }
+    const auswahl = this.el("select");
+    for (const v of kandidaten.sort()) {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = v;
+      auswahl.appendChild(o);
+    }
+    const knopf = this.el("button", "In die Kette", "stumm");
+    knopf.onclick = async () => {
+      knopf.disabled = true;
+      const liste = [...(this.ketteListe || []), auswahl.value];
+      const a = await this.post("/api/wahl/reihenfolge", { reihenfolge: liste });
+      if (!a.ok) {
+        box.className = "fehler";
+        box.textContent = (a.fehler && a.fehler.text) || a.fehler || "nicht gespeichert";
+        knopf.disabled = false;
+        return;
+      }
+      this.laden();
+    };
+    const text = this.el("p", "Modell hinzufügen (" + kandidaten.length + " verfügbar)");
+    box.append(text, auswahl, knopf);
+  }
+
+  // Suchquellen als ganze Liste setzen -- eine Handlung, ein Wert.
+  async sucheSetzen(quellen, meldung) {
+    const m = meldung || this.$("meldung");
+    if (m) { m.className = "klein"; m.textContent = "speichere …"; }
+    const a = await this.post("/api/wahl/suche", { quellen });
+    if (!a.ok) {
+      if (m) {
+        m.className = "fehler";
+        m.textContent = (a.fehler && a.fehler.text) || a.fehler || "nicht gespeichert";
+      }
+      return;
+    }
+    this.laden();
   }
 
   // Sortieren und Kuerzen der Kette. Eine Handlung = eine ganze Liste:

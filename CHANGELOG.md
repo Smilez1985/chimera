@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Reiter „Wahl" heißt „Modelle" und kann Ketten anlegen** (smilez,
+  29.11.2026). Vorher ließ sich nur umsortieren und entfernen, was schon in
+  `wahl.json` stand — ein neues Modell kam nur über `/model` im Telegram
+  hinein. Neu: eine Kandidatenliste (alle Modelle der eingeschalteten
+  Anbieter, der schon gewählte fehlt), ein „In die Kette"-Knopf, und gesendet
+  wird immer die **ganze** Liste — ein Feld, ein Ort, keine Teilzustände.
+  Dazu die **Suchquellen** als eigener Abschnitt: hinzufügen (`ollama`,
+  `ddg`, `searxng:<adresse>`), entfernen, mit `POST /api/wahl/suche`.
+  Geprüft wird in `daten::feld_wert_pruefen` — dieselbe Stelle wie bei der
+  Kette; unbekannte Quelle, `searxng` ohne `http(s)://`, Doppelte und mehr
+  als acht Quellen werden abgelehnt, der Text nennt das Erlaubte.
+  Beleg: `cargo test chimera-tor` **585 ok** (neuer Test
+  `suchquellen_werden_gesetzt_und_geprueft`, sechs Ablehnungsfälle);
+  `tests/test_wahl_modul_js.py` **9 ok** (lädt die echte `wahl.js` in Node,
+  prüft was gesendet wird); Gegenprobe
+  `tests/gegenprobe_wahl_module.py` **4/4 rot** (gewähltes nicht gefiltert,
+  nur der Zusatz gesendet, Quellen als Text, ausgeschalteter Anbieter
+  mitgenommen).
 - **Modul 29 setzt `temp_limit=75` in `config.txt`** (Entscheidung smilez,
   29.11.2026). Auf dem Pi stand seit mindestens 4.11. `temp_limit=65` unter
   „Overclock" — zu früh: bei 39 °C Ruhetemperatur begann die Drosselung

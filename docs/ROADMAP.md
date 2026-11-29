@@ -257,11 +257,6 @@ nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
   (`github_git.rs:288`: „Kein Repository eingetragen"), damit ist ein
   Vollzugriff-Token für *alle* Repos nicht nutzbar; das Ziel muss pro Aufruf
   mitkommen dürfen.
-- **Reiter „Wahl" kann keine Kette anlegen.** `wahl.js` sortiert und entfernt
-  nur, was schon in `reihenfolge` steht; es gibt keinen Weg, ein Modell
-  **hinzuzufügen** — und keinen Hinweis darauf, wo die Kandidaten herkommen.
-  Dasselbe für **Suchquellen**: reine Anzeige, kein POST im Gateway.
-  Der Reitername sagt außerdem nicht, worum es geht.
 - **Status: Dienste nur sichtbar, nicht steuerbar.** `status.js` zeigt die
   Zeilen des Gateways; es gibt keine Route, um einen Dienst neu zu starten
   (`neustart.rs` ist der Wiederaufnahme-Marker des Installers, nicht

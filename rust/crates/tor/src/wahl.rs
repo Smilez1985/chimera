@@ -41,6 +41,13 @@ pub fn reihenfolge_setzen(stand: &Stand, reihenfolge: &[String]) -> Result<(), S
     feld_setzen(stand, "reihenfolge", json!(reihenfolge)).map(|_| ())
 }
 
+/// Die Suchquellen setzen -- die ganze Liste, wie bei der Kette: eine
+/// Handlung, ein Wert, kein Teilzustand. Geprueft wird im Dienst
+/// (`daten::feld_wert_pruefen`), nicht hier.
+pub fn suche_setzen(stand: &Stand, quellen: &[String]) -> Result<(), String> {
+    feld_setzen(stand, "suche", json!({"quellen": quellen})).map(|_| ())
+}
+
 /// Ein Feld setzen und die Antwort des Dienstes in ein `Result` uebersetzen.
 fn feld_setzen(stand: &Stand, feld: &str, wert: Value) -> Result<Value, String> {
     let a = antworten(&json!({"op": "wahl_feld_setzen", "feld": feld, "wert": wert}), stand);
@@ -93,7 +100,11 @@ mod tests {
     #[test]
     fn fremdes_feld_und_falscher_typ_werden_abgelehnt() {
         let s = stand("abwehr");
-        let a = antworten(&json!({"op": "wahl_feld_setzen", "feld": "suche", "wert": {}}), &s);
+        // Bis zum 29.11. stand hier "suche" als Beispiel fuer ein Feld ohne
+        // Pruefung -- seit die Suchquellen setzbar sind, ist "suche" bekannt
+        // und taugt nicht mehr als Gegenbeispiel. Genommen wird ein Name,
+        // den es wirklich nicht gibt.
+        let a = antworten(&json!({"op": "wahl_feld_setzen", "feld": "quatsch", "wert": {}}), &s);
         assert_eq!(a["fehler"]["code"], "feld_unbekannt");
         let b = antworten(&json!({"op": "wahl_feld_setzen", "feld": "stream", "wert": "an"}), &s);
         assert_eq!(b["fehler"]["code"], "wert_ungueltig");
@@ -134,6 +145,43 @@ mod tests {
         let a = antworten(&json!({"op": "wahl_feld_setzen", "feld": "reihenfolge", "wert": zuviel}), &s);
         assert_eq!(a["fehler"]["code"], "wert_ungueltig");
         assert!(!s.daten.wahl_datei().exists());
+    }
+
+    /// Suchquellen: setzen, lesen, ablehnen, was nicht erlaubt ist.
+    ///
+    /// Die Regel steht in `daten::feld_wert_pruefen`; hier wird geprueft,
+    /// dass die Tuer sie benutzt und der Wert in der Form landet, die
+    /// `wahl.json` erwartet (`suche.quellen`).
+    #[test]
+    fn suchquellen_werden_gesetzt_und_geprueft() {
+        let s = stand("suche");
+        suche_setzen(&s, &["ollama".into(), "searxng:http://127.0.0.1:8888".into()])
+            .expect("setzen");
+        assert_eq!(
+            lesen(&s).unwrap()["suche"]["quellen"],
+            json!(["ollama", "searxng:http://127.0.0.1:8888"])
+        );
+
+        for (wert, grund) in [
+            (json!(["google"]), "unbekannte Quelle"),
+            (json!(["searxng:"]), "searxng ohne Adresse"),
+            (json!(["searxng:example.org"]), "searxng ohne Schema"),
+            (json!(["ollama", "ollama"]), "doppelt"),
+            (json!([7]), "kein Text"),
+            (json!("ollama"), "keine Liste"),
+        ] {
+            let a = antworten(
+                &json!({"op": "wahl_feld_setzen", "feld": "suche", "wert": wert}),
+                &s,
+            );
+            assert_eq!(a["fehler"]["code"], "wert_ungueltig", "{grund}");
+        }
+
+        // Der abgelehnte Wert hat den gespeicherten nicht angetastet.
+        assert_eq!(
+            lesen(&s).unwrap()["suche"]["quellen"],
+            json!(["ollama", "searxng:http://127.0.0.1:8888"])
+        );
     }
 
     /// Eine kaputte Datei wird gemeldet, nicht ueberschrieben.
