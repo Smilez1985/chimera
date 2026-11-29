@@ -659,6 +659,61 @@ OOMScoreAdjust=-900
 	return 0
 }
 
+# --- Neustart-Recht fuer die Speicherwacht -----------------------------------
+# Entscheidung des Nutzers (29.11.2026): bei Speicherstufe "unmittelbar" soll
+# geordnet neu gestartet werden. Der Gateway laeuft als chimera-tor, polkit ist
+# auf dem Geraet NICHT aktiv (gemessen 29.11.: "inactive") -- also bleibt nur
+# eine sudo-Regel. Sie ist auf GENAU einen Befehl begrenzt, ohne Argumente:
+# kein Shell-Zugang, kein "systemctl *".
+service_neustart_recht() {
+	# Der Name steht in gateway.sh; service.sh wird zuerst geladen. Deshalb
+	# hier mit Vorgabe, nicht auf die andere Datei vertrauend.
+	_zn_nutzer="${CHIMERA_TOR_NUTZER:-chimera-tor}"
+	_zn_datei="$(rootpath "/etc/sudoers.d/10-chimera-neustart")"
+	if is_dry_run; then
+		info "[wuerde anlegen] /etc/sudoers.d/10-chimera-neustart (systemctl reboot fuer ${CHIMERA_TOR_NUTZER:-chimera-tor})"
+		return 0
+	fi
+	[ -d "$(dirname "$_zn_datei")" ] || { warn "kein /etc/sudoers.d -- kein Neustart-Recht"; return 1; }
+	printf '%s\n' \
+		"# Von chimera-install angelegt (Schritt 98). Die Speicherwacht startet bei" \
+		"# Speicherstufe 'unmittelbar' geordnet neu (DESIGN, Regel Speicherwacht)." \
+		"# Genau EIN Befehl, keine Argumente -- kein Shell-Zugang." \
+		"$_zn_nutzer ALL=(root) NOPASSWD: /usr/bin/systemctl reboot" \
+		> "$_zn_datei.neu" || { err "sudoers-Datei nicht schreibbar"; return 2; }
+	chmod 440 "$_zn_datei.neu"
+	# Eine kaputte sudoers-Datei sperrt JEDES sudo auf dem Geraet aus. Also
+	# erst pruefen, dann scharf schalten -- mit visudo, wenn es da ist.
+	# Am Pi gemessen (29.11.): `visudo` ist NICHT installiert. Dann prueft der
+	# Aufruf danach: `sudo -l -U <nutzer>` muss die Regel sehen, sonst fliegt
+	# die Datei sofort wieder raus.
+	if command -v visudo >/dev/null 2>&1; then
+		if ! visudo -cqf "$_zn_datei.neu" >/dev/null 2>&1; then
+			rm -f "$_zn_datei.neu"
+			err "sudoers-Regel unbrauchbar (visudo -c) -- NICHT eingesetzt"
+			return 2
+		fi
+	else
+		warn "visudo fehlt -- die Regel wird nach dem Einsetzen mit 'sudo -l' geprueft"
+	fi
+	mv -f "$_zn_datei.neu" "$_zn_datei" || return 2
+	# Nach dem Umbenennen noch einmal setzen: unter PRoot/u. Umgebungen hat
+	# das Ziel danach 640 statt 440, und sudo verlangt 0440 oder strenger.
+	chmod 440 "$_zn_datei"
+	# Nur pruefen, wenn es den Nutzer ueberhaupt gibt: im Testlauf (eigene
+	# Wurzel, kein echter Nutzer) gaebe es sonst einen falschen Befund.
+	if id -u "$_zn_nutzer" >/dev/null 2>&1 && \
+	   ! sudo -n -l -U "$_zn_nutzer" >/dev/null 2>&1; then
+		rm -f "$_zn_datei"
+		err "sudoers-Regel wieder entfernt: sudo kann sie nicht lesen (Geraet sonst gesperrt)"
+		return 2
+	fi
+	manifest_has datei "/etc/sudoers.d/10-chimera-neustart" || \
+		manifest_record datei "/etc/sudoers.d/10-chimera-neustart" ""
+	info "Neustart-Recht: $_zn_nutzer darf 'systemctl reboot' (nur das)"
+	return 0
+}
+
 service_einrichten() {
 	_se_py="$1"
 	_se_repo="$2"
@@ -746,6 +801,7 @@ service_einrichten() {
 	log "Watchdog und OOM-Schutz"
 	service_watchdog || _se_befund=1
 	service_oom_schutz || _se_befund=1
+	service_neustart_recht || _se_befund=1
 	log ""
 	log "Nachweis"
 	if [ "${CHIMERA_KLAMMER:-0}" = 1 ]; then

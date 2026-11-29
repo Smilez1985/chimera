@@ -362,3 +362,85 @@ mod tests {
         assert_eq!(vmstat_summe(t, "allocstall"), 112);
     }
 }
+
+// --- Was bei "unmittelbar" geschehen soll ------------------------------------
+//
+// Entscheidung des Nutzers (29.11.2026): "Bei Stufe unmittelbar sollte ein
+// gently reboot angestrebt werden." Also: nicht abschalten, nicht killen --
+// tmpfs sichern, `sync`, dann geordnet neu starten (systemctl reboot, damit
+// systemd die Dienste der Reihe nach beendet).
+//
+// Zwei Sicherungen dagegen, dass daraus ein Neustart-Roulette wird:
+// 1. Stufe 3 muss ZWEIMAL hintereinander gemessen werden (bei 30 s Takt also
+//    eine Minute). Ein einzelner Ausreisser startet nichts.
+// 2. Nach drei erzwungenen Neustarts in Folge gibt es KEINEN vierten: dann ist
+//    der Speicher nicht die Ursache, sondern ein Symptom, und eine Schleife
+//    macht alles schlimmer. Es bleibt beim lauten Melden.
+
+/// Was bei einer Messung zu tun ist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aktion {
+    /// Nichts tun (die Stufe wird trotzdem protokolliert).
+    Nichts,
+    /// Nur melden -- noch keine Wirkung.
+    Melden,
+    /// Geordnet neu starten.
+    Neustart,
+}
+
+/// Wie viele erzwungene Neustarts in Folge erlaubt sind.
+pub const NEUSTART_HOECHSTENS: u32 = 3;
+
+/// Die Entscheidung. `vorher` ist die Stufe der letzten Messung, `in_folge`
+/// die Zahl erzwungener Neustarts seit dem letzten echten Eingriff.
+pub fn entscheiden(stufe: Stufe, vorher: Option<Stufe>, in_folge: u32) -> Aktion {
+    if stufe != Stufe::Unmittelbar {
+        return Aktion::Nichts;
+    }
+    if vorher != Some(Stufe::Unmittelbar) {
+        // Erste Messung in dieser Stufe: bestaetigen, noch nicht handeln.
+        return Aktion::Melden;
+    }
+    if in_folge >= NEUSTART_HOECHSTENS {
+        // Schleife: lieber melden als endlos starten.
+        return Aktion::Melden;
+    }
+    Aktion::Neustart
+}
+
+/// Grund fuer die Protokollzeile -- damit im Journal steht, WARUM.
+pub fn neustart_grund(lage: &Lage, in_folge: u32) -> String {
+    format!(
+        "Speicher unmittelbar: {} -- geordneter Neustart (Nummer {}, hoechstens {})",
+        lage.grund, in_folge + 1, NEUSTART_HOECHSTENS
+    )
+}
+
+#[cfg(test)]
+mod neustart_tests {
+    use super::*;
+
+    #[test]
+    fn ruhig_startet_nie_neu() {
+        assert_eq!(entscheiden(Stufe::Ruhig, Some(Stufe::Unmittelbar), 0), Aktion::Nichts);
+        assert_eq!(entscheiden(Stufe::Knapp, None, 0), Aktion::Nichts);
+    }
+
+    #[test]
+    fn erste_messung_in_unmittelbar_meldet_nur() {
+        assert_eq!(entscheiden(Stufe::Unmittelbar, Some(Stufe::Knapp), 0), Aktion::Melden);
+        assert_eq!(entscheiden(Stufe::Unmittelbar, None, 0), Aktion::Melden);
+    }
+
+    #[test]
+    fn zweite_messung_startet_neu() {
+        assert_eq!(entscheiden(Stufe::Unmittelbar, Some(Stufe::Unmittelbar), 0), Aktion::Neustart);
+    }
+
+    #[test]
+    fn nach_drei_neustarten_keine_schleife() {
+        assert_eq!(entscheiden(Stufe::Unmittelbar, Some(Stufe::Unmittelbar), 2), Aktion::Neustart);
+        assert_eq!(entscheiden(Stufe::Unmittelbar, Some(Stufe::Unmittelbar), 3), Aktion::Melden);
+        assert_eq!(entscheiden(Stufe::Unmittelbar, Some(Stufe::Unmittelbar), 9), Aktion::Melden);
+    }
+}

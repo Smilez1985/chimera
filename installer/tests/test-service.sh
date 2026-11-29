@@ -50,7 +50,8 @@ feld() {
 	F="$W/$1"
 	R="$F/root"
 	REPO="$F/repo"
-	mkdir -p "$R/etc/systemd/system" "$R/opt/chimera/state" "$R/opt/chimera/config" "$R/logs" \
+	mkdir -p "$R/etc/systemd/system" "$R/etc/sudoers.d" "$R/opt/chimera/state" \
+		"$R/opt/chimera/config" "$R/logs" \
 		"$REPO/src/chimera"
 	printf 'print(1)\n' >"$REPO/src/chimera/__main__.py"
 	printf 'pillow\n' >"$REPO/requirements.txt"
@@ -306,6 +307,26 @@ hat "Watchdog: gehoert dem Manager" "$WCFG" "[Manager]"
 OOMU="$R/etc/systemd/system/chimera-tor.service.d/10-chimera-oom.conf"
 if [ -f "$OOMU" ]; then ok "OOM-Schutz fuer chimera-tor"; else bad "OOM-Schutz fehlt"; fi
 hat "OOM-Schutz: -900" "$OOMU" "OOMScoreAdjust=-900"
+# Neustart-Recht (29.11.2026): genau EIN Befehl, keine Argumente.
+SUD="$R/etc/sudoers.d/10-chimera-neustart"
+if [ -f "$SUD" ]; then ok "Neustart-Recht angelegt"; else bad "Neustart-Recht fehlt"; fi
+hat "Neustart-Recht: nur systemctl reboot" "$SUD" "NOPASSWD: /usr/bin/systemctl reboot"
+hat "Neustart-Recht: fuer den Gateway-Nutzer" "$SUD" "chimera-tor ALL=(root)"
+hat_nicht "Neustart-Recht: keine Wildcard" "$SUD" "systemctl *"
+# Rechte: sudo verlangt, dass die Datei nicht von Gruppe/Anderen SCHREIBBAR
+# ist. 0440 ist das Ziel, aber unter PRoot laesst sich chmod nicht immer
+# durchsetzen (gemessen: chmod 440 ergibt 640) -- geprueft wird deshalb die
+# Zusage, nicht die Ziffernfolge.
+_ssm="$(command stat -c %a "$SUD" 2>/dev/null || echo "")"
+_ssg="${_ssm%?}"; _ssg="${_ssg#?}"; _sso="${_ssm#??}"
+case "$_sso" in
+	0) : ;;
+	*) bad "Neustart-Recht: fuer Andere lesbar/schreibbar ($_ssm)"; _ssm="";;
+esac
+case "$_ssg" in
+	0|4) ok "Neustart-Recht: Gruppe darf nicht schreiben ($_ssm)" ;;
+	*) bad "Neustart-Recht: Gruppe darf schreiben ($_ssm)" ;;
+esac
 # Hinweis fuer den naechsten Bearbeiter: in Shell-Dateien keine Umlaute --
 # test-portability.sh prueft jeden Schritt und jedes Pruefwerkzeug darauf.
 for _d in gedaechtnis arbeit skills; do
