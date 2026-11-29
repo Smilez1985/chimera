@@ -120,11 +120,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   + `swappiness=1` machen einen OOM-Kill praktisch unmöglich, der reale Notfall
   ist Thrashing. Wer ihn wieder einbauen will, muss zuerst diese Messung
   widerlegen.
-- **`psi=1` in die Kernel-Kommandozeile** — seit 29.11. gesetzt
-  (`/boot/firmware/cmdline.txt`, Sicherung daneben) und `/proc/pressure/memory`
-  liefert Werte. Der Installer kennt die Zeile noch **nicht**: ein neu
-  aufgesetztes Gerät hat sie nicht. Sie gehört als eigener Schritt in den
-  Installer, mit Sicherung und Rückbau.
 - **`config.txt`: `temp_limit=75`** — die Recherche empfiehlt es (Drosselung
   beginnt bei 80 °C, harte Grenze 85). `config.txt` ist eine Bootdatei: vorher
   sichern, Rettungsweg prüfen, `--dry-run` zuerst.
