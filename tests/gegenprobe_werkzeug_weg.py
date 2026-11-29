@@ -31,17 +31,22 @@ MUTATIONEN = [
      '''        if False:
             # Die Werkzeuge gehen als Schnittstelle mit; eine zweite''',
      "nativ: keine Werkzeugliste"),
+    # Stand 29.11.2026 nachgezogen: Der Textaufruf wird seit dem Rueckfall
+    # vom 15.11. ueber `textaufrufe()` gefunden, nicht mehr ueber CALL_RE.
+    # Die drei Muster hier waren veraltet und trafen nichts mehr -- die
+    # Gegenprobe meldete "Muster steht nicht" statt "Test blieb gruen", was
+    # genauso wertlos ist: die Zusage war unbewacht.
     ("textaufruf-wird-ausgefuehrt",
      LOOP,
-     '''            if self._nativ:
-                if CALL_RE.search(text):''',
-     '''            if False:
-                if CALL_RE.search(text):''',
-     "Textaufruf: nichts ausgeführt"),
+     '''                aufrufe = textaufrufe(text, bekannt=bekannt)
+                if aufrufe:''',
+     '''                aufrufe = []
+                if aufrufe:''',
+     "Textaufruf: als Rückfall ausgeführt"),
     ("ruege-fehlt",
      LOOP,
      '''                        self.history.append({"role": "user",
-                                             "content": RUEGE_TEXT_AUFTRAG})''',
+                                             "content": RUEGE_AUSGEFUEHRT})''',
      '''                        pass''',
      "Textaufruf: Rüge im Verlauf"),
     ("rueckfall-ausgeschaltet",
@@ -51,11 +56,11 @@ MUTATIONEN = [
      '''            call = None
             if not call:''',
      "Rückfall: Textaufruf wird ausgeführt"),
-    ("zweiter-textaufruf-durchgereicht",
-     LOOP,
-     '''                    text = reste or NICHT_AUSGEFUEHRT''',
-     '''                    pass''',
-     "zweiter Textaufruf: kein TOOL im Antworttext"),
+    # "zweiter-textaufruf-durchgereicht" ist entfallen: Seit dem Rueckfall
+    # vom 15.11. wird auch der zweite Textaufruf ausgefuehrt (nur ohne
+    # zweite Ruege) -- die Zusage "kein TOOL im Antworttext" gibt es nicht
+    # mehr. Eine Mutation darauf wuerde eine Regel pruefen, die niemand
+    # mehr aufgestellt hat.
 ]
 
 

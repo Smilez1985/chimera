@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from .context import Action, estimate_tokens, policy_for
 from .loopguard import Config as GuardConfig
 from .loopguard import Level, LoopGuard
-from .preflight import PreflightError, preflight
+from .preflight import PreflightError, preflight_notiert
 from .tools import Toolbox
 from .verdichten import schnittindex, verdichte
 
@@ -760,8 +760,9 @@ class Agent:
                 self.history.append({"role": "user", "content": out})
                 continue
 
+            notizen: list[str] = []
             try:
-                args = preflight(spec.spec, raw_args)
+                args, notizen = preflight_notiert(spec.spec, raw_args)
             except PreflightError as exc:
                 out = str(exc)
                 self.guard.record(name, raw_args, out)
@@ -793,6 +794,15 @@ class Agent:
             out = self.tools.call(name, args)
             self.guard.record(name, args, out)
             steps.append(Step("tool", out[:80], name))
+            # Was preflight repariert hat, MUSS beim Modell ankommen (Befund
+            # F1, 04.10.2026): sonst schickt es denselben kaputten Aufruf
+            # wieder, und niemand kann sagen, warum er trotzdem lief.
+            if notizen:
+                for n in notizen:
+                    steps.append(Step("warn", n, name))
+                self.history.append({"role": "user", "content":
+                                     "Hinweis zu den Argumenten: "
+                                     + "; ".join(notizen)})
             self.history.append({"role": "user",
                                  "content": f"Ergebnis von {name}:\n{out}"})
 
@@ -842,8 +852,14 @@ class Agent:
         """Ein Werkzeug ausführen, das das Modell selbst benannt hat (Regel „Aufrufe, nicht Text“).
 
         Dieselben Schranken wie im Textweg: unbekanntes Werkzeug, Schleife,
-        Sicherheit — die sitzt in der Toolbox. Die Argumente kommen hier
-        schon als Objekt; repariert werden muss nichts.
+        Sicherheit — die sitzt in der Toolbox.
+
+        **Auch hier läuft `preflight`** (Befund F1, 04.10.2026): Die
+        Argumente kommen zwar als Objekt, aber nicht geprüft — ein Modell
+        schickt ohne Weiteres ein Feld, das das Werkzeug nicht kennt, oder
+        lässt ein Pflichtfeld weg. Bis zum 29.11. ging beides ungeprüft
+        durch, und die Notiz aus `preflight` hätte auch hier niemanden
+        erreicht.
         """
         spec = self.tools.get(name)
         if spec is None:
@@ -852,6 +868,15 @@ class Agent:
             self.guard.record(name, args, out)
             steps.append(Step("error", out, name))
             return out
+        notizen: list[str] = []
+        if spec is not None:
+            try:
+                args, notizen = preflight_notiert(spec.spec, args)
+            except PreflightError as exc:
+                out = str(exc)
+                self.guard.record(name, args, out)
+                steps.append(Step("error", out, name))
+                return out
         verdict = self.guard.check(name, args)
         if verdict.level is Level.STOP:
             out = verdict.message or "Angehalten."
@@ -877,6 +902,14 @@ class Agent:
         log.info("Werkzeug %s %s -> %d Zeichen in %.2f s: %s",
                  name, _args_kurz(args), len(out),
                  _t.monotonic() - start, _kurz(out))
+        # Was `preflight` repariert hat, gehört in die Werkzeugnachricht: sie
+        # ist die Stelle, die das Modell in der nächsten Runde sicher liest
+        # (Befund F1). Ein eigener Schritt macht es im Verlauf sichtbar.
+        if notizen:
+            for n in notizen:
+                steps.append(Step("warn", n, name))
+            out = ("Hinweis zu den Argumenten: " + "; ".join(notizen)
+                   + "\n\n" + out)
         return out
 
     def _compact(self) -> None:

@@ -236,10 +236,6 @@ derselben Stelle (`git log fa983b9..HEAD` zeigt für `safety.py` null und für
 `preflight.py` einen reinen Doku-Commit). Deshalb steht sie hier einzeln und
 nicht mehr hinter dem Satz „abgearbeitet":
 
-- **F1 — `preflight()` sagt dem Modell nichts** (`preflight.py:160-167`):
-  Der Kommentar behauptet „Es wird verworfen und gesagt", gesagt wird nichts —
-  `rep.steps` hat keinen Leser (`loop.py:764`). Betrifft auch jede
-  JSON-Reparatur („Schlusszeichen ergänzt").
 - **F2 — `repair_json` kann verschachtelte offene Strings nicht**
   (`preflight.py:86`): `{"a": {"b": "c` liefert `{}` statt eines Args.
   Heute latent harmlos (alle Werkzeuge haben flache Parameter), scharf,
