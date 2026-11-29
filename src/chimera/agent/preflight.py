@@ -128,11 +128,15 @@ class PreflightError(Exception):
     """Der Aufruf ist nicht ausführbar. Der Text geht an das Modell."""
 
 
-def preflight(spec: ToolSpec, raw_args) -> dict:
-    """Argumente reparieren, prüfen und zurückgeben.
+def preflight_notiert(spec: ToolSpec, raw_args) -> tuple[dict, list[str]]:
+    """Wie ``preflight``, gibt aber die Notizen mit zurück.
 
-    Wirft ``PreflightError`` mit einer Begründung, die dem Modell hilft —
-    „Feld fehlt" ist brauchbar, „ungültig" nicht.
+    **Warum das nicht bloß Kosmetik ist** (Befund F1 der Durchsicht vom
+    04.10.2026): ``preflight`` reparierte still — abgeschnittenes JSON,
+    überzählige Felder — und der Kommentar an der Stelle behauptete „Es wird
+    verworfen und **gesagt**". Gesagt wurde nichts: ``rep.steps`` hatte
+    keinen Leser, das Modell erfuhr nie, dass sein Aufruf verändert wurde.
+    Es schickte denselben Fehler beim nächsten Mal wieder.
     """
     rep = repair_json(raw_args)
     args = rep.args
@@ -164,4 +168,18 @@ def preflight(spec: ToolSpec, raw_args) -> dict:
             args.pop(k, None)
         rep.steps.append(f"unbekannte Felder verworfen: {', '.join(unknown)}")
 
+    return args, list(rep.steps)
+
+
+def preflight(spec: ToolSpec, raw_args) -> dict:
+    """Argumente reparieren, prüfen und zurückgeben (ohne Notizen).
+
+    Wer die Notizen braucht — und das sollte jeder Aufrufer im laufenden
+    Betrieb —, nimmt ``preflight_notiert``. Diese Hülle bleibt für Tests und
+    für Stellen, die nur das Ergebnis wollen.
+
+    Wirft ``PreflightError`` mit einer Begründung, die dem Modell hilft —
+    „Feld fehlt" ist brauchbar, „ungültig" nicht.
+    """
+    args, _ = preflight_notiert(spec, raw_args)
     return args

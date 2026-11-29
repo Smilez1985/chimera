@@ -2324,6 +2324,28 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Was `preflight` repariert, erfährt das Modell** (Befund F1 der Durchsicht
+  vom 04.10.2026, abgearbeitet 29.11.). `preflight()` verwarf überzählige
+  Felder und flickte abgeschnittenes JSON zusammen — und sagte es niemandem:
+  `rep.steps` hatte keinen Leser, der Kommentar „Es wird verworfen und gesagt"
+  war falsch. Beim Bauen fiel der größere Teil auf: der **native** Aufrufweg
+  (`_fuehre_aus`) lief ganz ohne `preflight` — ein Modell konnte ein Feld
+  schicken, das das Werkzeug nicht kennt, oder ein Pflichtfeld weglassen, und
+  niemand merkte es. Neu: `preflight_notiert()` gibt die Notizen mit, beide
+  Wege laufen durch die Prüfung, und die Notizen hängen als `Hinweis zu den
+  Argumenten: …` **an der Werkzeugnachricht** (der Stelle, die das Modell in
+  der nächsten Runde sicher liest) plus als `warn`-Schritt im Verlauf.
+  Beleg: `tests/test_preflight_notiz.py` 8 ok; `tests/test_agent.py` 204 ok
+  (unverändert); Gegenprobe `tests/gegenprobe_preflight_notiz.py` **3/3 rot**
+  (Notiz fällt weg, kein `preflight` im nativen Weg, `preflight` notiert
+  nichts).
+- **Eine Gegenprobe war unbemerkt veraltet** (Folgefund beim Aufräumen,
+  29.11.). `tests/gegenprobe_werkzeug_weg.py` prüfte drei Zusagen an Mustern,
+  die es seit dem Rückfall vom 15.11. nicht mehr gibt: sie meldeten „Muster
+  steht nicht in loop.py" statt „Test blieb grün" — und eine Zusage, deren
+  Gegenprobe nicht greift, ist unbewacht. Drei Muster nachgezogen, eine
+  Mutation entfallen (die Zusage „zweiter Textaufruf kommt nicht als Text
+  durch" wurde am 15.11. bewusst aufgegeben). Jetzt 4/4 rot.
 - **Die Sicherheitsschranke prüft Argumente, nicht Zeichenketten**
   (Befund F4 der Durchsicht vom 04.10.2026, abgearbeitet 29.11.). Geprüft
   wurde `bad in command` — deshalb fiel `rm -rf /tmp/foo` unter `rm -rf /`,
