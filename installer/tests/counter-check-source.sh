@@ -79,5 +79,17 @@ mutation keine-heilung \
 	's|^		mv "$1.alt" "$1"$|		:|' \
 	"Tausch-Abbruch: alte Fassung wiederhergestellt"
 
+# M8: .pytest_cache wieder mitgezaehlt -- jeder Arbeitsbaum mit pytest-Lauf
+# saehe anders aus, und der Rest bliebe in der Kopie.
+mutation pytest-cache-im-hash \
+	"s| __pycache__ .pytest_cache logs| __pycache__ logs|" \
+	".pytest_cache und Bytecode zaehlen nicht mit"
+
+# M9: Aufraeumen tut nichts -- der Muelle bliebe fuer immer liegen, weil der
+# Hash ihn ignoriert und "nichts zu tun" gemeldet wird.
+mutation aufraeumen-blind \
+	's|^	_sa_n=0$|	_sa_n=0; echo 0; return 0|' \
+	"Aufraeumen nennt 4 Pfade"
+
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

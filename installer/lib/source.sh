@@ -17,7 +17,49 @@
 # Was nicht zum Stand gehoert: Versionsverwaltung, Testreste, Bytecode.
 # Steht an EINER Stelle; Hash und Kopie benutzen dieselbe Liste, sonst
 # meldete der Hash nach jeder Kopie "anders".
-_SRC_AUSSCHLUSS='.git .testtmp __pycache__ logs'
+#
+# .pytest_cache kam am 29.11.2026 dazu: Der Installer kopierte ihn jahrelang
+# mit (er stammte aus dem Arbeitsbaum, in dem jemand pytest laufen liess).
+# Im Quellbaum am Pi lag er seit dem 11.10. und wurde bei jeder Kopie
+# weitergetragen. Zusaetzlich raeumt source_aufraeumen() ihn aus einer schon
+# bestehenden Installation -- ohne das bliebe er fuer immer liegen, weil der
+# Hash ihn ignoriert und der Installer "nichts zu tun" meldete.
+_SRC_AUSSCHLUSS='.git .testtmp __pycache__ .pytest_cache logs'
+
+# Bau- und Testreste, die auch in einer BESTEHENDEN Kopie nichts zu suchen
+# haben. `logs` fehlt hier bewusst: das ist eine Ausschlussregel fuer den
+# Quellbaum, kein Muell -- in einer laufenden Installation koennen echte
+# Protokolle liegen.
+_SRC_RESTE='.pytest_cache __pycache__ .testtmp'
+
+# Reste aus einem Baum entfernen. $1 Baum. Ausgabe: Anzahl entfernter Pfade
+# (0 = es lag nichts da). Nicht loeschbar ist kein Abbruch: der naechste
+# Lauf meldet es wieder, statt den Installer hier scheitern zu lassen.
+source_aufraeumen() {
+	[ -d "$1" ] || { echo 0; return 0; }
+	_sa_n=0
+	_sa_find=""
+	for _sa_x in $_SRC_RESTE; do
+		_sa_find="$_sa_find -o -name $_sa_x"
+	done
+	_sa_find="${_sa_find# -o }"
+	# shellcheck disable=SC2086
+	_sa_l="$(find "$1" -type d \( $_sa_find \) -prune -print 2>/dev/null)"
+	if [ -n "$_sa_l" ]; then
+		_sa_n=$((_sa_n + $(printf '%s\n' "$_sa_l" | wc -l)))
+		printf '%s\n' "$_sa_l" | while IFS= read -r _sa_p; do
+			[ -n "$_sa_p" ] && rm -rf "$_sa_p" 2>/dev/null
+		done
+	fi
+	_sa_l="$(find "$1" -type f -name '*.pyc' -print 2>/dev/null)"
+	if [ -n "$_sa_l" ]; then
+		_sa_n=$((_sa_n + $(printf '%s\n' "$_sa_l" | wc -l)))
+		printf '%s\n' "$_sa_l" | while IFS= read -r _sa_p; do
+			[ -n "$_sa_p" ] && rm -f "$_sa_p" 2>/dev/null
+		done
+	fi
+	echo "$_sa_n"
+}
 
 # Inhaltspruefsumme eines Baums. Relative Pfade und Inhalte gehen ein,
 # sortiert unter LC_ALL=C (common.sh) -- gleiche Baeume ergeben ueberall
