@@ -203,16 +203,25 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **Die CI fährt keine Gegenproben.** Gemessen 13.11.: Die Python-Jobs
-      rufen nur `tests/test_*.py`, die Installer-Jobs nur
-      `installer/tests/test-*.sh` — die 13 `tests/gegenprobe_*.py` und die
-      `installer/tests/counter-check-*.sh` laufen dort **nie** (nur von Hand).
-      Damit kann eine Mutation unbemerkt durchrutschen, und ein Test, dessen
-      Gegenprobe niemand fährt, ist eine Zusage ohne Beleg. Ein Lauf aller
-      Python-Gegenproben dauert hier rund 4,5 Minuten; eine Gegenprobe
-      (`gegenprobe_displays.py`) ist ohne Gerät schon rot, taugt also nicht
-      ungeprüft für die CI. Nächster Schritt: je Gegenprobe feststellen, ob sie
-      ohne Gerät grün ist, und die tauglichen in einen eigenen CI-Job nehmen.
+- [x] **Die CI fährt die Gegenproben** (30.11.2026 erledigt): Auswahl über
+      `tools/testauswahl.py`, Quarantäne mit Grund in
+      `tests/gegenproben-quarantaene.txt`, Wächter
+      `tests/test_gegenproben_quarantaene.py`. Was offen bleibt, ist die
+      **Schuld dieser Quarantäne**: neun Gegenproben sind `veraltet` und
+      beweisen derzeit nichts (`audio_socket` 1 von 4 Verfälschungen greift
+      nicht, `ambiente` 1 nicht erkannt, `gesicht_und_verlauf` 2 von 6,
+      `guthaben`, `rahmen_anmeldung` Grundlauf rot, `statuszeile` Muster `0x`
+      weg, `telegram_modul` misst nichts, `tools_socket`, `web_routen` Anker
+      nach der Umbenennung). Zu tun: je Datei den Anker nachziehen oder die
+      Zusage streichen, dann die Zeile aus der Quarantäne nehmen und den
+      Deckel senken.
+
+- [ ] **Die 21 Installer-Gegenproben laufen nicht in der CI.** Gemessen
+      30.11.: vier von ihnen (`counter-check-gateway`, `-helfer`, `-mikro`,
+      `-mojo`) brauchen lokal über 300 s. Verdrahtet sind nur
+      `counter-check-rust.sh` und `counter-check-sohelper.sh`. Nächster
+      Schritt: je Skript die Laufzeit messen, die schnellen in die Auswahl
+      nehmen, die langsamen als eigener Job mit eigenem Zeitbudget.
 
 - [ ] **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n, entschieden
       11.11.): `ip_im_lan` (`web.rs`, heute nur für eingehende Web-Anfragen)

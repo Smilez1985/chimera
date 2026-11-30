@@ -26,6 +26,51 @@ laufen.
 Die Tests werden **einzeln** aufgerufen, nicht über einen Sammelbefehl:
 Ein Fehlschlag soll die übrigen nicht verdecken.
 
+### Seit 30.11. laufen nur die betroffenen Tests
+
+Die CI ruft nicht mehr jede Testdatei auf, sondern die, deren Abhängigkeiten
+sich geändert haben — `tools/testauswahl.py` leitet die Zuordnung **aus dem
+Code** ab, sie wird nicht gepflegt:
+
+- **Importe**: `from chimera.agent.loop import X` zeigt auf
+  `src/chimera/agent/loop.py`. Weil eine Testdatei indirekt hängen kann
+  (Test → `loop` → `tools`), wird der Importgraph mitverfolgt.
+- **Pfadangaben**: Zeichenketten wie `"installer/lib/gateway.sh"` und
+  Ketten wie `HIER / "js" / "x.mjs"` (auch wenn die Kette an einer Variablen
+  hängt).
+- **Eine Ebene tiefer**: Ein JS-Rahmen lädt die echte `.mjs`, eine
+  Shell-Gegenprobe ruft ihren Test — was dort genannt wird, zählt mit.
+
+**Was sich nicht zuordnen lässt, läuft immer.** Lieber ein Test zu viel als
+eine Zusage ohne Wächter. Bei 195 Testdateien sind das 4.
+
+Ohne Vergleichsstand (Handstart, flacher Klon, erster Push) laufen **alle**
+Tests — `workflow_dispatch` ignoriert die Auswahl bewusst.
+
+### Die Gegenproben laufen endlich mit
+
+Bis 30.11. liefen die 56 `tests/gegenprobe_*.py` in der CI **nie**, nur von
+Hand. Deshalb blieben neun von ihnen veraltet, ohne dass es jemand merkte:
+sie fanden ihren Anker nicht mehr und meldeten "Stelle nicht gefunden",
+statt rot zu werden. Eine Gegenprobe, die nichts beweist und grün aussieht,
+ist schlimmer als keine.
+
+Sie laufen jetzt mit — aber nur die betroffenen. Zwölf sind rot geworden;
+ihre Art und ihr Grund stehen in `tests/gegenproben-quarantaene.txt`, und
+`tests/test_gegenproben_quarantaene.py` wacht darüber:
+
+- **`geraet`** (3): brauchen SPI, I2S oder laufende Dienste — gehören auf den
+  Pi, nicht in die CI.
+- **`veraltet`** (9): beweisen derzeit nichts. Das ist eine Schuld, keine
+  Ausnahme — sie steht als Punkt in `docs/ROADMAP.md`, und die CI gibt die
+  Zahl bei jedem Lauf aus.
+- Der **Deckel** steht bei 12. Wächst die Liste, muss jemand ihn bewusst
+  erhöhen.
+
+Die 21 Installer-Gegenproben (`installer/tests/counter-check-*.sh`) laufen
+weiterhin nicht in der CI: vier von ihnen brauchen lokal über 300 s. Nur
+`counter-check-rust.sh` und `counter-check-sohelper.sh` sind verdrahtet.
+
 ### Der Rust-Job läuft nur bei echter Änderung
 
 Ein arm64-Runner, `cargo test`, `cargo deny` und ein Release-Build kosten

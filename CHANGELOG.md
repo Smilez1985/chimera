@@ -34,6 +34,29 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die CI fährt nur noch die betroffenen Tests** (30.11.2026, Auftrag
+  smilez: *„ein ci test system das die Tests nur einmal laufen lassen muss und
+  später nur die nutzt wo sich was geändert"*). `tools/testauswahl.py` leitet
+  die Zuordnung Test → Abhängigkeit aus dem Code ab: Importe (mit dem
+  Importgraph der Module, damit eine Änderung an `tools.py` den Test mitzieht,
+  der `loop` importiert), Pfadangaben als Zeichenkette **und** als Kette
+  (`HIER / "js" / "x.mjs"`, auch an einer Variablen), Shell-Ziele
+  (`$HERE/lib/…`) und Nachbarimporte (`import test_x`). Eine Ebene tiefer:
+  ein JS-Rahmen nennt die echte `.mjs`, eine Gegenprobe ihre Testdatei.
+  Was sich nicht zuordnen lässt, läuft immer — 4 von 195.
+  Beleg: `tests/test_testauswahl.py` 10 ok; `gegenprobe_testauswahl.py`
+  **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
+  Präfix-Vergleich aus, Shell-Ziele aus).
+- **Die Python-Gegenproben laufen endlich in der CI.** Sie waren nie
+  verdrahtet — deshalb blieben neun von 56 veraltet, ohne dass es auffiel
+  (sie meldeten „Stelle nicht gefunden" statt rot zu werden).
+  `tests/gegenproben-quarantaene.txt` nennt jede Ausnahme mit Art
+  (`geraet`/`veraltet`) und Grund; `tests/test_gegenproben_quarantaene.py`
+  wacht darüber (Datei existiert, Grund vorhanden, Art bekannt, Deckel 12,
+  und die Zahl wird bei jedem Lauf ausgegeben).
+- **Die Auswahl gilt auch für den Installer-Job** — dieselbe Liste, dieselbe
+  Regel: ohne Vergleichsstand laufen alle Tests.
+
 - **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
   29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
   der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
