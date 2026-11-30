@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-QUELLEN = ROOT / "rust" / "crates" / "tor" / "src"
+QUELLEN = ROOT / "rust" / "crates" / "gateway" / "src"
 GATEWAY = ROOT / "installer" / "lib" / "gateway.sh"
 
 # "p.config.join("wahl")", "self.state.join("katalog")" -- der erste Ordner
