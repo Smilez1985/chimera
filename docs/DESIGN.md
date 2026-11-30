@@ -5934,6 +5934,74 @@ befüllt werden, `productive/` erst im Installerlauf.
   jeder einzelne Befehl bestätigt wird, wird als Option angeboten.
   Vorgabe ist die Zeitfreigabe.
 
+### Regel „Die Tore am Gateway“ — jeder Weg nach draußen wird an einem Ort beurteilt
+
+smilez (30.11.2026): *„Gateway soll alles orchestrieren, was rein und raus
+geht. Gateway ist Teil unserer SecOps."* Das ist keine neue Forderung, sondern
+die Zusammenfassung von fünf Punkten, die in der ROADMAP einzeln standen —
+und der Grund, warum sie zusammengehören: **ein Urteil, nicht fünf.**
+
+**Der Ausgang ist einer.** Kein anderer Prozess hat Netz:
+`chimera.service` trägt `IPAddressDeny=any`, `chimera-sohelper` und
+`chimera-runner` ebenfalls. Wer ins Netz will, fragt das Gateway über seinen
+Socket. Das gilt schon (Regel 5n) — diese Regel beschreibt, was **am** Ausgang
+passiert.
+
+**Drei Tore, jedes mit eigenem Zweck.** Ein Tor ist ein Satz von Regeln, kein
+Programmteil; sie teilen sich das Urteil:
+
+| Tor | Wer klopft | Was hinausgeht |
+|---|---|---|
+| **Werkzeug** | der Agent (`web_abruf`, `web_suche`) | Seiten, Suchen |
+| **Anbieter** | das Gateway selbst (Sprachmodell, Guthaben) | Anfragen an bekannte Dienste |
+| **Nutzer** | Browser und Telegram | Bedienung, Nachrichten |
+
+**Das Urteil (`ziel_urteil`) ist eine Funktion, die alle Tore benutzen.**
+Kein zweiter Ort — sonst gäbe es zwei Wahrheiten (Regel 10g). Geprüft wird
+in dieser Reihenfolge, und **jede** Stufe kann ablehnen:
+
+1. **Schema** — nur `http`/`https`.
+2. **Zugangsdaten in der Adresse** (`user@host`) — abgelehnt. Sie landen sonst
+   im Protokoll und in einer eventuellen Fehlermeldung.
+3. **Eigene Adressen** — Loopback, private Bereiche (RFC 1918), Link-Local,
+   IPv6-ULA, `localhost`, `*.local`. Sie sind **nur** erlaubt, wenn der Name
+   ausdrücklich in der Freigabe-Positivliste steht (Ollama im LAN ist genau
+   dieser Fall).
+4. **Die aufgelöste Adresse** — nicht nur der Name. Ein Name, der auf `10.x`
+   zeigt, wird heute durchgelassen; das ist die offene Lücke, siehe unten.
+5. **Jeder Sprung.** Eine Umleitung ist ein Zielwechsel: sie wird **einzeln**
+   verfolgt und **erneut** durch alle Stufen geschickt. Wer sie ungeprüft
+   folgt, hebt die Positivliste auf.
+
+**Was ein Tor nicht tut.** Es entscheidet nicht über den *Inhalt* (keine
+Zensur) und es ersetzt keine Freigabe: die Positivliste je Werkzeug und
+Ziel bleibt der Ort, an dem der Nutzer entscheidet (Regel „Freigabe je
+Werkzeug auf Zeit"). Das Tor beurteilt nur, **ob dieser Weg überhaupt
+zulässig ist** — und protokolliert jede Ablehnung mit Grund.
+
+**Der heutige Stand, ehrlich gemessen (30.11.2026).** Damit niemand glaubt,
+die Regel sei fertig, nur weil sie dasteht:
+
+- `abruf.rs` (Werkzeug-Tor) prüft Stufen 1–3 und 5 schon, gut begründet im
+  Kopf der Datei. **Stufe 4 fehlt**: geprüft wird der Name, nicht die
+  aufgelöste Adresse.
+- `suche.rs` baut einen **eigenen** `ureq`-Agenten und geht damit **nicht**
+  durch dieses Urteil. Zweiter Weg, zweite Wahrheit — der Punkt, den diese
+  Regel abschafft.
+- `deepseek.rs` und `quota.rs` sprechen feste, eingebaute Adressen an. Dort
+  ist das Urteil trivial, aber es soll **dieselbe** Funktion sein, damit
+  „fest eingebaut" nicht heißt „ungeprüft".
+- `github_git.rs` führt ein Programm (`git`) aus; das Ziel kommt aus der
+  Eingabe (Regel „GitHub"). Es braucht dasselbe Urteil, bevor `git` startet.
+
+**Was die Regel ausdrücklich nicht verspricht.** Kein DNS-Riegel gegen
+Adresswechsel *zwischen* Auflösung und Verbindung (klassisches Rebinding):
+das verlangt, die Verbindung an die geprüfte Adresse zu binden, statt den
+Namen erneut auflösen zu lassen. Das ist ein eigener Schritt mit eigener
+Messung — „geprüft" heißt bis dahin: **beim Auflösen geprüft**, nicht
+„garantiert". Diese Grenze steht hier, damit sie nicht stillschweigend
+verfällt.
+
 ### Regel „Freigabe je Werkzeug auf Zeit“ — die Positivliste lässt sich befristet aussetzen, die Negativliste nie
 
 Vorgabe smilez (12.11.2026), entschieden im selben Gang: **Der Nutzer soll
