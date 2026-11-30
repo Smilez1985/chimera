@@ -45,13 +45,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chimera-neustart"
-version = "0.0.0"
-dependencies = [
- "gemein",
-]
-
-[[package]]
 name = "chimera-sohelper"
 version = "0.0.0"
 dependencies = [

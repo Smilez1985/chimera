@@ -42,9 +42,9 @@ class ChimeraStatus extends HTMLElement {
       d.textContent = "Fehler: " + (r.fehler || "nicht erreichbar"); t.appendChild(d); return;
     }
     let gruppe = null;
-    // Dienste, fuer die es einen Knopf gibt -- dieselbe Liste wie im
-    // einkompilierten chimera-neustart. Der Knopf schickt nur den NAMEN;
-    // was dann laeuft, entscheidet die root-eigene Unit.
+    // Dienste, fuer die es einen Knopf gibt -- dieselbe Liste wie in der
+    // Route (/api/status/neustart). Der Knopf schickt nur den NAMEN; der
+    // Dienst beendet sich dann selbst und systemd startet ihn neu.
     const KNOPF = ["chimera", "chimera-tor", "chimera-runner", "chimera-sohelper"];
     for (const z of r.zeilen || []) {
       if (z.gruppe !== gruppe) {
