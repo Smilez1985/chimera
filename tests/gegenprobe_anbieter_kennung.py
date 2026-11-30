@@ -30,7 +30,7 @@ import tempfile
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
-JS_MODUL = HIER.parent / "rust" / "crates" / "tor" / "web" / "module" / "anbieter" / "anbieter.js"
+JS_MODUL = HIER.parent / "rust" / "crates" / "gateway" / "web" / "module" / "anbieter" / "anbieter.js"
 HARNESS = HIER / "js" / "anbieter_kennung.mjs"
 
 # Je Mutation: Name, Muster, Ersatz, Pruefpunkt im JS-Test (der `warum`-Text).

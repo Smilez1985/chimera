@@ -175,7 +175,7 @@ def main() -> int:
     from chimera.provider import gateway as gw
 
     app_quelle = (SRC / "chimera" / "app.py").read_text(encoding="utf-8")
-    dienst_quelle = (HIER / "rust" / "crates" / "tor" / "src" / "dienst.rs").read_text(encoding="utf-8")
+    dienst_quelle = (HIER / "rust" / "crates" / "gateway" / "src" / "dienst.rs").read_text(encoding="utf-8")
     gefragt = re.findall(r'anfragen\(\{"op": "([a-z_]+)"', app_quelle)
     wahr("app.py fragt ueberhaupt eine Op", gefragt)
     for op in gefragt:
