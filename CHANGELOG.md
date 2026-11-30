@@ -870,6 +870,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Ein übersprungener Test galt einer Gegenprobe als „grün"** (30.11.2026, im
+  ersten vollen CI-Lauf gefunden). `test_pytest_sammler.py` meldet ohne pytest
+  „uebersprungen" und endet mit 0 — seine Gegenprobe sah rc 0 bei jeder
+  Verfälschung und meldete „blieb grün", also: sie maß nichts und behauptete
+  das Gegenteil. Jetzt bricht sie beim Überspringen ab (rc 2, mit Grund), und
+  die CI installiert `pytest` (der Test braucht es).
+  Neuer Wächter `tests/test_gegenproben_melden_skip.py`: jede Gegenprobe, deren
+  Test überspringen kann, muss „uebersprungen" erkennen — geprüft für alle
+  fünf, nachgezogen bei `gegenprobe_rahmen_anmeldung.py`.
+
 - **Eine geänderte Testdatei wählt sich jetzt selbst aus** (30.11.2026, beim
   Nachprüfen der Gegenproben-Reparatur gefunden). Die Auswahl kannte nur die
   *Ziele* eines Tests, nicht den Test selbst: wer eine Gegenprobe reparierte,

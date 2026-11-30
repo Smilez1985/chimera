@@ -89,7 +89,10 @@ jobs:
         # Fremdbibliotheken aus; Pillow und numpy braucht der Renderer.
         run: |
           python -m pip install --upgrade pip
-          pip install pillow numpy
+          # pytest wird von test_pytest_sammler gebraucht (es prueft, dass
+          # pytest die Skripte NICHT einsammelt). Ohne pytest ueberspringt
+          # der Test -- und seine Gegenprobe misst dann nichts.
+          pip install pillow numpy pytest
 
       - name: Tests (nur die betroffenen)
         # Die Testdateien sind eigenstaendige Laeufer mit eigenem Exitcode,
