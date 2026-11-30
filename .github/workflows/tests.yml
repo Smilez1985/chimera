@@ -39,6 +39,46 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Zwei Commits Historie: die Auswahl braucht den Diff gegen den
+          # vorherigen Stand. Ohne `fetch-depth: 2` gibt es keinen `before`.
+          fetch-depth: 2
+
+      - name: Geänderte Dateien bestimmen
+        # Grundlage der Auswahl (tools/testauswahl.py). Drei Faelle:
+        #   Push      -> Diff gegen github.event.before
+        #   PR        -> Diff gegen den Zielzweig
+        #   Handstart -> alle Tests (wer von Hand startet, will alles sehen)
+        # Die Liste landet in /tmp/geaendert.txt; "alle" ist -1.
+        id: geaendert
+        run: |
+          set -eu
+          : > /tmp/geaendert.txt
+          alle=0
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            alle=1
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"; then
+              git diff --name-only "origin/${{ github.base_ref }}...HEAD" > /tmp/geaendert.txt
+            else
+              alle=1
+            fi
+          else
+            vor="${{ github.event.before }}"
+            if [ -n "$vor" ] && git cat-file -e "${vor}^{commit}" 2>/dev/null; then
+              git diff --name-only "$vor" HEAD > /tmp/geaendert.txt
+            else
+              alle=1
+            fi
+          fi
+          if [ "$alle" = "1" ]; then
+            echo "anzahl=-1" >> "$GITHUB_OUTPUT"
+            echo "Kein Vergleichsstand -- es laufen alle Tests."
+          else
+            echo "--- geaenderte Dateien ---"
+            cat /tmp/geaendert.txt
+            echo "anzahl=$(grep -c . /tmp/geaendert.txt || true)" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-python@v5
         with:
@@ -51,14 +91,30 @@ jobs:
           python -m pip install --upgrade pip
           pip install pillow numpy
 
-      - name: Tests
+      - name: Tests (nur die betroffenen)
         # Die Testdateien sind eigenstaendige Laeufer mit eigenem Exitcode,
         # kein pytest. Jede wird einzeln aufgerufen, damit ein Fehlschlag
         # nicht die uebrigen verdeckt.
+        #
+        # SEIT 30.11. laufen nur die Tests, deren Abhaengigkeiten sich
+        # geaendert haben (tools/testauswahl.py). Was sich nicht zuordnen
+        # laesst, laeuft immer -- lieber ein Test zu viel.
+        env:
+          ANZAHL: ${{ steps.geaendert.outputs.anzahl }}
         run: |
           set -eu
+          if [ "${ANZAHL:--1}" = "-1" ]; then
+            py=$(ls tests/test_*.py)
+          else
+            py=$(python3 tools/testauswahl.py --gruppe python --stdin \
+                   < /tmp/geaendert.txt 2>/dev/null || ls tests/test_*.py)
+          fi
+          if [ -z "$py" ]; then
+            echo "Keine Testdatei ausgewaehlt."; exit 0
+          fi
+          echo "--- $(printf '%s\n' $py | grep -c .) von $(ls tests/test_*.py | wc -l) Python-Tests ---"
           fehl=0
-          for t in tests/test_*.py; do
+          for t in $py; do
             printf '=== %s ===\n' "$t"
             if PYTHONPATH=src python3 "$t"; then :; else
               fehl=$((fehl + 1))
@@ -66,6 +122,52 @@ jobs:
             fi
           done
           [ "$fehl" -eq 0 ] || { printf '\n%d Testdatei(en) rot.\n' "$fehl"; exit 1; }
+
+      - name: Gegenproben (nur die betroffenen)
+        # Gegenproben liefen bis 30.11. NIE in der CI -- deshalb blieben neun
+        # von ihnen jahrelang veraltet und bewiesen nichts. Sie laufen jetzt
+        # mit, aber nur wenn sich ihre Ziele geaendert haben.
+        env:
+          ANZAHL: ${{ steps.geaendert.outputs.anzahl }}
+        run: |
+          set -eu
+          if [ "${ANZAHL:--1}" = "-1" ]; then
+            gp=$(ls tests/gegenprobe_*.py)
+          else
+            gp=$(python3 tools/testauswahl.py --gruppe gegenprobe --stdin \
+                   < /tmp/geaendert.txt 2>/dev/null || ls tests/gegenprobe_*.py)
+          fi
+          # Quarantaene: tests/gegenproben-quarantaene.txt nennt jede
+          # Ausnahme MIT Grund. Die Zahl wird ausgegeben, damit sie nicht
+          # stillschweigend waechst (Waechter: test_gegenproben_quarantaene.py).
+          if [ -f tests/gegenproben-quarantaene.txt ]; then
+            q=$(grep -vc '^#' tests/gegenproben-quarantaene.txt || true)
+            echo "Quarantaene: $q Gegenprobe(n) -- Grund und Art stehen in"
+            echo "  tests/gegenproben-quarantaene.txt"
+            # Ohne Prozess-Substitution: der Schritt laeuft auf der
+            # Standard-Shell des Runners, und die ist nicht ueberall bash.
+            grep -v '^#' tests/gegenproben-quarantaene.txt | awk '{print $1}' > /tmp/quarantaene.txt
+            gefiltert=""
+            for g in $gp; do
+              if ! grep -qxF "$g" /tmp/quarantaene.txt; then
+                gefiltert="$gefiltert $g"
+              fi
+            done
+            gp="$gefiltert"
+          fi
+          if [ -z "$gp" ]; then
+            echo "Keine Gegenprobe ausgewaehlt."; exit 0
+          fi
+          echo "--- $(printf '%s\n' $gp | grep -c .) Gegenprobe(n) ---"
+          fehl=0
+          for t in $gp; do
+            printf '=== %s ===\n' "$t"
+            if PYTHONPATH=src python3 "$t"; then :; else
+              fehl=$((fehl + 1))
+              printf 'ROT: %s\n' "$t"
+            fi
+          done
+          [ "$fehl" -eq 0 ] || { printf '\n%d Gegenprobe(n) rot.\n' "$fehl"; exit 1; }
 
       - name: Ungebundene Namen
         # Findet Namen, die eine Funktion als global liest, die es nicht
@@ -86,6 +188,38 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Geänderte Dateien bestimmen
+        # Dieselbe Auswahl wie im Python-Job (tools/testauswahl.py). Ohne
+        # Vergleichsstand (-1) laufen alle Tests.
+        id: geaendert
+        run: |
+          set -eu
+          : > /tmp/geaendert.txt
+          alle=0
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            alle=1
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            if git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"; then
+              git diff --name-only "origin/${{ github.base_ref }}...HEAD" > /tmp/geaendert.txt
+            else
+              alle=1
+            fi
+          else
+            vor="${{ github.event.before }}"
+            if [ -n "$vor" ] && git cat-file -e "${vor}^{commit}" 2>/dev/null; then
+              git diff --name-only "$vor" HEAD > /tmp/geaendert.txt
+            else
+              alle=1
+            fi
+          fi
+          if [ "$alle" = "1" ]; then
+            echo "anzahl=-1" >> "$GITHUB_OUTPUT"
+          else
+            echo "anzahl=$(grep -c . /tmp/geaendert.txt || true)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Shell bereitstellen
         run: |
@@ -103,8 +237,22 @@ jobs:
             dash)    SH="sudo -E dash" ;;
             busybox) SH="sudo -E busybox sh" ;;
           esac
+          # Nur die betroffenen Tests (30.11.2026). Die Auswahl kommt aus
+          # tools/testauswahl.py; ohne Vergleichsstand laufen alle.
+          if [ "${{ steps.geaendert.outputs.anzahl }}" = "-1" ] \
+             || [ -z "${{ steps.geaendert.outputs.anzahl }}" ]; then
+            liste=$(ls tests/test-*.sh)
+          else
+            liste=$(cd .. && python3 tools/testauswahl.py --gruppe installer \
+                      --stdin < /tmp/geaendert.txt 2>/dev/null | sed 's|^installer/||')
+            [ -n "$liste" ] || liste=""
+          fi
+          if [ -z "$liste" ]; then
+            echo "Kein Installer-Test betroffen."; exit 0
+          fi
+          echo "--- $(printf '%s\n' $liste | grep -c .) von $(ls tests/test-*.sh | wc -l) Installer-Tests ---"
           fehl=0
-          for t in tests/test-*.sh; do
+          for t in $liste; do
             printf '=== %s (%s) ===\n' "$t" "$SH"
             if $SH "$t"; then :; else
               fehl=$((fehl + 1))
