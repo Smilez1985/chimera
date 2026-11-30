@@ -52,6 +52,15 @@ def main() -> int:
         print(out[-1200:])
         print("ABBRUCH: Der unveraenderte Lauf ist schon rot.")
         return 2
+    # Ein uebersprungener Test ist NICHT gruen: ohne pytest sagt der Test
+    # "uebersprungen" und endet mit 0 -- dann kann keine Verfaelschung ihn rot
+    # machen, und die Gegenprobe meldet faelschlich "blieb gruen" (in der CI
+    # am 30.11. passiert, dort fehlte pytest).
+    if "uebersprungen" in out:
+        print(out.strip()[-400:])
+        print("ABBRUCH: der Test wurde uebersprungen (pytest fehlt) -- "
+              "die Gegenprobe misst nichts.")
+        return 2
     print("  ok    gruen (rc=0)")
 
     gut = schlecht = 0

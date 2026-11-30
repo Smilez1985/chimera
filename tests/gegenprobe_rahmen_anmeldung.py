@@ -45,6 +45,13 @@ def lauf(wurzel: Path) -> int:
     env = dict(os.environ, CHIMERA_ROOT_TEST=str(wurzel))
     p = subprocess.run([sys.executable, str(TEST)], capture_output=True,
                        text=True, env=env, timeout=120)
+    # Ohne node meldet der Test "uebersprungen" und endet mit 0. Dann kann
+    # keine Verfaelschung ihn rot machen, und die Gegenprobe meldet faelschlich
+    # "Test wurde rot"? Nein -- sie meldete "blieb gruen" und log damit.
+    # Deshalb: Ueberspringen ist hier ein Abbruch, kein Ergebnis.
+    if "uebersprungen" in (p.stdout + p.stderr):
+        raise SystemExit("ABBRUCH: der Test wurde uebersprungen (node fehlt) "
+                         "-- die Gegenprobe misst nichts.")
     return p.returncode
 
 def kopiere(ziel: Path) -> None:
