@@ -244,27 +244,33 @@ Jahr wie „nichts offen" aus — genau das war am 29.11. der Fall. Wer künftig
 eine Durchsicht macht, trägt ihre Befunde **sofort** hier ein, mit Datum und
 Commit.
 
-## Offen aus dem 29.11.2026 — Oberfläche
+## Erledigt aus der 29.11.2026 — Oberfläche (nicht mehr offen)
 
-Aus der Durchsicht der Reiter durch smilez (29.11.). Jeder Punkt ist am Code
-nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
+Die Durchsicht der Reiter durch smilez ist **abgearbeitet**, jeder Punkt mit
+Commit im CHANGELOG:
 
-**Erledigt und im CHANGELOG:** GitHub-Token sperren und Vollzugriff ohne
-festes Repository (`449f75c`), Reiter „Wahl" → „Modelle" mit Kette anlegen
-und Suchquellen (`fa30908`), RAM-Angabe mit und ohne RAM-Disk getrennt
-(`1598102`). Offen sind die drei Punkte unten — **zwei davon hängen an
-derselben Frage**: das Gateway läuft als `chimera-gateway` mit
-`NoNewPrivileges=yes` und `ProtectSystem=strict`, auf dem Gerät gibt es
-weder polkit noch eine sudoers-Regel. Ein Dienst-Neustart und
-`tailscale up --authkey` brauchen aber **root**. Ohne eine Brücke (Vorschlag:
-root-Path-Unit auf `/run/chimera/neustart/<unit>` mit fester Namensliste)
-kann kein Knopf der Oberfläche das leisten — und eine Brücke ist eine
-Entscheidung über Rechte, nicht über Oberfläche.
+| Punkt | Commit |
+|---|---|
+| GitHub-Token sperrbar, Vollzugriff ohne festes Repository | `449f75c` |
+| Reiter „Wahl" → „Modelle", Kette anlegen, Suchquellen | `fa30908` |
+| RAM-Angabe mit und ohne RAM-Disk getrennt | `1598102` |
+| Tailscale-Authkey aus einer Maske, verbinden ohne root | `1d487d0` |
+| Dienst-Neustart je Dienst im Reiter Status | `794772b` |
+| Status-Knopf beschriftet, rechts gebündelt, Tailnet im Klartext | `c9a9ff2`, `07961b3`, `b9a13db` |
 
-- **Netz: Tailscale nur schaltbar.** `netz.js` kennt an/aus/neu-lesen;
-  Authkey und Login-Server sind nicht eingebbar. Das widerspricht der
-  DESIGN-Regel „Tailscale — gelesen, nicht gesteuert" und braucht dort eine
-  Änderung, keine stille Erweiterung.
+**Zwei Lehren, die hier bleiben** (Befunde, keine Vorhaben):
+
+- Der Neustart läuft über die **vorhandenen Sockets** der Dienste, nicht über
+  eine eigene Brücke. Ich hatte zuerst eine Kapsel (eigenes Programm mit
+  einkompilierter Liste, root-Einheit je Dienst) gebaut — smilez' Frage „reicht
+  der Socket nicht?" war die bessere Lösung: kein neues Recht, keine neuen
+  Einheiten. Die Kapsel ist auf Wunsch wieder entfernt (`d419f2a`).
+  **Regel: erst nachsehen, welcher Weg schon da ist.**
+- Ein Knopf im Reiter Status fehlte, weil der Vergleich `"DIENSTE"` gegen
+  `"Dienste"` lief (die Großschreibung macht nur das CSS). Für `wahl.js` gab es
+  einen JS-Test mit Gegenprobe, für `status.js` nicht — genau dort rutschte es
+  durch. Jetzt gibt es ihn (`tests/js/status_knopf.mjs`, 8 ok,
+  `gegenprobe_status_knopf.py` 4/4 rot).
 
 ## Phase ACP — Chimera als Agent für Editoren und IDEs (DESIGN: Regel „ACP“)
 
