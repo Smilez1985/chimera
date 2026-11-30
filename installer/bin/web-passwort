@@ -19,7 +19,7 @@
 set -eu
 
 ENV="${CHIMERA_WEB_ENV:-/opt/chimera/config/.env}"
-PROG="${CHIMERA_WEB_PROG:-/opt/chimera/bin/chimera-tor}"
+PROG="${CHIMERA_WEB_PROG:-/opt/chimera/bin/chimera-gateway}"
 NEU_START="${CHIMERA_WEB_RESTART:-1}"
 
 [ "$(id -u)" = 0 ] || { printf 'Bitte als root: sudo %s\n' "$0" >&2; exit 2; }
@@ -70,7 +70,7 @@ fi
 mv "$T" "$ENV"
 
 if [ "$NEU_START" != "0" ]; then
-	systemctl restart chimera-tor.service 2>/dev/null || true
+	systemctl restart chimera-gateway.service 2>/dev/null || true
 	sleep 2
 fi
 

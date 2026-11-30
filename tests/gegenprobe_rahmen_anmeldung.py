@@ -25,7 +25,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 TEST = HIER / "test_rahmen_anmeldung.py"
-RAHMEN = "rust/crates/tor/web/rahmen.html"
+RAHMEN = "rust/crates/gateway/web/rahmen.html"
 
 #: Je Verfälschung: Name, dann eine Liste von (datei, alt, neu).
 MUTATIONEN = [

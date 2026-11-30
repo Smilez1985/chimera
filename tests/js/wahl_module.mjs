@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 const hier = path.dirname(fileURLToPath(import.meta.url));
 // CHIMERA_WAHL_JS laesst die Gegenprobe eine veränderte Kopie prüfen.
 const quelle = process.env.CHIMERA_WAHL_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/wahl/wahl.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/wahl/wahl.js");
 
 let PASS = 0, FAIL = 0;
 const ok = (m) => { PASS++; console.log("  ok    " + m); };

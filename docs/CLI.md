@@ -17,7 +17,7 @@ The test ignores them.
 |---|---|
 | [1. Agent](#1-agent--agent) | `chimera` |
 | [2. Installation](#2-installation--installation) | `chimera-install`, `chimera-uninstall` |
-| [3. Gateway](#3-gateway--gateway) | `chimera-tor` |
+| [3. Gateway](#3-gateway--gateway) | `chimera-gateway` |
 | [4. Anzeige & Hardware](#4-anzeige--hardware--display--hardware) | `python3 -m chimera.displays` |
 | [5. Betrieb](#5-betrieb--operations) | `log-abgleich.sh` |
 | [6. Entwicklung](#6-entwicklung--development) | `tools/*.py`, `tools/binary-ablegen.sh`, `installer/run-tests.sh` |
@@ -141,7 +141,7 @@ Beispiele / Examples:
 
 ## 3. Gateway / Gateway
 
-### `chimera-tor`
+### `chimera-gateway`
 
 Das Gateway: der einzige Prozess mit Netzzugang (Regel 5n). / The gateway: the
 only process with network access.
@@ -153,7 +153,7 @@ only process with network access.
 | `--dienst` | Dienstbetrieb: den von systemd übergebenen Socket bedienen. / Service mode: serve the socket handed over by systemd. |
 | `--dienst --socket PFAD` | Ohne systemd selbst binden. / Bind yourself, without systemd. |
 | `--passwort-hash` | Passwort von stdin lesen, Hash für `CHIMERA_WEB_PASSWORT_HASH` ausgeben (mind. 8 Zeichen). / Read a password from stdin, print the hash for `CHIMERA_WEB_PASSWORT_HASH` (min. 8 chars). |
-| `--ping [PFAD]` | Gateway fragen (Vorgabe `/run/chimera/tor.sock`), rc 0 = antwortet. / Ask the gateway, rc 0 = answers. |
+| `--ping [PFAD]` | Gateway fragen (Vorgabe `/run/chimera/gateway.sock`), rc 0 = antwortet. / Ask the gateway, rc 0 = answers. |
 | `--wahl [PFAD]` | Die Wahl des Gateways zeigen (JSON): Teilstücke (Strom), Modellkette, Suchquellen. / Show the gateway's choice as JSON: streaming, model chain, search sources. |
 | `--wahl-stream an/aus [PFAD]` | Teilstücke umschalten; gilt für alle Türen (GUI, Chat, Telegram), weil es eine Eigenschaft des Gateways ist. Geschrieben wird im Dienst. / Toggle streaming; applies to all doors because it is a property of the gateway. |
 | `--module-neu NAME --titel-de TEXT` | Web-Modul aus der Vorlage anlegen (Regel 5v). Prüft mit demselben Code wie das Laden, überschreibt nie. / Create a web module from the template; checks with the same code as loading, never overwrites. |
@@ -173,7 +173,7 @@ only process with network access.
 Das Passwort nie als Argument übergeben (Prozessliste). / Never pass the
 password as an argument (process list).
 
-    echo 'MeinPasswort' | chimera-tor --passwort-hash
+    echo 'MeinPasswort' | chimera-gateway --passwort-hash
 
 ---
 
@@ -265,14 +265,14 @@ long runs detached.
 ## 7. Umgebungsvariablen / Environment variables
 
 **Zwei Dateien, zwei Leser.** Die `.env` (`/opt/chimera/config/.env`,
-Vorlage `.env.example`, `root:chimera-tor` 0640) liest **nur das Gateway**;
+Vorlage `.env.example`, `root:chimera-gateway` 0640) liest **nur das Gateway**;
 systemd reicht die Werte als root hinein, der Dienst sieht sie nicht. Der
 Dienst liest `config/dienst.env` — dort stehen ausschließlich Namen, die
 **kein Geheimnis** sind. Die Liste ist seit 11.11. **leer**: das Modell kommt
 aus der Liste des Servers (DESIGN 5n), `OLLAMA_MODEL` liest niemand mehr.
 
 Schlüssel nie in Ausgaben oder ins Repo. / **Two files, two readers.** The
-`.env` is read by the **gateway only** (`root:chimera-tor`, 0640); the
+`.env` is read by the **gateway only** (`root:chimera-gateway`, 0640); the
 service reads `config/dienst.env`, which holds non-secrets only (the list is
 empty since 11.11.: the model comes from the server's list, `OLLAMA_MODEL` is
 gone). Never print keys or commit them.
@@ -282,7 +282,7 @@ gone). Never print keys or commit them.
 | Variable | Wirkung / Effect |
 |---|---|
 | `CHIMERA_WEB_PASSWORT` | Web-Passwort im Klartext, nur für diesen Lauf; der Installer trägt den Hash ein. / Plain web password for this run only; the installer stores the hash. |
-| `CHIMERA_RUST_LOKAL` | Pfad zu einem selbst gebauten `chimera-tor` statt des ausgelieferten aus `gateway/`. / Path to a self-built `chimera-tor` instead of the shipped one. |
+| `CHIMERA_RUST_LOKAL` | Pfad zu einem selbst gebauten `chimera-gateway` statt des ausgelieferten aus `gateway/`. / Path to a self-built `chimera-gateway` instead of the shipped one. |
 | `CHIMERA_ANZEIGE` | Anzeigetyp festlegen, wenn die Erkennung nichts wählt. / Force a display type. |
 | `CHIMERA_MIKRO_NEU` | `1`: Mikrofonmessung wiederholen. / Repeat the microphone measurement. |
 

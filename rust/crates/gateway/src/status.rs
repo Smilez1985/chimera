@@ -321,7 +321,7 @@ pub fn sonden() -> Vec<Box<dyn Sonde>> {
 //: „inaktiv" -- sie sind erreichbar, auch wenn gerade kein Prozess laeuft.
 pub const DIENSTE: &[&str] = &[
     "chimera",
-    "chimera-tor",
+    "chimera-gateway",
     "chimera-runner",
     "chimera-sohelper",
 ];

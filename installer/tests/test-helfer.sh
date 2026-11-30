@@ -64,7 +64,7 @@ lauf() {
 		. "$LIB"
 		# nach common.sh: es setzt CHIMERA_RUNLOG auf seinen eigenen Vorgabewert
 		CHIMERA_RUNLOG="$F/run"; CHIMERA_LOG_DIR="$F/run"
-		CHIMERA_OPT="$F/opt"; CHIMERA_TOR_SOCKET="$F/tor.sock"
+		CHIMERA_OPT="$F/opt"; CHIMERA_GATEWAY_SOCKET="$F/gateway.sock"
 
 		# systemd-run als Skript: ein Funktionsname mit Bindestrich ist in
 		# dash/BusyBox-ash verboten. Das Skript liest seine Angaben aus der
@@ -190,9 +190,9 @@ fi
 
 # --- 5. Klammer: anhalten in der richtigen Reihenfolge -------------------
 feld klammer
-printf 'chimera.service\nchimera-tor.service\nchimera-tor.socket\nchimera-sitzung.socket\nchimera-mojo.timer\n' >"$F/lauf"
+printf 'chimera.service\nchimera-gateway.service\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-mojo.timer\n' >"$F/lauf"
 	# Das Gateway-Programm fuer das Wecken: eine Attrappe, die Erfolg meldet.
-	mkdir -p "$F/opt/bin"; printf '#!/bin/sh\nexit 0\n' >"$F/opt/bin/chimera-tor"; chmod 755 "$F/opt/bin/chimera-tor"
+	mkdir -p "$F/opt/bin"; printf '#!/bin/sh\nexit 0\n' >"$F/opt/bin/chimera-gateway"; chmod 755 "$F/opt/bin/chimera-gateway"
 lauf klammer_an
 check "Klammer an: rc 0" "$(cat "$F/rc-aus")" 0
 check "Klammer an: nichts laeuft mehr" "$(grep -c . "$F/lauf" || true)" 0
@@ -201,10 +201,10 @@ check "Klammer an: nichts laeuft mehr" "$(grep -c . "$F/lauf" || true)" 0
 # zurueck (am Pi 2.11. genau so passiert).
 check "Klammer an: Reihenfolge (Timer, Dienste, Gateway, Sockets zuletzt)" \
 	"$(grep '^systemctl stop' "$F/spur" | awk '{print $3}' | tr '\n' ' ')" \
-	"chimera-mojo.timer chimera.service chimera-tor.service chimera-tor.socket chimera-sitzung.socket "
+	"chimera-mojo.timer chimera.service chimera-gateway.service chimera-gateway.socket chimera-sitzung.socket "
 hat "Klammer an: Zustand wird vor dem Anhalten aufgenommen" "$F/aus" "Zustand vor dem Lauf:"
 hat "Klammer an: Dienst steht in der Liste, obwohl der Socket ihn mitnimmt" \
-	"$F/aus" "laufen nach dem Lauf wieder: chimera-mojo.timer chimera.service chimera-tor.service"
+	"$F/aus" "laufen nach dem Lauf wieder: chimera-mojo.timer chimera.service chimera-gateway.service"
 hat "Klammer an: jeder Halt wird mit Exitcode protokolliert" "$F/aus" "chimera.service angehalten (rc="
 hat "Klammer an: Anzeige ohne Socket wird uebersprungen" "$F/aus" "Anzeige: kein laufender Sitzungs-Socket"
 check "Klammer an: nicht laufende Einheiten werden nicht angefasst" \
@@ -214,11 +214,11 @@ lauf klammer_aus
 check "Klammer aus: rc 0" "$(cat "$F/rc-aus")" 0
 check "Klammer aus: Reihenfolge (Sockets vor Diensten)" \
 	"$(grep '^systemctl start' "$F/spur" | awk '{print $3}' | tr '\n' ' ')" \
-	"chimera-tor.socket chimera-sitzung.socket chimera.service chimera-mojo.timer "
+	"chimera-gateway.socket chimera-sitzung.socket chimera.service chimera-mojo.timer "
 # Das Gateway wird NICHT direkt gestartet (socket-aktiviert), sondern geweckt.
-hat_nicht "Klammer aus: Gateway nicht direkt gestartet" "$F/spur" "systemctl start chimera-tor.service"
+hat_nicht "Klammer aus: Gateway nicht direkt gestartet" "$F/spur" "systemctl start chimera-gateway.service"
 check "Klammer aus: alles wieder aktiv" "$(sort "$F/lauf" | tr '\n' ' ')" \
-	"chimera-mojo.timer chimera-sitzung.socket chimera-tor.socket chimera.service "
+	"chimera-mojo.timer chimera-sitzung.socket chimera-gateway.socket chimera.service "
 hat "Klammer aus: Start wird protokolliert" "$F/aus" "chimera.service: gestartet (rc=0)"
 hat "Klammer aus: Nachweis als Tabelle" "$F/aus" "Zustand nach dem Lauf:"
 

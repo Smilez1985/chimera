@@ -5,7 +5,7 @@
 # Aufruf: sh gegenprobe-quota.sh   (Ergebnis: "0 gruen" ist gut)
 . "$HOME/.cargo/env"
 cd "$(dirname "$0")" || exit 2
-F=crates/tor/src/quota.rs
+F=crates/gateway/src/quota.rs
 cp "$F" /tmp/gp-quota.orig
 gruen=0
 zurueck() { cp /tmp/gp-quota.orig "$F"; }
@@ -19,7 +19,7 @@ assert s.count(a) >= 1, "Muster fehlt: " + a
 open(f, "w").write(s.replace(a, b, 1))
 EOF
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor 'quota::' >/tmp/gp-quota-intern.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway 'quota::' >/tmp/gp-quota-intern.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else

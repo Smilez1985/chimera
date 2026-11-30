@@ -1,5 +1,5 @@
 #!/bin/sh
-# Chimera installer -- Modul 99: Gateway (Nutzer chimera-tor, Socket, Unit).
+# Chimera installer -- Modul 99: Gateway (Nutzer chimera-gateway, Socket, Unit).
 #
 # DESIGN Regel 5n. Braucht das Binary aus Schritt 55 und den Dienstnutzer
 # aus Schritt 98 (der Socket gehoert dessen Gruppe). Die Logik steht in

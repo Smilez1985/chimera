@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const quelle = process.env.CHIMERA_STATUS_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/status/status.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/status/status.js");
 
 let PASS = 0, FAIL = 0;
 const ok = (m) => { PASS++; console.log("  ok    " + m); };
@@ -51,7 +51,7 @@ const antwort = {
   zeilen: [
     { gruppe: "System", titel: "Laufzeit", text: "18 h", stufe: "ok" },
     { gruppe: "Dienste", titel: "chimera", text: "aktiv", stufe: "ok" },
-    { gruppe: "Dienste", titel: "chimera-tor", text: "aktiv", stufe: "ok" },
+    { gruppe: "Dienste", titel: "chimera-gateway", text: "aktiv", stufe: "ok" },
     { gruppe: "Dienste", titel: "chimera-runner", text: "bereit (Socket)", stufe: "ok" },
     { gruppe: "Netz", titel: "Tailnet", text: "an", stufe: "ok" },
   ],
@@ -94,22 +94,22 @@ const knopfZeilen = zeilen.filter((z) => (z.children[0].children || []).some((e)
 const titel = knopfZeilen.map((z) => z.children[0].children[0].textContent);
 
 check("Knopf bei chimera", titel.includes("chimera"), true);
-check("Knopf bei chimera-tor", titel.includes("chimera-tor"), true);
+check("Knopf bei chimera-gateway", titel.includes("chimera-gateway"), true);
 check("Knopf bei chimera-runner", titel.includes("chimera-runner"), true);
 check("kein Knopf bei Laufzeit", titel.includes("Laufzeit"), false);
 check("kein Knopf bei Tailnet", titel.includes("Tailnet"), false);
 
 // Reihenfolge in der Zeile: [Titel] ... [Knopf] [Zustand]
-const eine = knopfZeilen.find((z) => z.children[0].children[0].textContent === "chimera-tor");
+const eine = knopfZeilen.find((z) => z.children[0].children[0].textContent === "chimera-gateway");
 const teile = eine.children[0].children.map((e) => e.tagName === "button" ? "knopf" : e.textContent);
-check("Reihenfolge: Titel, Knopf, Zustand", teile, ["chimera-tor", "knopf", "aktiv"]);
+check("Reihenfolge: Titel, Knopf, Zustand", teile, ["chimera-gateway", "knopf", "aktiv"]);
 
 // Klick schickt den Namen — und nur den.
 const knopf = eine.children[0].children.find((e) => e.tagName === "button");
 await knopf.onclick();
 const post = gesendet.find((g) => g.pfad === "/api/status/neustart");
 check("Klick sendet an /api/status/neustart", !!post, true);
-if (post) check("Klick sendet den Dienstnamen", post.rumpf, { dienst: "chimera-tor" });
+if (post) check("Klick sendet den Dienstnamen", post.rumpf, { dienst: "chimera-gateway" });
 
 console.log("");
 console.log(`Ergebnis: ${PASS} ok, ${FAIL} fehlgeschlagen`);

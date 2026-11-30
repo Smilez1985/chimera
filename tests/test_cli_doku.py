@@ -63,9 +63,9 @@ faelle = [
     ("chimera-install", r"`chimera-install`", ["sh", "installer/chimera-install", "--help"], set()),
     ("chimera-uninstall", r"`chimera-uninstall`", ["sh", "uninstaller/chimera-uninstall", "--help"], set()),
 ]
-tor = ROOT / "rust" / "target" / "release" / "chimera-tor"
-for kand in (Path("/root/chimera-target/release/chimera-tor"), tor,
-             Path("/root/chimera-target/debug/chimera-tor")):
+tor = ROOT / "rust" / "target" / "release" / "chimera-gateway"
+for kand in (Path("/root/chimera-target/release/chimera-gateway"), tor,
+             Path("/root/chimera-target/debug/chimera-gateway")):
     # Ein Pfad aus der Entwicklungsumgebung existiert auf einem fremden
     # Rechner oft als Verzeichnis, das niemand lesen darf (CI: PermissionError
     # auf /root). "Nicht lesbar" heisst hier "nicht vorhanden" -- ein Test
@@ -75,10 +75,10 @@ for kand in (Path("/root/chimera-target/release/chimera-tor"), tor,
     except OSError:
         da = False
     if da:
-        faelle.append(("chimera-tor", r"`chimera-tor`", [str(kand), "--help"], set()))
+        faelle.append(("chimera-gateway", r"`chimera-gateway`", [str(kand), "--help"], set()))
         break
 else:
-    print("  (chimera-tor nicht gebaut -- Gateway-Abschnitt nur einseitig geprüft)")
+    print("  (chimera-gateway nicht gebaut -- Gateway-Abschnitt nur einseitig geprüft)")
 
 print("== Hilfe -> Doku, Doku -> Hilfe ==")
 for name, titel, cmd, ignor in faelle:

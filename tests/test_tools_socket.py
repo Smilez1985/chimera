@@ -267,7 +267,7 @@ def echt():
     arbeit = d / "arbeit"
     arbeit.mkdir()
     sock = d / "s.sock"
-    tor = d / "tor.sock"
+    tor = d / "gateway.sock"
     gesehen: list = []
     g = _gateway_attrappe(tor, gesehen)
     p = subprocess.Popen([str(prog), "--socket", str(sock), "--arbeit", str(arbeit),

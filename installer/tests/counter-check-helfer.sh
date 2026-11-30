@@ -130,7 +130,7 @@ mutation envdatei-bleibt \
 # M19: Das Gateway wird direkt gestartet statt geweckt (am Pi gemessen: es beendet
 # sich dann mit Code 2, weil es keinen Socket von systemd bekommt).
 mutation gateway-direkt \
-	's|KLAMMER_DIENSTE:=chimera.service}|KLAMMER_DIENSTE:=chimera.service chimera-tor.service}|' \
+	's|KLAMMER_DIENSTE:=chimera.service}|KLAMMER_DIENSTE:=chimera.service chimera-gateway.service}|' \
 	"Klammer aus: Gateway nicht direkt gestartet"
 
 # M20: Kein zweiter Versuch, wenn der Unit-Name belegt ist.

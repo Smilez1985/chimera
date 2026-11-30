@@ -769,10 +769,10 @@ pub const NEUSTARTS_WARNUNG: u32 = 2;
 pub const SPEICHER_WARNUNG_MB: u64 = 60;
 
 /// Die Dienste, die laufen muessen, und ihre Sockets (Name, Unit-Datei, Aufgabe).
-pub const DIENSTE: &[&str] = &["chimera.service", "chimera-tor.service"];
+pub const DIENSTE: &[&str] = &["chimera.service", "chimera-gateway.service"];
 /// (Socket, Dienst, den er bedient)
 pub const SOCKETS: &[(&str, &str)] = &[
-    ("chimera-tor.socket", "chimera-tor.service"),
+    ("chimera-gateway.socket", "chimera-gateway.service"),
     ("chimera-sitzung.socket", "chimera.service"),
 ];
 
@@ -1813,7 +1813,7 @@ mod tests {
         }
         fn gesund() -> Spiel {
             let mut s = Spiel { mb: Some(300), wirkt: true, reqs: Some("Pillow>=10.0.0\n# Kommentar\nnumpy>=1.26\n"), ..Default::default() };
-            for u in ["chimera.service", "chimera-tor.service", "chimera-tor.socket", "chimera-sitzung.socket"] {
+            for u in ["chimera.service", "chimera-gateway.service", "chimera-gateway.socket", "chimera-sitzung.socket"] {
                 s = s.mit(u, "active", "success", Some(0), 0);
             }
             s
@@ -2096,9 +2096,9 @@ mod tests {
     #[test]
     fn ein_gescheiterter_dienst_ist_ein_fehler_mit_ursache_und_wird_repariert_wenn_ein_neustart_hilft() {
         // Signal 9: ein Neustart kann helfen.
-        let s = Spiel::gesund().mit("chimera-tor.service", "failed", "signal", Some(9), 1);
+        let s = Spiel::gesund().mit("chimera-gateway.service", "failed", "signal", Some(9), 1);
         let b = lauf(&s, &pruefungen(), false);
-        let f = hat(&b, "dienst.gescheitert", "chimera-tor.service").unwrap();
+        let f = hat(&b, "dienst.gescheitert", "chimera-gateway.service").unwrap();
         assert_eq!(f.schwere, Schwere::Error);
         assert!(f.ursache.as_ref().unwrap().text.contains("SIGKILL"));
         assert!(f.reparatur.is_some());
@@ -2111,9 +2111,9 @@ mod tests {
         // Gemessen am Pi: 203 (Programm fehlt) und 217 (Nutzer fehlt) heilt kein Neustart,
         // und reset-failed wuerde den Beleg loeschen und die Startgrenze zuruecksetzen.
         for (st, text) in [(203, "fehlt oder ist nicht ausfuehrbar"), (217, "Nutzer"), (226, "Pfad"), (200, "Arbeitsverzeichnis")] {
-            let s = Spiel::gesund().mit("chimera-tor.service", "failed", "exit-code", Some(st), 5);
+            let s = Spiel::gesund().mit("chimera-gateway.service", "failed", "exit-code", Some(st), 5);
             let b = lauf(&s, &pruefungen(), true);
-            let f = hat(&b, "dienst.gescheitert", "chimera-tor.service").unwrap();
+            let f = hat(&b, "dienst.gescheitert", "chimera-gateway.service").unwrap();
             assert!(f.reparatur.is_none(), "{st}: keine Reparatur");
             assert!(f.ursache.as_ref().unwrap().text.contains(text) && !f.ursache.as_ref().unwrap().weg.is_empty());
             assert_eq!(f.schwere, Schwere::Error);
@@ -2134,7 +2134,7 @@ mod tests {
     #[test]
     fn die_nachpruefung_wartet_bis_der_dienst_wirklich_laeuft() {
         // Ein Dienst, der gerade anlaeuft, ist direkt nach dem Start 'aktiv' und stirbt gleich.
-        let mut s = Spiel::gesund().mit("chimera-tor.service", "failed", "signal", Some(9), 1);
+        let mut s = Spiel::gesund().mit("chimera-gateway.service", "failed", "signal", Some(9), 1);
         s.erst_nach_warten = true;
         let b = lauf(&s, &pruefungen(), true);
         assert_eq!(*s.gewartet.borrow(), 1, "es wurde gewartet");
@@ -2148,11 +2148,11 @@ mod tests {
 
     #[test]
     fn ein_anlauf_zaehlt_nicht_als_behoben() {
-        let mut s = Spiel::gesund().mit("chimera-tor.service", "failed", "signal", Some(9), 1);
+        let mut s = Spiel::gesund().mit("chimera-gateway.service", "failed", "signal", Some(9), 1);
         s.danach = "activating";
         let b = lauf(&s, &pruefungen(), true);
         assert!(b.versuche[0].bestehen_geblieben, "activating ist noch nicht gut");
-        assert!(hat(&b, "dienst.startet", "chimera-tor.service").unwrap().unreparierbar);
+        assert!(hat(&b, "dienst.startet", "chimera-gateway.service").unwrap().unreparierbar);
     }
 
     #[test]
@@ -2230,9 +2230,9 @@ mod tests {
     #[test]
     fn eine_unbekannte_unit_ist_ein_fehler_ohne_reparatur() {
         let mut s = Spiel::gesund();
-        s.units.borrow_mut().remove("chimera-tor.service");
+        s.units.borrow_mut().remove("chimera-gateway.service");
         let b = lauf(&s, &pruefungen(), true);
-        let f = hat(&b, "dienst.fehlt", "chimera-tor.service").unwrap();
+        let f = hat(&b, "dienst.fehlt", "chimera-gateway.service").unwrap();
         assert!(f.reparatur.is_none());
         assert!(f.ursache.as_ref().unwrap().weg.contains("Installer"));
         assert!(s.aufgerufen.borrow().is_empty());
@@ -2313,8 +2313,8 @@ mod tests {
     fn jeder_befund_ab_info_hat_eine_ursache_im_text_und_im_json() {
         let s = Spiel::gesund()
             .mit("chimera.service", "failed", "exit-code", Some(1), 5)
-            .mit("chimera-tor.socket", "inactive", "success", Some(0), 0)
-            .mit("chimera-tor.service", "activating", "exit-code", Some(1), 1);
+            .mit("chimera-gateway.socket", "inactive", "success", Some(0), 0)
+            .mit("chimera-gateway.service", "activating", "exit-code", Some(1), 1);
         let b = lauf(&s, &pruefungen(), false);
         for f in &b.befunde {
             if f.schwere >= Schwere::Info {
@@ -2375,10 +2375,10 @@ mod tests {
 
     #[test]
     fn eine_gescheiterte_unit_mit_fester_pruefung_wird_nicht_doppelt_gemeldet() {
-        let s = Spiel::gesund().mit("chimera-tor.service", "failed", "exit-code", Some(203), 5);
+        let s = Spiel::gesund().mit("chimera-gateway.service", "failed", "exit-code", Some(203), 5);
         let b = lauf(&s, &pruefungen(), false);
-        assert!(hat(&b, "unit.gescheitert", "chimera-tor.service").is_none());
-        assert!(hat(&b, "dienst.gescheitert", "chimera-tor.service").is_some());
+        assert!(hat(&b, "unit.gescheitert", "chimera-gateway.service").is_none());
+        assert!(hat(&b, "dienst.gescheitert", "chimera-gateway.service").is_some());
     }
 
     #[test]
@@ -2395,8 +2395,12 @@ mod tests {
 
     #[test]
     fn failed_ausgabe_wird_gelesen_und_auf_chimera_beschraenkt() {
-        let t = "\u{25cf} chimera-probe.service loaded failed failed Probe\n  chimera-tor.socket loaded failed failed Socket\n\u{25cf} ssh.service loaded failed failed Fremd\n  chimera-probe.service loaded failed failed doppelt\n\n";
-        assert_eq!(units_aus_failed(t), vec!["chimera-probe.service", "chimera-tor.socket"]);
+        let t = "\u{25cf} chimera-probe.service loaded failed failed Probe\n  chimera-gateway.socket loaded failed failed Socket\n\u{25cf} ssh.service loaded failed failed Fremd\n  chimera-probe.service loaded failed failed doppelt\n\n";
+        // Die Reihenfolge kommt aus der Sortierung der Namen: "chimera-gateway"
+        // steht vor "chimera-probe" (vor der Umbenennung war es "chimera-tor"
+        // und stand dahinter). Ein Test auf eine sortierte Liste muss die
+        // Sortierung mitmachen, sonst prueft er die Schreibweise des Alias.
+        assert_eq!(units_aus_failed(t), vec!["chimera-gateway.socket", "chimera-probe.service"]);
         assert!(units_aus_failed("").is_empty());
         assert!(units_aus_failed("0 loaded units listed.").is_empty());
     }
@@ -2485,10 +2489,10 @@ mod tests {
         // Schluessel (Bereich) allein, wuerde auch der erste als "unreparierbar, die
         // Reparatur hat nichts bewirkt" bezeichnet -- obwohl nie etwas versucht wurde.
         let mut s = Spiel::gesund().mit("chimera-sitzung.socket", "inactive", "success", Some(0), 0);
-        s.units.borrow_mut().remove("chimera-tor.socket");
+        s.units.borrow_mut().remove("chimera-gateway.socket");
         s.wirkt = false;
         let b = lauf(&s, &pruefungen(), true);
-        let fehlt = hat(&b, "socket.fehlt", "chimera-tor.socket").expect("fehlender Socket");
+        let fehlt = hat(&b, "socket.fehlt", "chimera-gateway.socket").expect("fehlender Socket");
         let aus = hat(&b, "socket.inaktiv", "chimera-sitzung.socket").expect("inaktiver Socket");
         assert!(!fehlt.unreparierbar, "nie versucht, also nicht 'unreparierbar': {}", als_text(&b));
         assert!(aus.unreparierbar, "versucht, ohne Wirkung");
@@ -2500,15 +2504,15 @@ mod tests {
     #[test]
     fn ein_behobener_befund_neben_einem_offenen_am_selben_bereich_bleibt_behoben() {
         let mut s = Spiel::gesund()
-            .mit("chimera-tor.socket", "inactive", "success", Some(0), 0)
+            .mit("chimera-gateway.socket", "inactive", "success", Some(0), 0)
             .mit("chimera-sitzung.socket", "inactive", "success", Some(0), 0);
         s.wirkt = true;
-        s.wirkt_nicht_bei = vec!["chimera-tor.socket"];
+        s.wirkt_nicht_bei = vec!["chimera-gateway.socket"];
         let b = lauf(&s, &pruefungen(), true);
         assert!(hat(&b, "socket.aktiv", "chimera-sitzung.socket").is_some(), "{}", als_text(&b));
-        assert!(hat(&b, "socket.inaktiv", "chimera-tor.socket").unwrap().unreparierbar);
+        assert!(hat(&b, "socket.inaktiv", "chimera-gateway.socket").unwrap().unreparierbar);
         assert!(!s.fehlversuche.borrow().contains_key("socket|chimera-sitzung.socket"), "der behobene verbraucht kein Budget");
-        assert!(s.fehlversuche.borrow().contains_key("socket|chimera-tor.socket"));
+        assert!(s.fehlversuche.borrow().contains_key("socket|chimera-gateway.socket"));
     }
 
     #[test]
@@ -2659,7 +2663,7 @@ mod tests {
     #[test]
     fn schluessel_unterscheidet_gegenstaende_gleichen_codes() {
         let s = Spiel::gesund()
-            .mit("chimera-tor.socket", "inactive", "success", Some(0), 0)
+            .mit("chimera-gateway.socket", "inactive", "success", Some(0), 0)
             .mit("chimera-sitzung.socket", "inactive", "success", Some(0), 0);
         let b = lauf(&s, &pruefungen(), false);
         assert_eq!(b.befunde.iter().filter(|f| f.code == "socket.inaktiv").count(), 2);

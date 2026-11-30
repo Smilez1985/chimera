@@ -4,7 +4,7 @@ Ein echter Unix-Socket-Server im Testprozess spielt das Gateway: das
 Zeilenprotokoll (eine JSON-Zeile hin, eine zurück) und die Ablage
 ``wahl.json``. Geprüft wird der echte Connector (Regel 9), nicht ein Nachbau;
 dass das ECHTE Gateway dieselben Ops kennt, zeigt der Rust-Test in
-``rust/crates/tor/src/daten.rs`` (``wahl_lesen``/``wahl_feld_setzen``).
+``rust/crates/gateway/src/daten.rs`` (``wahl_lesen``/``wahl_feld_setzen``).
 
 Der wichtigste Punkt: Die Regeln (gültige Kennung, bekannte Denkstufe,
 leerer Wert löscht) stehen im Gateway. Hier wird geprüft, dass die Tür sie
@@ -182,7 +182,7 @@ class FakeChi:
         pass
 
 cli_wahl = Gateway("cli")
-os.environ["CHIMERA_TOR_SOCKET"] = cli_wahl.pfad
+os.environ["CHIMERA_GATEWAY_SOCKET"] = cli_wahl.pfad
 args = types.SimpleNamespace(frage="hallo", pruefen=False, dienst=False,
                              telegram=False, anbieter="deepseek", modell="deepseek-flash",
                              denken="hoch", ausfuehrlich=False, offline=True)

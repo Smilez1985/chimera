@@ -31,8 +31,8 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CHIMERA_ROOT_TEST") or HIER.parent)
-WEB_RS = ROOT / "rust/crates/tor/src/web.rs"
-MODULE = ROOT / "rust/crates/tor/web/module"
+WEB_RS = ROOT / "rust/crates/gateway/src/web.rs"
+MODULE = ROOT / "rust/crates/gateway/web/module"
 
 #: Aufrufe, die kein „weg" im Verteiler sind: die Moduldateien selbst.
 KEINE_ROUTEN = ("/api/module", "/api/login", "/api/logout", "/api/einrichtung")

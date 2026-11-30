@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const hier = path.dirname(fileURLToPath(import.meta.url));
 // CHIMERA_ANZEIGE_JS laesst die Gegenprobe eine veraenderte Kopie pruefen.
 const quelle = process.env.CHIMERA_ANZEIGE_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/anzeige/anzeige.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/anzeige/anzeige.js");
 
 let klasse = null;
 globalThis.HTMLElement = class { attachShadow() {} };

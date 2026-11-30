@@ -147,9 +147,9 @@ stop.set(); t.join(2)
 cm._gateway_hat_telegram = _alt
 # Die echte Pruefung: ohne erreichbares Gateway heisst es nein, nie eine Ausnahme.
 import os as _os2
-_os2.environ["CHIMERA_TOR_SOCKET"] = "/nonexistent/tor.sock"
+_os2.environ["CHIMERA_GATEWAY_SOCKET"] = "/nonexistent/gateway.sock"
 check("kein Gateway erreichbar: keine Tuer dort", cm._gateway_hat_telegram(), False)
-del _os2.environ["CHIMERA_TOR_SOCKET"]
+del _os2.environ["CHIMERA_GATEWAY_SOCKET"]
 
 # 4. Ohne Token wird Telegram nicht versucht (kein Fehler, kein Bot).
 g = Geraet(telegram_fehler="darf nicht gerufen werden")

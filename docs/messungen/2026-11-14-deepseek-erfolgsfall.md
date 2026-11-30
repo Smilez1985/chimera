@@ -1,7 +1,7 @@
 # Messung 2026-11-14 09:25 — DeepSeek-Erfolgsfall am Gerät
 
 **Gerät:** chimera-pi (Heimnetz). Stand `102a65a`, Binary `45917dd1df91`,
-`chimera-tor` seit 01:21:54 `active` (kein Neustart nötig — Schlüssel wirkt
+`chimera-gateway` seit 01:21:54 `active` (kein Neustart nötig — Schlüssel wirkt
 sofort).
 
 **Voraussetzung, die der Nutzer geschaffen hat:** um 09:16 das erste Passwort

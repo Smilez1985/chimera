@@ -30,7 +30,7 @@ starte das Skript.
     free -m
     df -h /tmp
     systemctl status chimera
-    chimera-tor --version
+    chimera-gateway --version
     /opt/chimera/productive/venv/bin/python3 /opt/chimera/productive/code/tests/test_mood.py
 
 ## Wie ich antworte

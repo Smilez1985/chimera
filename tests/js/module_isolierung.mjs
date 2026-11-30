@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const MODULE = process.env.CHIMERA_MODULE_DIR
-  || path.resolve(hier, "../../rust/crates/tor/web/module");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module");
 
 const verzeichnisse = fs.readdirSync(MODULE)
   .filter((n) => n !== "_vorlage" && fs.statSync(path.join(MODULE, n)).isDirectory())

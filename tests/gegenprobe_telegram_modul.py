@@ -25,7 +25,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 JS = HIER / "js" / "telegram_modul.mjs"
-QUELLE = ROOT / "rust/crates/tor/web/module/telegram/telegram.js"
+QUELLE = ROOT / "rust/crates/gateway/web/module/telegram/telegram.js"
 
 VERFAELSCHUNGEN = [
     (

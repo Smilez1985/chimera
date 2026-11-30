@@ -3,7 +3,7 @@
 //! **Warum hier und nicht beim Agenten** (smilez, 27.11.2026): Dieselbe
 //! Trennung wie bei den SSH-Schluesseln. Der **Agent hat kein Netz**
 //! (`chimera.service` traegt `IPAddressDeny=0.0.0.0/0 ::/0`), das **Gateway**
-//! hat Netz und Geheimnisse (`config/geheim/`, 0700 `chimera-tor`). Also liegt
+//! hat Netz und Geheimnisse (`config/geheim/`, 0700 `chimera-gateway`). Also liegt
 //! das Token beim Gateway, und der Agent sieht es nie -- auch nicht in einer
 //! Fehlermeldung.
 //!

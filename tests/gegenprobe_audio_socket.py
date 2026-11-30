@@ -28,7 +28,7 @@ HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 TEST = HIER / "test_audio_socket.py"
 
-WEB = "rust/crates/tor/src/web.rs"
+WEB = "rust/crates/gateway/src/web.rs"
 SOCKET = "src/chimera/sitzung_socket.py"
 APP = "src/chimera/app.py"
 

@@ -13,9 +13,9 @@ PASS=0; FAIL=0
 ok()  { PASS=$((PASS+1)); printf '  ok    %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL  %s\n' "$1"; }
 
-DATEI="crates/tor/src/telegram.rs"
-DATEI2="crates/tor/src/sitzung.rs"
-DATEI3="crates/tor/src/telegram_einstellung.rs"
+DATEI="crates/gateway/src/telegram.rs"
+DATEI2="crates/gateway/src/sitzung.rs"
+DATEI3="crates/gateway/src/telegram_einstellung.rs"
 W="$CARGO_TARGET_DIR/gegenprobe-telegram.$$"
 mkdir -p "$W" && [ -d "$W" ] || { echo "kein Arbeitsverzeichnis: $W"; exit 2; }
 cp "$DATEI" "$W/telegram.orig" && cp "$DATEI2" "$W/sitzung.orig" && cp "$DATEI3" "$W/einst.orig" || { echo "Sicherung fehlt"; exit 2; }
@@ -28,7 +28,7 @@ wieder() {
 trap wieder EXIT INT TERM
 
 printf '=== Gegenprobe Telegram-Tuer ===\n'
-if cargo test --locked -p chimera-tor >"$W/basis.txt" 2>&1; then ok "unveraendert gruen"
+if cargo test --locked -p chimera-gateway >"$W/basis.txt" 2>&1; then ok "unveraendert gruen"
 else bad "unveraendert schon rot -- Gegenprobe nicht aussagekraeftig"; tail -5 "$W/basis.txt"; fi
 
 # $1 Name, $2 Datei, $3 sed-Ausdruck, $4 Test, der rot werden muss
@@ -37,7 +37,7 @@ mutation() {
 	sed "$3" "$2" >"$W/m.rs"
 	if cmp -s "$2" "$W/m.rs"; then bad "$1: Mutation griff nicht"; return; fi
 	cp "$W/m.rs" "$2"
-	if cargo test --locked -p chimera-tor >"$W/$1.txt" 2>&1; then
+	if cargo test --locked -p chimera-gateway >"$W/$1.txt" 2>&1; then
 		bad "$1: Tests blieben gruen"
 	elif grep -Eq "$4[a-z_]* \.\.\. FAILED" "$W/$1.txt"; then
 		ok "$1: rot bei '$4'"

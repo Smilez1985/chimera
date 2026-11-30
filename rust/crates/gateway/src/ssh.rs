@@ -524,7 +524,7 @@ pub fn op_ssh_aufnahme_mit_socket(p: &Pfade, host: &str, jetzt: u64, socket: &st
             "fehler": {"code": "passwort_fehlt",
                 "text": format!("Für \"{host}\" liegt kein Passwort in der Ablage. Es wird im Modul \
                                  \"Fernzugriff\" eingetragen (Feld am Host) oder über \
-                                 `chimera-tor --geheim-ssh {host}` von der Kommandozeile -- nie im Chat."),
+                                 `chimera-gateway --geheim-ssh {host}` von der Kommandozeile -- nie im Chat."),
                 "ziel": ziel},
         });
     };

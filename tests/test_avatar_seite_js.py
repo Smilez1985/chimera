@@ -32,7 +32,7 @@ def main() -> int:
         print(f"  FAIL  Testdatei fehlt: {JS}")
         return 1
     env = dict(os.environ,
-               CHIMERA_ANZEIGE_JS=str(ROOT / "rust/crates/tor/web/module/anzeige/anzeige.js"))
+               CHIMERA_ANZEIGE_JS=str(ROOT / "rust/crates/gateway/web/module/anzeige/anzeige.js"))
     p = subprocess.run([node, str(JS)], capture_output=True, text=True,
                        timeout=120, env=env)
     sys.stdout.write(p.stdout)

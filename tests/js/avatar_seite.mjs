@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const quelle = process.env.CHIMERA_ANZEIGE_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/anzeige/anzeige.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/anzeige/anzeige.js");
 
 // Minimaler DOM-Ersatz: Das Skript definiert zwei Klassen und setzt zwei
 // Rechnungen an die Klasse -- mehr braucht es hier nicht.

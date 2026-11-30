@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const quelle = process.env.CHIMERA_EINSTELLUNGEN_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/einstellungen/einstellungen.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/einstellungen/einstellungen.js");
 
 let klasse = null;
 globalThis.HTMLElement = class { attachShadow() {} };

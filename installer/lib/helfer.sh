@@ -22,20 +22,20 @@
 
 # Was die Klammer anhaelt und wieder startet.
 : "${KLAMMER_TIMER:=chimera-logabgleich.timer chimera-mojo.timer}"
-: "${KLAMMER_SOCKETS:=chimera-tor.socket chimera-sitzung.socket}"
+: "${KLAMMER_SOCKETS:=chimera-gateway.socket chimera-sitzung.socket}"
 # Reihenfolge zaehlt: erst der Dienst des Agenten, dann das Gateway.
 : "${KLAMMER_DIENSTE:=chimera.service}"
 # Das Gateway ist socket-aktiviert: Es nimmt den Socket von systemd
 # (LISTEN_FDS) und beendet sich mit Code 2, wenn es keinen bekommt. Ein
 # direkter Start ist deshalb falsch; gestartet wird der Socket, geweckt wird
 # das Gateway beim ersten Aufruf. Am Pi gemessen: nach einem direkten Start
-# stand chimera-tor.service auf inactive.
-: "${KLAMMER_SOCKETDIENSTE:=chimera-tor.service}"
+# stand chimera-gateway.service auf inactive.
+: "${KLAMMER_SOCKETDIENSTE:=chimera-gateway.service}"
 # Der Pfad des Gateway-Sockets steht sonst nur in lib/gateway.sh (Schritt 99).
 # Die Klammer braucht ihn auch nach einem Neustart, wenn dieser Schritt nicht
 # geladen ist -- sonst bricht sie unter `set -u` ab (am Pi 2.11.:
-# "CHIMERA_TOR_SOCKET: parameter not set", Exitcode 2).
-: "${CHIMERA_TOR_SOCKET:=/run/chimera/tor.sock}"
+# "CHIMERA_GATEWAY_SOCKET: parameter not set", Exitcode 2).
+: "${CHIMERA_GATEWAY_SOCKET:=/run/chimera/gateway.sock}"
 # Der eine Weg in die Hauptsitzung (Regel 5s) -- fuer die Update-Anzeige.
 : "${CHIMERA_SITZUNG_SOCKET:=/run/chimera/sitzung.sock}"
 
@@ -45,8 +45,8 @@ HELFER_UMGEBUNG="CHIMERA_ROOT CHIMERA_LOG_DIR CHIMERA_LOG_ZIEL CHIMERA_LOG_KEEP 
 CHIMERA_UV CHIMERA_UV_FRIST
 CHIMERA_QUELLE_URL CHIMERA_RUST_LOKAL CHIMERA_MIT
 CHIMERA_WEB_PASSWORT CHIMERA_SWAP_RESERVE_MIB CHIMERA_ZRAM_PROZENT
-CHIMERA_ZRAM_ALGO CHIMERA_ZRAM_PRIO CHIMERA_TOR_SPEICHER CHIMERA_TOR_WARTEN
-CHIMERA_DIENST_WARTEN CHIMERA_NUTZER CHIMERA_DIENSTNUTZER CHIMERA_TOR_NUTZER
+CHIMERA_ZRAM_ALGO CHIMERA_ZRAM_PRIO CHIMERA_GATEWAY_SPEICHER CHIMERA_GATEWAY_WARTEN
+CHIMERA_DIENST_WARTEN CHIMERA_NUTZER CHIMERA_DIENSTNUTZER CHIMERA_GATEWAY_NUTZER
 CHIMERA_UHR_MIN CHIMERA_ANZEIGE CHIMERA_LOG_KARTE CHIMERA_STATE_DIR"
 
 # CHIMERA_LOG_DIR **und** CHIMERA_LOG_ZIEL gehen zusammen weiter.
@@ -362,12 +362,12 @@ klammer_aus() {
 	# Socket gestartet. Ein direkter Start scheitert (es braucht LISTEN_FDS).
 	for _ke_u in $KLAMMER_SOCKETDIENSTE; do
 		case "$_ke_lief" in *" $_ke_u "*) ;; *) continue ;; esac
-		_ke_prog="$CHIMERA_OPT/bin/chimera-tor"
+		_ke_prog="$CHIMERA_OPT/bin/chimera-gateway"
 		if [ -x "$_ke_prog" ]; then
-			if "$_ke_prog" --ping "$CHIMERA_TOR_SOCKET" >/dev/null 2>&1; then
+			if "$_ke_prog" --ping "$CHIMERA_GATEWAY_SOCKET" >/dev/null 2>&1; then
 				info "  $_ke_u: ueber den Socket geweckt"
 			else
-				err "  $_ke_u: antwortet nach dem Lauf nicht (Socket $CHIMERA_TOR_SOCKET)."
+				err "  $_ke_u: antwortet nach dem Lauf nicht (Socket $CHIMERA_GATEWAY_SOCKET)."
 				_ke_befund=1
 			fi
 		else

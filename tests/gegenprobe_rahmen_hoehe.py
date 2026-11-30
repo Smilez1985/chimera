@@ -24,7 +24,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 TEST = HIER / "test_rahmen_hoehe.py"
-RAHMEN = ROOT / "rust/crates/tor/web/rahmen.html"
+RAHMEN = ROOT / "rust/crates/gateway/web/rahmen.html"
 
 VERFAELSCHUNGEN = [
     (
@@ -52,12 +52,12 @@ def lauf(wurzel: Path) -> int:
 
 def baum(ziel: Path) -> None:
     """Eine Baumkopie mit nur den zwei Dateien, die der Test liest."""
-    (ziel / "rust/crates/tor/web/module/chat").mkdir(parents=True)
+    (ziel / "rust/crates/gateway/web/module/chat").mkdir(parents=True)
     (ziel / "tests").mkdir(parents=True)
-    (ziel / "rust/crates/tor/web/rahmen.html").write_text(
+    (ziel / "rust/crates/gateway/web/rahmen.html").write_text(
         RAHMEN.read_text(encoding="utf-8"), encoding="utf-8")
-    (ziel / "rust/crates/tor/web/module/chat/chat.js").write_text(
-        (ROOT / "rust/crates/tor/web/module/chat/chat.js").read_text(encoding="utf-8"),
+    (ziel / "rust/crates/gateway/web/module/chat/chat.js").write_text(
+        (ROOT / "rust/crates/gateway/web/module/chat/chat.js").read_text(encoding="utf-8"),
         encoding="utf-8")
 
 def main() -> int:
@@ -76,7 +76,7 @@ def main() -> int:
                 return 1
             wurzel = Path(tmp) / f"baum-{i}"
             baum(wurzel)
-            (wurzel / "rust/crates/tor/web/rahmen.html").write_text(
+            (wurzel / "rust/crates/gateway/web/rahmen.html").write_text(
                 text.replace(alt, neu, 1), encoding="utf-8")
             rc = lauf(wurzel)
             if rc != 0:

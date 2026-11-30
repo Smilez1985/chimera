@@ -11,7 +11,7 @@ name: Rust
 # Vorschalt-Job in tests.yml haette den Runner schon bezahlt.
 #
 # `VERSION` gehoert dazu: Das Binary traegt seine Version im Namen
-# (`chimera-tor <VERSION>`), und eine neue VERSION hebt die Stillhalte-Regel
+# (`chimera-gateway <VERSION>`), und eine neue VERSION hebt die Stillhalte-Regel
 # in Modul 55 auf -- dann wird ein neues Binary gebraucht.
 #
 # `workflow_dispatch` ignoriert Pfadfilter: Von Hand laesst sich der Job
@@ -122,7 +122,7 @@ jobs:
           set -eu
           soll="$(tr -d ' \t\r\n' < ../VERSION)"
           mkdir -p ../ausgabe
-          for pa in chimera-tor:chimera-tor-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
+          for pa in chimera-gateway:chimera-gateway-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
             prog="${pa%%:*}"; asset="${pa##*:}"
             b="target/$ZIEL/release/$prog"
             file "$b"
@@ -133,7 +133,7 @@ jobs:
             ( cd ../ausgabe && sha256sum "$asset" > "$asset.sha256" )
             cat "../ausgabe/$asset.sha256"
           done
-          "target/$ZIEL/release/chimera-tor" --pruefen
+          "target/$ZIEL/release/chimera-gateway" --pruefen
           ls -l ../ausgabe
 
       - uses: actions/upload-artifact@v4
@@ -161,7 +161,7 @@ jobs:
           else
             gh release create "$tag" ../ausgabe/* --prerelease \
               --target "$GITHUB_SHA" --title "$tag" \
-              --notes "Pre-Alpha-Build von $GITHUB_SHA (aarch64-musl, statisch). Pruefsumme in chimera-tor-aarch64.sha256."
+              --notes "Pre-Alpha-Build von $GITHUB_SHA (aarch64-musl, statisch). Pruefsumme in chimera-gateway-aarch64.sha256."
           fi
           gh release view "$tag" --json assets --jq '.assets[].name'
 

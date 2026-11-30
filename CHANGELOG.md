@@ -52,7 +52,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
   Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
   beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
-  chimera-tor` 595 ok.
+  chimera-gateway` 595 ok.
 - **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
   29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
   der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
@@ -71,11 +71,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
   Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
   beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
-  chimera-tor` 595 ok.
+  chimera-gateway` 595 ok.
 ### Geändert
 - **Der Status-Reiter zeigt nur noch, was man auch bedienen kann** (smilez,
   30.11.2026, am Gerät gesehen). Vier Punkte:
-  1. **Die Socket-Zeilen sind weg.** `chimera-tor.socket` und
+  1. **Die Socket-Zeilen sind weg.** `chimera-gateway.socket` und
      `chimera-sitzung.socket` standen in der Liste, obwohl man sie nicht neu
      starten kann — was man nicht bedienen kann, gehört nicht unter einen
      Knopf. Stattdessen stehen dort die vier **Dienste**.
@@ -111,7 +111,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   gibt**, sonst wäre der Zusatz Rauschen. Die **Stufe** hängt weiter am
   Prozentwert mit RAM-Disk: eine tmpfs ist echter Speicher und darf die
   Warnung nicht entschärfen (DESIGN, Regel Speicherwacht).
-  Beleg: `cargo test chimera-tor` **590 ok**, zwei neue Fälle
+  Beleg: `cargo test chimera-gateway` **590 ok**, zwei neue Fälle
   (`belegt_mit_und_ohne_ramdisk`: 1024/512/100 → 512 mit, 412 ohne;
   `ohne_shmem_sind_beide_zahlen_gleich`) und ein erweiterter
   (`ram_disk_ist_eine_eigene_zeile` prüft beide Zahlen im Text).
@@ -447,7 +447,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Freigabe) und vier Fälle in der Telegram-Auswertung.
 - **Das Tailnet lässt sich jetzt auch schalten** (13.11., nach dem Pi-Einbau):
   Der Gateway-Nutzer ist auf dem Pi **`operator`** von `tailscaled`
-  (`tailscale set --operator=chimera-tor`, Entscheidung smilez) — damit darf
+  (`tailscale set --operator=chimera-gateway`, Entscheidung smilez) — damit darf
   Chimera den Knoten nicht nur lesen, sondern **an- und abschalten**. Neu:
   `tailscale::steuern` + Op `tailscale_steuern` (`an`, `aus`, `status`), das
   über `tailscale up`/`down` geht und **nicht** über `POST /localapi/v0/prefs`
@@ -469,7 +469,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   „Freigabe je Werkzeug auf Zeit", **Stufe 3**; entschieden 12.11.: „Gateway
   fragen"): `chimera-sohelper` schickt vor dem Start
   `{"op":"freigabe_pruefen","werkzeug":"run_command","ziel":"<programm>"}` an
-  `/run/chimera/tor.sock`; erst ein „erlaubt" führt aus. Ziel ist der
+  `/run/chimera/gateway.sock`; erst ein „erlaubt" führt aus. Ziel ist der
   **Programmname** (Basename von `argv[0]`, klein), nicht die ganze Zeile.
   **Keine Antwort heißt nicht erlaubt:** ist das Gateway nicht erreichbar,
   läuft nichts, und der Text sagt beides („'ls' ist nicht freigegeben: das
@@ -479,7 +479,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   sind, öffnet der Nutzer sie befristet über `/frei` bzw. das Modul
   `freigaben`; **ohne Freigabe ist der Befehlsstart zu** (das ist die
   Folge der Entscheidung, nicht ein Nebeneffekt). Die Unit bekommt dafür
-  `SupplementaryGroups=chimera` (der Socket gehört `chimera-tor:chimera`,
+  `SupplementaryGroups=chimera` (der Socket gehört `chimera-gateway:chimera`,
   0660); `InaccessiblePaths=/opt/chimera/config` bleibt, er liest den
   Zustand nie selbst. Tests: 6 in `chimera-sohelper` (Zielname, angefragte
   Form, kein Gateway → nichts läuft, Ablehnung → nichts läuft, Freigabe →
@@ -519,12 +519,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 - **`chimera-sohelper` kennt `--version` und `--ping`:** dieselbe Form wie
   beim Gateway (`chimera-sohelper <VERSION>`), damit Ablage und Installer
   am Programm selbst prüfen können statt am Exitcode von systemctl.
-- **Modul 55 legt beide Rust-Binaries ab** (`chimera-tor` **und**
+- **Modul 55 legt beide Rust-Binaries ab** (`chimera-gateway` **und**
   `chimera-sohelper`); die Prüfung (Prüfsumme, Architektur, Laufprobe,
   fremde Datei, Manifest) steht in `installer/lib/binary.sh` und wird von
   Schritt 99-sohelper mitbenutzt. Fehlt eines der beiden, ist das ein
   Befund (rc 1); das andere wird trotzdem abgelegt.
-- **Gateway-Binary neu gebaut und abgelegt** (nach 2.3a): `gateway/chimera-tor-aarch64`
+- **Gateway-Binary neu gebaut und abgelegt** (nach 2.3a): `gateway/chimera-gateway-aarch64`
   stammt jetzt aus dem CI-Lauf zu `cba71db` (Prüfsumme `e57433ad…`,
   `rust/`-Baum `068fecc3…`, Version `0.1.0-pre`), gelegt von
   `tools/gateway-binary.sh`. Belegt über den Socket statt über den Quelltext:
@@ -543,7 +543,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `/proc/device-tree/hat/`, nur die ES8389-Fassung trägt eines. Die Revision
   bleibt physisch zu prüfen.
 - **`docs/CLI.md`: zwei Dateien, zwei Leser** — die `.env` liest nur das
-  Gateway (`root:chimera-tor` 0640), der Dienst liest `config/dienst.env`
+  Gateway (`root:chimera-gateway` 0640), der Dienst liest `config/dienst.env`
   (heute nur `OLLAMA_MODEL`). `OLLAMA_API_BASE` ist damit eindeutig eine
   Gateway-Einstellung.
 - **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n): `ip_im_lan` gilt
@@ -566,13 +566,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   (`OLLAMA_MODEL` — kein Geheimnis). Grund: systemd liest
   `EnvironmentFile=` als root und reicht die Werte an den Prozess durch;
   eine für den Dienst unlesbare `.env` stünde trotzdem in seiner Umgebung.
-  Die `.env` gehört jetzt `root:chimera-tor` — gesetzt in Schritt 99, weil
+  Die `.env` gehört jetzt `root:chimera-gateway` — gesetzt in Schritt 99, weil
   der Nutzer erst dort entsteht (in Schritt 98 wäre der `chown` ein stiller
   Fehlschlag). `provider/setup.py` hat keinen Rückfall mehr auf den
   direkten Weg: Ohne Gateway ist Ollama „nicht verfügbar", und das
   Protokoll sagt warum. **Am chimera-pi belegt:** `IPAddressDeny=::/0
   0.0.0.0/0`, Unit laedt nur `dienst.env` und `anzeige.env`, `.env` gehoert
-  `root:chimera-tor`, keine Schluesselnamen mehr in der Umgebung des
+  `root:chimera-gateway`, keine Schluesselnamen mehr in der Umgebung des
   Dienstes, Socket antwortet, keine TCP-Sockets, 12 Module ohne Fehler,
   `NRestarts=0`, beide Dienste aktiv.
 - **Schritt 55 nimmt das Binary aus dem Startbaum, nicht aus einem
@@ -1069,13 +1069,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `tests/test_rahmen_hoehe.py` hält sie mit Gegenprobe (3/3) fest.
 
 - **Das Lebenszeichen schrieb ins Nichts** (15.11.2026): Die Zustandsdatei
-  lag unter `state/` — `root:chimera-tor`, 0710, der Dienst läuft als
+  lag unter `state/` — `root:chimera-gateway`, 0710, der Dienst läuft als
   `chimera`. Ergebnis: bei jedem Takt `[Errno 13] Permission denied`, am Pi
   24 Zeilen in zehn Minuten. Jetzt liegt sie im RuntimeDirectory
   (`/run/chimera/state/lebenszeichen.json`), das dem Dienst gehört, und ein
   Fehlschlag wird **einmal** gemeldet statt alle 10 s. Ein eigenes Blatt
   musste es sein: ein `RuntimeDirectory` wird beim Stoppen gelöscht — mit
-  `/run/chimera` in der Liste räumte ein Neustart `tor.sock` und
+  `/run/chimera` in der Liste räumte ein Neustart `gateway.sock` und
   `sitzung.sock` mit weg. Am Gerät belegt (16.11.): Datei liegt unter
   `/run/chimera/state/`, **0** Zeilen „Permission denied" in sechs Stunden.
 - **`verlauf.jsonl` nannte keine Werkzeuge** (15.11.2026): `Verlauf.append`
@@ -1275,12 +1275,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   und `…::werkzeuge_ohne_namen_sind_ein_fehler_kein_stiller_verzicht`;
   Gegenproben von Hand, beide rot.
 - **Ein als root abgelegtes Passwort erreichte das Gateway nicht** (13.11., am
-  Pi gefunden): `sudo chimera-tor --geheim-ssh <host>` schrieb
+  Pi gefunden): `sudo chimera-gateway --geheim-ssh <host>` schrieb
   `config/geheim/ssh/<host>` als `root:root 0600`; das Gateway läuft als
-  `chimera-tor` und sah die Datei nicht — die Aufnahme antwortete
+  `chimera-gateway` und sah die Datei nicht — die Aufnahme antwortete
   „Für den Host liegt kein Passwort in der Ablage", obwohl das Ablegen
   „abgelegt" gemeldet hatte. Jetzt übernimmt die Datei den **Eigentümer ihres
-  Ordners** (der gehört `chimera-tor`), nicht den des Aufrufers. Test
+  Ordners** (der gehört `chimera-gateway`), nicht den des Aufrufers. Test
   `geheim::tests::ein_als_root_abgelegtes_geheimnis_gehoert_dem_ordner`
   (überspringt sich in der Sandbox, weil PRoot `chown` nur vortäuscht — der
   Nachweis gehört aufs Gerät).
@@ -1311,7 +1311,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Vergleich der **laufenden** Fassung (`/proc/<pid>/exe`) mit der Datei.
 - **Das Gateway kommt jetzt an den Ausführer-Socket** (13.11.): `0610`-Rechte
   hin oder her — `sohelper.sock` gehört `chimera-sohelper:chimera` (0660),
-  und `chimera-tor` lief ohne Zusatzgruppen. Erster echter `op: ssh`-Aufruf
+  und `chimera-gateway` lief ohne Zusatzgruppen. Erster echter `op: ssh`-Aufruf
   am Gerät endete mit „Permission denied". Die Unit hat jetzt
   `SupplementaryGroups=chimera` — dieselbe Gruppe, über die der Ausführer
   den Gateway-Socket erreicht, nur in die andere Richtung.
@@ -1323,7 +1323,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   schreibbar: Read-only file system (os error 30)`, und Telegram `/frei` wie
   das Web-Modul waren damit Anzeigen ohne Wirkung. Der atomare Schreibweg
   braucht **den Ordner**, nicht die Datei, deshalb jetzt eine eigene Ablage
-  `config/freigaben/freigaben.json` (700 `chimera-tor`, wie `config/wahl/`);
+  `config/freigaben/freigaben.json` (700 `chimera-gateway`, wie `config/wahl/`);
   `gateway_ablagen` und `ReadWritePaths` nennen sie zusätzlich zu
   `state/log` (Protokoll der Freigaben, fehlte am Gerät ebenfalls). Regel 5t
   führt seither **fünf** Ablagen. Kein Umzug nötig: der alte Pfad war nie
@@ -1418,7 +1418,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   (`ReparaturSperre`); wer sie nicht bekommt, sagt es und endet mit 75
   (`EX_TEMPFAIL`). Test mit Gegenprobe (ohne Sperre → rot).
 - **Der Oracle-Cache beantwortete eine größere Frage als gestellt**
-  (`chimera-tor --mojo --miracle --bereich netz`): Lag ein Ergebnis mit
+  (`chimera-gateway --mojo --miracle --bereich netz`): Lag ein Ergebnis mit
   `exitcode 0` von vorhin da, endete der Lauf sofort mit 0 — ohne das Netz zu
   prüfen. Ist ein Bereich genannt, wird der Cache jetzt nicht befragt
   (`darf_cache_antworten`, DESIGN Regel „Mojo"); der Lauf prüft selbst, auf
@@ -1687,12 +1687,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   3. **`-D`/`-L`/`-R` sind nicht ausdrückbar.** `befehl:"-L 8080:127.0.0.1:22"`
      bzw. `"-o ProxyCommand=…"` erreichen das Ziel als **Befehl** (die
      Ziel-Shell antwortet „bash: -L: Ungültige Option"), und auf dem Gerät
-     entsteht kein Listener (port 8080 gehört `chimera-tor`, der
+     entsteht kein Listener (port 8080 gehört `chimera-gateway`, der
      Web-Oberfläche). Ein leerer `befehl` wird mit `befehl_fehlt` abgelehnt.
-  4. **Dabei gefunden:** `sudo chimera-tor --geheim-ssh` legte das Passwort
+  4. **Dabei gefunden:** `sudo chimera-gateway --geheim-ssh` legte das Passwort
      als `root:root` ab, das Gateway sah es nicht (siehe „Behoben", `0def7e6`)
      — behoben und am Gerät nachgemessen: die Datei gehört danach
-     `chimera-tor`, die Aufnahme liest sie.
+     `chimera-gateway`, die Aufnahme liest sie.
   Aufgeräumt: Freigabe zurück auf die leere Positivliste, beide Hosts
   gelöscht, Schlüssel gelöscht, Nutzer `probe1`/`probe2` entfernt
   (`userdel -r`), Hilfsskripte weg. Dienste aktiv, `/tmp` 1,4 MB.
@@ -1773,7 +1773,7 @@ gezeigt hat — auch die Fehlschläge und ihre Ursachen — steht in
 - **Bedarf am Pi gemessen** (3.11., Pi Zero 2 W, Kernel 6.18.50): RAM 462 MB
   gesamt / 359 MB verfügbar, Karte 117 GB mit 95 GB frei; `source/` 3 MB,
   `state/` 40 KB, `productive/` 107 MB; `chimera.service` 47 MB RSS,
-  `chimera-tor --dienst` 1,6 MB und 0,2 % eines Kerns; Mojo-Prüfung 528 ms bei
+  `chimera-gateway --dienst` 1,6 MB und 0,2 % eines Kerns; Mojo-Prüfung 528 ms bei
   6 MB Spitze. Die 100 MB vor einem Snapshot sind damit eine Untergrenze, kein
   gemessener Bedarf.
 - **Ein voller Installerlauf endet grün.** Aus dem Klon auf Commit `e3cff04`

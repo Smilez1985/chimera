@@ -20,7 +20,7 @@ const hier = path.dirname(fileURLToPath(import.meta.url));
 // CHIMERA_ANBIETER_JS laesst die Gegenprobe eine veraenderte Kopie pruefen,
 // ohne die echte Datei anzufassen.
 const quelle = process.env.CHIMERA_ANBIETER_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/anbieter/anbieter.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/anbieter/anbieter.js");
 
 let klasse = null;
 globalThis.HTMLElement = class {

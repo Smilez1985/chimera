@@ -2,7 +2,7 @@
 # Gegenstueck zu installer/steps/55-rust.sh (Architekturregel 10l).
 #
 # Was Schritt 55 hinterlaesst, steht im Manifest (Modul 55-rust):
-#   datei     /opt/chimera/bin/chimera-tor   Angabe: SHA-256 beim Ablegen
+#   datei     /opt/chimera/bin/chimera-gateway   Angabe: SHA-256 beim Ablegen
 #   verzeich  /opt/chimera/bin               nur, wenn Schritt 55 es anlegte
 # Entfernt wird die Datei nur, wenn sie noch die Pruefsumme hat, die
 # Schritt 55 eintrug. Hat jemand sie ersetzt, ist es nicht mehr unsere --
@@ -23,7 +23,7 @@ CHIMERA_STEP="55-remove-rust"; export CHIMERA_STEP
 [ -n "${CHIMERA_LOGFILE:-}" ] || log_open "remove-rust" || \
 	warn "Kein Protokoll moeglich -- Lauf wird nicht festgehalten."
 
-log "Rust-Binary (chimera-tor)"
+log "Rust-Binary (chimera-gateway)"
 
 BEFUND=0
 

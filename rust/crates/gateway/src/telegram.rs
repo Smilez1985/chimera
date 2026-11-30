@@ -87,7 +87,7 @@ pub fn konfig_aus(token: Option<&str>, erlaubt: Option<&str>) -> Konfig {
 ///
 /// Seit dem 14.11. trägt der Nutzer Token und Positivliste im Web-Modul
 /// „Telegram" ein; sie liegen in `config/geheim/telegram/einstellung.json`
-/// (0600, `chimera-tor`). Eine Altinstallation mit `CHIMERA_TELEGRAM_TOKEN`
+/// (0600, `chimera-gateway`). Eine Altinstallation mit `CHIMERA_TELEGRAM_TOKEN`
 /// in der `.env` läuft unverändert weiter — ein Update darf eine laufende
 /// Tür nicht abschalten. Ist die Ablage **kaputt**, wird das gemeldet und
 /// nicht stillschweigend auf die Umgebung ausgewichen: Sonst liefe eine

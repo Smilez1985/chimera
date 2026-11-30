@@ -127,7 +127,7 @@ class Bruecke:
 # --- 1. Namen ------------------------------------------------------------
 
 print("== Op-Namen zwischen Gateway und Dienst ==")
-web_rs = (ROOT / "rust/crates/tor/src/web.rs").read_text(encoding="utf-8")
+web_rs = (ROOT / "rust/crates/gateway/src/web.rs").read_text(encoding="utf-8")
 socket_py = (ROOT / "src/chimera/sitzung_socket.py").read_text(encoding="utf-8")
 for op in ("audio_lesen", "audio_setzen"):
     check(f"das Gateway schickt {op}", f'"op": "{op}"' in web_rs, True)

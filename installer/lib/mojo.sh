@@ -22,9 +22,9 @@
 : "${CHIMERA_MOJO_MARKER:=mojo-fortsetzen.json}"
 : "${CHIMERA_MOJO_GRUPPE:=systemd-journal}"
 # Die Dienste, die bei Fehlschlag melden.
-: "${CHIMERA_MOJO_DIENSTE:=chimera.service chimera-tor.service chimera-hardware.service}"
+: "${CHIMERA_MOJO_DIENSTE:=chimera.service chimera-gateway.service chimera-hardware.service}"
 
-mojo_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-tor"; }
+mojo_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-gateway"; }
 
 # Lauf: einmal pruefen und sanft reparieren. Laeuft als root (liest das Journal,
 # startet Units), hat sonst keine Rechte (siehe Haertung).

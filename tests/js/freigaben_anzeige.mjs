@@ -19,7 +19,7 @@ const hier = path.dirname(fileURLToPath(import.meta.url));
 // CHIMERA_FREIGABEN_JS laesst die Gegenprobe eine veraenderte Kopie pruefen,
 // ohne die echte Datei anzufassen.
 const quelle = process.env.CHIMERA_FREIGABEN_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/freigaben/freigaben.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/freigaben/freigaben.js");
 
 let klasse = null;
 globalThis.HTMLElement = class {

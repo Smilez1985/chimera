@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const quelle = process.env.CHIMERA_CHAT_JS
-  || path.resolve(hier, "../../rust/crates/tor/web/module/chat/chat.js");
+  || path.resolve(hier, "../../rust/crates/gateway/web/module/chat/chat.js");
 
 let klasse = null;
 globalThis.HTMLElement = class { attachShadow() {} };

@@ -1,8 +1,8 @@
 # Vorlage für ein Web-Modul / Template for a web module
 
-Ausfüllen mit `chimera-tor --module-neu <name> [Optionen]`; alles andere setzt
+Ausfüllen mit `chimera-gateway --module-neu <name> [Optionen]`; alles andere setzt
 das Werkzeug ein und prüft das Ergebnis. / Fill in with
-`chimera-tor --module-neu <name> [options]`; the tool does the rest and checks the result.
+`chimera-gateway --module-neu <name> [options]`; the tool does the rest and checks the result.
 
 | Variable | Option | Bedeutung / Meaning | Beispiel / Example | Erlaubt / Allowed |
 |---|---|---|---|---|

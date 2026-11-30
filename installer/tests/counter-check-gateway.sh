@@ -50,7 +50,7 @@ mutation sitzung-offen \
 
 # M-S2: Sitzungs-Socket mit dem falschen Besitzer (das Gateway bedient ihn).
 mutation sitzung-besitzer \
-	'/^gateway_sitzung_socket_text/,/^}/ s|SocketUser=\$CHIMERA_DIENSTNUTZER|SocketUser=$CHIMERA_TOR_NUTZER|' \
+	'/^gateway_sitzung_socket_text/,/^}/ s|SocketUser=\$CHIMERA_DIENSTNUTZER|SocketUser=$CHIMERA_GATEWAY_NUTZER|' \
 	"Sitzungs-Socket: gehoert dem Agent-Dienst"
 
 # M-S3: Sitzungs-Socket ohne Weiterreichen an den Dienst.
@@ -106,7 +106,7 @@ mutation dienst-bleibt-aus \
 
 # M-D3: Nur das Manifest entscheidet, ob der Socket eingeschaltet wird.
 mutation nur-manifest \
-	's|   ! systemctl is-enabled --quiet "\$CHIMERA_TOR_SOCKETUNIT" 2>/dev/null \|\| \\|   false \|\| \\|;s|   ! systemctl is-active --quiet "\$CHIMERA_TOR_SOCKETUNIT" 2>/dev/null; then|   false; then|' \
+	's|   ! systemctl is-enabled --quiet "\$CHIMERA_GATEWAY_SOCKETUNIT" 2>/dev/null \|\| \\|   false \|\| \\|;s|   ! systemctl is-active --quiet "\$CHIMERA_GATEWAY_SOCKETUNIT" 2>/dev/null; then|   false; then|' \
 	"Socket aus trotz Manifest: wird neu eingeschaltet"
 
 # M1: Socket fuer alle offen.
@@ -126,7 +126,7 @@ mutation ohne-umgebung \
 
 # M2: Speichergrenze weg.
 mutation ohne-speichergrenze \
-	's|^MemoryMax=\$CHIMERA_TOR_SPEICHER$|# MemoryMax entfallen|' \
+	's|^MemoryMax=\$CHIMERA_GATEWAY_SPEICHER$|# MemoryMax entfallen|' \
 	"Dienst: Speichergrenze"
 
 # M3: Fehlkonfiguration startet in Schleife.
@@ -136,7 +136,7 @@ mutation neustartschleife-erlaubt \
 
 # M4: Nachweis ueber den Exitcode von systemctl statt ueber einen Aufruf.
 mutation nachweis-ohne-aufruf \
-	's|if ! "\$_ge_prog" --ping "\$(rootpath "\$CHIMERA_TOR_SOCKET")" >/dev/null 2>\&1; then|if false; then|' \
+	's|if ! "\$_ge_prog" --ping "\$(rootpath "\$CHIMERA_GATEWAY_SOCKET")" >/dev/null 2>\&1; then|if false; then|' \
 	"antwortet nicht -> rc 1"
 
 # M5: Schleife nicht erkannt.
@@ -151,12 +151,12 @@ mutation nutzer-mit-home \
 
 # M7: Fremder Nutzer wird beim Rueckbau geloescht.
 mutation fremden-nutzer-loeschen \
-	's|manifest_has_exact nutzer "\$CHIMERA_TOR_NUTZER" neu|manifest_has nutzer "$CHIMERA_TOR_NUTZER"|' \
+	's|manifest_has_exact nutzer "\$CHIMERA_GATEWAY_NUTZER" neu|manifest_has nutzer "$CHIMERA_GATEWAY_NUTZER"|' \
 	"Rueckbau: fremder Nutzer bleibt"
 
 # M8: Zweitlauf schaltet den Socket erneut ein.
 mutation nicht-idempotent \
-	's|if ! manifest_has dienst "\$CHIMERA_TOR_SOCKETUNIT" \|\| \\|if true \|\| \\|' \
+	's|if ! manifest_has dienst "\$CHIMERA_GATEWAY_SOCKETUNIT" \|\| \\|if true \|\| \\|' \
 	"Zweitlauf schaltet nicht erneut ein"
 
 # M9: Trockenlauf schreibt trotzdem.
@@ -166,7 +166,7 @@ mutation trockenlauf-schreibt \
 
 # M10: Schritt 99 haengt den Agent-Dienst ans Gateway (Regel 5n verletzt).
 mutation agent-haengt-am-gateway \
-	's|^	log "Gateway-Nutzer"$|	echo "Requires=chimera-tor.socket" >>"$_ge_dir/chimera.service"; log "Gateway-Nutzer"|' \
+	's|^	log "Gateway-Nutzer"$|	echo "Requires=chimera-gateway.socket" >>"$_ge_dir/chimera.service"; log "Gateway-Nutzer"|' \
 	"Agent-Dienst-Unit bleibt unberuehrt"
 
 # M11: ReadWritePaths nennt config/ als Ganzes (Regel 5t: nur die Ablagen).

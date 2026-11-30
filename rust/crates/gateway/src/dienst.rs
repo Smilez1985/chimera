@@ -68,14 +68,14 @@ impl Stand {
 pub fn antworten(anfrage: &Value, stand: &Stand) -> Value {
     let op = anfrage.get("op").and_then(Value::as_str).unwrap_or("");
     match op {
-        "ping" => json!({ "ok": true, "programm": "chimera-tor", "version": gemein::version() }),
+        "ping" => json!({ "ok": true, "programm": "chimera-gateway", "version": gemein::version() }),
         // RGB565 rechnen, statt numpy im Agenten zu halten (smilez, 26.11.2026:
         // "alles nach Rust"). Die Bildpunkte kommen base64-kodiert, das Ergebnis
         // geht base64-kodiert zurueck -- JSON kann keine rohen Bytes tragen.
         "rgb565" => rgb565_auftrag(anfrage),
         "status" => json!({
             "ok": true,
-            "programm": "chimera-tor",
+            "programm": "chimera-gateway",
             "version": gemein::version(),
             "laufzeit_s": stand.start.elapsed().as_secs(),
             "anfragen": stand.anfragen.load(Ordering::Relaxed),
@@ -774,7 +774,7 @@ mod tests {
     use std::io::{Read, Write};
 
     fn tmp(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("chimera-tor-test-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("chimera-gateway-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_file(&d);
         d
     }
@@ -792,7 +792,7 @@ mod tests {
         static ZAEHLER: AtomicU64 = AtomicU64::new(0);
         let n = ZAEHLER.fetch_add(1, Ordering::Relaxed);
         let d = std::env::temp_dir().join(format!(
-            "chimera-tor-test-{}-{name}-{n}", std::process::id()));
+            "chimera-gateway-test-{}-{name}-{n}", std::process::id()));
         let _ = std::fs::remove_file(&d);
         d
     }
