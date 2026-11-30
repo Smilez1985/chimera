@@ -218,7 +218,7 @@ check "Klammer aus: Reihenfolge (Sockets vor Diensten)" \
 # Das Gateway wird NICHT direkt gestartet (socket-aktiviert), sondern geweckt.
 hat_nicht "Klammer aus: Gateway nicht direkt gestartet" "$F/spur" "systemctl start chimera-gateway.service"
 check "Klammer aus: alles wieder aktiv" "$(sort "$F/lauf" | tr '\n' ' ')" \
-	"chimera-mojo.timer chimera-sitzung.socket chimera-gateway.socket chimera.service "
+	"chimera-gateway.socket chimera-mojo.timer chimera-sitzung.socket chimera.service "
 hat "Klammer aus: Start wird protokolliert" "$F/aus" "chimera.service: gestartet (rc=0)"
 hat "Klammer aus: Nachweis als Tabelle" "$F/aus" "Zustand nach dem Lauf:"
 
