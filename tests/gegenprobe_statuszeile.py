@@ -75,10 +75,13 @@ mutation("kein-grundtext", "chimera/app.py",
          "ohne Meldung: Grundtext = Name des Ausdrucks — erwartet 'IDLE', bekam None")
 
 # M2: alte Schrift -- Pillows Bitmapschrift (rund 10 px).
-mutation("kleine-schrift", "chimera/display/statusline.py",
-         "        self._schrift = schrift if schrift is not None else _schrift_laden(\n"
-         "            max(10, int(self.hoehe * 0.45)))",
-         "        self._schrift = schrift",
+# Die Schrift kam am 30.11. aus `display/feld.py`: TrueType in der Groesse
+# der Bandhoehe. Die alte Verfaelschung zielte auf ein Feld in statusline.py,
+# das es nicht mehr gibt -- sie meldete "Muster 0x" und bewies nichts.
+# Jetzt: die Bitmap-Ersatzschrift erzwingen (rund 11 px) -> Glyphen zu klein.
+mutation("kleine-schrift", "chimera/display/feld.py",
+         "                return ImageFont.truetype(pfad, groesse)",
+         "                return ImageFont.load_default()",
          "Schrift gross genug")
 
 # M3: Grundtext als zweite Quelle -- fester Text statt Zustand des Renderers.
@@ -101,8 +104,8 @@ mutation("anbieter-stumm", "chimera/app.py",
 
 # M6: Dienst prueft den Anbieter nicht.
 mutation("dienst-ohne-pruefung", "chimera/__main__.py",
-         "        if melden is not None:\n            melden()\n        while",
-         "        while",
+         "        if melden is not None:\n            melden()\n        if erinnern is not None:",
+         "        if erinnern is not None:",
          "Dienst prueft den Anbieter beim Start")
 
 # M7: Taste wieder fest weiss (nur "heller", kein Wechsel).
@@ -128,14 +131,14 @@ mutation("grundtext-ungefangen", "chimera/display/statusline.py",
 
 # M10: Puffer prueft den Text nicht -- ein alter Streifen bleibt stehen.
 mutation("puffer-veraltet", "chimera/display/statusline.py",
-         "            if self._streifen is None or self._streifen_schluessel != schluessel:",
-         "            if self._streifen is None:",
+         "        if self._streifen is None or self._streifen_schluessel != schluessel:",
+         "        if self._streifen is None:",
          "neuer Text: neu gezeichnet (kein veralteter Text)")
 
 # M11: kein Puffer -- jedes Bild neu (Wirkung gleich, aber teuer).
 mutation("ohne-puffer", "chimera/display/statusline.py",
-         "            if self._streifen is None or self._streifen_schluessel != schluessel:",
-         "            if True:",
+         "        if self._streifen is None or self._streifen_schluessel != schluessel:",
+         "        if True:",
          "gleicher Text: Streifen wiederverwendet (kein Neuzeichnen)")
 
 print()

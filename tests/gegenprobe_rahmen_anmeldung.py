@@ -48,9 +48,17 @@ def lauf(wurzel: Path) -> int:
     return p.returncode
 
 def kopiere(ziel: Path) -> None:
-    datei = ziel / RAHMEN
-    datei.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / RAHMEN, datei)
+    # Der Test liest seit dem 30.11. NICHT nur rahmen.html: er prueft auch,
+    # dass das Gateway die Route kennt (web.rs). Die Gegenprobe kopierte nur
+    # die Vorlage -- deshalb war schon der Grundlauf rot und sie bewies nichts.
+    # Kopiert wird, was der Test liest, nicht was die Gegenprobe braucht.
+    for rel in (RAHMEN, "rust/crates/gateway/src/web.rs"):
+        quelle = ROOT / rel
+        if not quelle.is_file():
+            continue
+        datei = ziel / rel
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(quelle, datei)
 
 def main() -> int:
     print("== Grundlauf (unverändert, muss grün sein)")
