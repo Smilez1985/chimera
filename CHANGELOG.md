@@ -870,6 +870,14 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Eine geänderte Testdatei wählt sich jetzt selbst aus** (30.11.2026, beim
+  Nachprüfen der Gegenproben-Reparatur gefunden). Die Auswahl kannte nur die
+  *Ziele* eines Tests, nicht den Test selbst: wer eine Gegenprobe reparierte,
+  sah sie in der CI **nicht** laufen (gemessen: 0 von 198 ausgewählt). Genau
+  der Fall „reparierte Gegenprobe, lief sie auch?" — die Antwort war nein.
+  Behoben in `tools/testauswahl.py`; `test_testauswahl.py` prüft es (12 ok),
+  `gegenprobe_testauswahl.py` fällt ohne die Zeile (5/5 rot).
+
 - **Neun Gegenproben repariert — sie beweisen wieder etwas** (30.11.2026).
   Alle neun meldeten ihren Befund nicht mehr, weil der Code sich bewegt hatte:
   Anker weg (Einrückung, zweite Bedingung, umbenannte Datei), Prüfpunkt
