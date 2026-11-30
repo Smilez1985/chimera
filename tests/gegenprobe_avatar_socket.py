@@ -28,8 +28,11 @@ TEST = HIER / "test_avatar_socket.py"
 MUTATIONEN = [
     ("dienst-kennt-avatar_lesen-nicht",
      "src/chimera/sitzung_socket.py",
+     # Einrueckung der Fortsetzungszeile 30.11.2026 nachgezogen (sie stand
+     # auf 28 Leerzeichen, jetzt 32) -- eine Gegenprobe, die ihre Stelle
+     # nicht mehr findet, meldet "Stelle nicht gefunden" und beweist nichts.
      'elif op in ("avatar_lesen", "avatar_setzen", "ausdruecke",\n'
-     '                            "vorschau"):',
+     '                                "vorschau"):',
      'elif op in ("avatar_setzen", "ausdruecke", "vorschau"):'),
     ("bruecke-nicht-durchgereicht",
      "src/chimera/sitzung_socket.py",
@@ -53,9 +56,9 @@ def kopiere(ziel: Path) -> None:
     """
     if (ROOT / "src").exists():
         shutil.copytree(ROOT / "src", ziel / "src")
-    web = ROOT / "rust" / "crates" / "tor" / "src" / "web.rs"
+    web = ROOT / "rust" / "crates" / "gateway" / "src" / "web.rs"
     if web.is_file():
-        ziel_web = ziel / "rust" / "crates" / "tor" / "src" / "web.rs"
+        ziel_web = ziel / "rust" / "crates" / "gateway" / "src" / "web.rs"
         ziel_web.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(web, ziel_web)
 
