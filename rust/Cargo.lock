@@ -45,16 +45,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "chimera-sohelper"
-version = "0.0.0"
-dependencies = [
- "gemein",
- "libc",
- "serde_json",
-]
-
-[[package]]
-name = "chimera-tor"
+name = "chimera-gateway"
 version = "0.0.0"
 dependencies = [
  "gemein",
@@ -63,6 +54,15 @@ dependencies = [
  "serde_json",
  "tiny_http",
  "ureq",
+]
+
+[[package]]
+name = "chimera-sohelper"
+version = "0.0.0"
+dependencies = [
+ "gemein",
+ "libc",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,7 +1,7 @@
 # Messung 2026-11-14 01:40 — Einrichtungsbetrieb am Gerät (Stand `102a65a`)
 
 **Gerät:** chimera-pi (Heimnetz, Adresse im Journal), Binary `45917dd1df91` = Commit
-`102a65a`. `chimera-tor` `active`, zuletzt gestartet 01:21:54 nach dem
+`102a65a`. `chimera-gateway` `active`, zuletzt gestartet 01:21:54 nach dem
 Neustart durch `web-passwort` bzw. Installer.
 
 ## Befund

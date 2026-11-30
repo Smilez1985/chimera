@@ -1,7 +1,7 @@
 """Anbieter hinter dem Gateway (DESIGN Regel 5n).
 
 Der Dienst hat kein Netz und keine Schluessel. Er schickt eine JSON-Zeile
-an ``/run/chimera/tor.sock`` und bekommt eine zurueck (Protokoll:
+an ``/run/chimera/gateway.sock`` und bekommt eine zurueck (Protokoll:
 ``rust/crates/gemein``, ``zeile``). Das Gateway ruft den Anbieter an.
 
 Dieser Connector heisst weiter ``ollama``: Ketten, Anzeige und Zuordnung
@@ -20,7 +20,7 @@ import time
 
 from .base import Access, Connector, CostClass, LLMError, Unavailable
 
-SOCKET = "/run/chimera/tor.sock"
+SOCKET = "/run/chimera/gateway.sock"
 
 #: Eine Antwortzeile darf so gross sein wie die Obergrenze im Gateway.
 MAX_ZEILE = 4 * 1024 * 1024
@@ -31,7 +31,7 @@ WARTEN_KURZ = 10.0
 
 
 def socket_pfad() -> str:
-    return os.environ.get("CHIMERA_TOR_SOCKET", SOCKET)
+    return os.environ.get("CHIMERA_GATEWAY_SOCKET", SOCKET)
 
 
 def anfragen(anfrage: dict, *, warten: float = WARTEN_KURZ,

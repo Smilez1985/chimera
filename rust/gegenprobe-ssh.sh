@@ -5,7 +5,7 @@
 # Aufruf: sh gegenprobe-ssh.sh   (Ergebnis: "0 gruen" ist gut)
 . "$HOME/.cargo/env"
 cd "$(dirname "$0")" || exit 2
-F=crates/tor/src/ssh.rs
+F=crates/gateway/src/ssh.rs
 cp "$F" /tmp/gp-ssh.orig
 gruen=0
 zurueck() { cp /tmp/gp-ssh.orig "$F"; }
@@ -19,7 +19,7 @@ assert s.count(a) >= 1, "Muster fehlt: " + a
 open(f, "w").write(s.replace(a, b, 1))
 EOF
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor 'ssh::' >/tmp/gp-ssh-intern.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway 'ssh::' >/tmp/gp-ssh-intern.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else
@@ -170,7 +170,7 @@ mut aufnahme-nimmt-vorschlag \
 	'    Ok(e.clone())'
 
 # --- die Geheim-Ablage (Aufnahme) ----------------------------------------
-F3=crates/tor/src/geheim.rs
+F3=crates/gateway/src/geheim.rs
 cp "$F3" /tmp/gp-ssh3.orig
 zurueck3() { cp /tmp/gp-ssh3.orig "$F3"; }
 mut3() { # name, suchen, ersetzen
@@ -183,7 +183,7 @@ assert s.count(a) >= 1, "Muster fehlt: " + a
 open(f, "w").write(s.replace(a, b, 1))
 EOF3
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor 'geheim::' >/tmp/gp-ssh3-intern.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway 'geheim::' >/tmp/gp-ssh3-intern.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else

@@ -51,7 +51,7 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 - **`geraeteaustausch` 1.19.25 aus der Ablage holen**, sobald s25 veröffentlicht
   (Sommer 02:45/12:00, Altlasten ersetzen, Retry mit Erfolgskontrolle,
   `pause.py wecker`). Hier läuft 1.19.19; die Nacht hat damit getragen.
-- **Sicherung sieht die tmpfs nicht** (gemessen 27.11. 00:28): `chimera-tor`
+- **Sicherung sieht die tmpfs nicht** (gemessen 27.11. 00:28): `chimera-gateway`
   läuft mit `PrivateTmp=yes` — im Namensraum des Dienstes ist `/tmp` **leer**
   (0 Einträge), während es als root 7 Dateien enthält. `/run` dagegen ist
   geteilt (275 reguläre Dateien sichtbar, u. a. `chimera/anzeige.env`).
@@ -76,7 +76,7 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 - **RAM-Wächter, eingreifender Teil** (DESIGN, Regel „Speicherwacht"): den
   größten Verbraucher benennen (RSS, Startbefehl), Vorschlag pausieren
   (SIGSTOP) oder beenden, **nur nach Freigabe**; ausgenommen PID 1,
-  `chimera.service`, `chimera-tor.service`, `systemd-*`; Warnton, LED rot;
+  `chimera.service`, `chimera-gateway.service`, `systemd-*`; Warnton, LED rot;
   **vor OOM** geordnet neu starten (tmpfs-Inhalte und Protokolle sichern,
   `sync`, `reboot`), wenn niemand reagiert; alles protokollieren. Mojo
   liefert den Befund (`mojo.rs:913`).
@@ -253,7 +253,7 @@ nachgesehen; was schon da ist, steht dabei, damit niemand doppelt baut.
 festes Repository (`449f75c`), Reiter „Wahl" → „Modelle" mit Kette anlegen
 und Suchquellen (`fa30908`), RAM-Angabe mit und ohne RAM-Disk getrennt
 (`1598102`). Offen sind die drei Punkte unten — **zwei davon hängen an
-derselben Frage**: das Gateway läuft als `chimera-tor` mit
+derselben Frage**: das Gateway läuft als `chimera-gateway` mit
 `NoNewPrivileges=yes` und `ProtectSystem=strict`, auf dem Gerät gibt es
 weder polkit noch eine sudoers-Regel. Ein Dienst-Neustart und
 `tailscale up --authkey` brauchen aber **root**. Ohne eine Brücke (Vorschlag:
@@ -285,7 +285,7 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
 - [ ] **Transportschicht** — **Strom-Merkmal und stdio gebaut**
       (`Strom`, `Stdio`, `bedienen`; fünf Tests mit In-Memory-Strömen, unter
       anderem: eine kaputte Zeile beendet die Sitzung nicht). **Offen:** der
-      Vermittler `chimera-tor --acp-stdio` (der Prozess, den eine IDE startet),
+      Vermittler `chimera-gateway --acp-stdio` (der Prozess, den eine IDE startet),
       der Unix-Socket am Gateway und der gemeinsame Kern-Test über **alle**
       Transporte.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
@@ -671,7 +671,7 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
       **Am chimera-pi gemessen (`a2a7189`):** `chimera.service` traegt
       `IPAddressDeny=::/0 0.0.0.0/0`; sie laedt nur `dienst.env` und
       `anzeige.env`, nicht mehr die `.env`; die `.env` gehoert
-      `root:chimera-tor` (640); in der Umgebung des Dienstes stehen keine
+      `root:chimera-gateway` (640); in der Umgebung des Dienstes stehen keine
       Schluesselnamen mehr (`ANTHROPIC_*`, `CHIMERA_TELEGRAM_*`,
       `OLLAMA_API_BASE` sind weg); der Unix-Socket zum Gateway antwortet
       (`status`); der Dienst haelt keine TCP-Sockets; 12 Module ohne Fehler,
@@ -805,7 +805,7 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
       `urllib` und `discover()` fallen weg, der Transport ist der Socket.
       Reihenfolge siehe „Sperre fuer den Agent-Dienst“.
 - [ ] **Schritt 55 — gebaut** (smilez, 10.11.; DESIGN Regel 14): Das Binary
-      liegt in `gateway/` im Repo (`chimera-tor-aarch64`, daneben `.sha256`
+      liegt in `gateway/` im Repo (`chimera-gateway-aarch64`, daneben `.sha256`
       und `.stand`); Schritt 55 nimmt es aus dem Startbaum, prüft Prüfsumme,
       Architektur, Laufprobe und Version und legt es ab. Kein Netz, kein
       Commit, kein Prerelease. Ist `rust/` neuer als das Binary, wird das
@@ -872,7 +872,7 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
 - [ ] HTTPS als Opt-in: Reverse-Proxy dokumentieren, selbstsigniertes
       Zertifikat für alle ohne Proxy.
 - [ ] Rückbau-Gegenstücke (10l) und `migrate_from()` (`.env` von
-      root:chimera auf root:chimera-tor).
+      root:chimera auf root:chimera-gateway).
 - [ ] **Telegram: Aufgaben teilen.** Das Gateway holt schon selbst ab
       (`telegram.rs`: Abholen, Positivliste, Weitergabe an die Sitzung),
       `bot/telegram.py` holt ebenfalls selbst ab (`getUpdates` über
@@ -887,7 +887,7 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
 Recherche: `docs/research/MOJO.md`. Rust im Gateway (Regel 14), Installer
 daneben. Jede Stufe für sich lauffähig, am Pi mit einer echten Störung belegt.
 
-- [ ] **`chimera-tor --mojo [--miracle] [--json]`:** Befund, Schwere, Stufe,
+- [ ] **`chimera-gateway --mojo [--miracle] [--json]`:** Befund, Schwere, Stufe,
       `impl Pruefung` plus Zeile in `pruefungen()`, Nachprüfung nach jeder
       Reparatur, `unreparierbar` bei wiederkehrendem Code, Sperre gegen zwei
       gleichzeitige Reparaturen, Schwärzung der Ausgabe, Befunddatei
@@ -896,7 +896,7 @@ daneben. Jede Stufe für sich lauffähig, am Pi mit einer echten Störung belegt
       nachziehen“), Hardware-Erkennung, Protokoll auf der Karte, Speicher,
       Anbieter (Gateway, Ollama erreichbar, Modell gewählt).
 - [ ] **Meldeunit und Zeitgeber:** `chimera-mojo@.service` per `OnFailure=`
-      an `chimera`, `chimera-tor`, `chimera-hardware` (trennt Zwischenfehler
+      an `chimera`, `chimera-gateway`, `chimera-hardware` (trennt Zwischenfehler
       von der Aufgabe), `chimera-mojo.timer` (Boot, stündlich).
 - [ ] **Laut:** Journal `<3>`, Zeile auf der Karte, LED und Statuszeile (die
       LED-Schnittstelle liegt heute im Dienst; fällt der Dienst aus, muss die

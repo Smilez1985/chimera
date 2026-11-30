@@ -85,7 +85,7 @@ Type=simple
 User=$CHIMERA_SOHELPER_NUTZER
 Group=$CHIMERA_SOHELPER_NUTZER
 # Die Gruppe des Gateways, sonst kommt er nicht an dessen Socket (0660
-# chimera-tor:chimera). Er fragt dort vor jeder Ausfuehrung die Freigabe --
+# chimera-gateway:chimera). Er fragt dort vor jeder Ausfuehrung die Freigabe --
 # lesen darf er den Zustand trotzdem nicht (InaccessiblePaths unten).
 SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 # Kein Netz -- die eigentliche Sperre (Regel 5n). Die Regeln im Programm
@@ -169,7 +169,7 @@ SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 IPAddressDeny=any
 # Die Schluessel des Sicherheitshelfers gehen ihn nichts an.
 InaccessiblePaths=$CHIMERA_CONFIG $CHIMERA_SOHELPER_ARBEIT
-ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --tor /run/chimera/tor.sock --rolle run
+ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --tor /run/chimera/gateway.sock --rolle run
 Restart=on-failure
 RestartSec=5
 RestartPreventExitStatus=2

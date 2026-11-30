@@ -5,7 +5,7 @@
 cd "$(dirname "$0")" || exit 2
 gruen=0
 mut() { # name, suchen, ersetzen
-  f="crates/tor/src/mojo.rs"
+  f="crates/gateway/src/mojo.rs"
   cp "$f" /tmp/gpm-orig.rs
   python3 - "$f" "$2" "$3" <<'EOF'
 import sys
@@ -18,7 +18,7 @@ EOF
   if [ $? -ne 0 ]; then
     echo "MUSTER FEHLT: $1"; gruen=$((gruen+1)); cp /tmp/gpm-orig.rs "$f"; return
   fi
-  if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor mojo:: >/tmp/gpm.log 2>&1; then
+  if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway mojo:: >/tmp/gpm.log 2>&1; then
     echo "GRUEN (schlecht): $1"; gruen=$((gruen+1))
   else
     echo "rot (gut): $1"
@@ -171,5 +171,5 @@ mut requirements-unlesbar 'None => Ursache {
             text: format!("Das Python-Paket fuer'
 # 57. Fehlender Protokollpfad wird verschwiegen
 mut protokollpfad-still 'if self.pfade.len() < 2 {' 'if false {'
-cp /tmp/gpm-orig.rs crates/tor/src/mojo.rs 2>/dev/null
+cp /tmp/gpm-orig.rs crates/gateway/src/mojo.rs 2>/dev/null
 echo "== $gruen gruen =="

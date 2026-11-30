@@ -6,9 +6,9 @@
 # Repo (`gateway/`, smilez 10.11.2026; `sohelper/`, 11.11.2026) und kommen mit
 # jedem Release neu; dieser Schritt holt nichts nach und braucht kein Netz.
 #
-# Quelle: <Startbaum>/gateway/chimera-tor-aarch64
-#           daneben: chimera-tor-aarch64.sha256   Pruefsumme (CI)
-#           daneben: chimera-tor-aarch64.stand    "<commit> <hash> <version>"
+# Quelle: <Startbaum>/gateway/chimera-gateway-aarch64
+#           daneben: chimera-gateway-aarch64.sha256   Pruefsumme (CI)
+#           daneben: chimera-gateway-aarch64.stand    "<commit> <hash> <version>"
 #         <Startbaum>/sohelper/chimera-sohelper-aarch64 (.sha256 daneben)
 #
 # Geprueft wird je Binary: vorhanden und nicht leer, Pruefsumme, Architektur,
@@ -21,7 +21,7 @@
 # Fassungen ist das der Normalfall (smilez, 10.11.2026).
 #
 # Was dieser Schritt hinterlaesst:
-#   /opt/chimera/bin/chimera-tor          root, 755 (Manifest: datei, Summe)
+#   /opt/chimera/bin/chimera-gateway          root, 755 (Manifest: datei, Summe)
 #   /opt/chimera/bin/chimera-sohelper     root, 755 (Manifest: datei, Summe)
 #   /opt/chimera/bin                      nur wenn er es anlegte (verzeich)
 #   state/rust-stand                      <commit> <hash> <version> (Gateway)
@@ -51,7 +51,7 @@ CHIMERA_STEP="55-rust"; export CHIMERA_STEP
 [ -n "${CHIMERA_LOGFILE:-}" ] || log_open "rust" || \
 	warn "Kein Protokoll moeglich -- Lauf wird nicht festgehalten."
 
-log "Rust-Binaries (chimera-tor, chimera-sohelper, chimera-fdpass)"
+log "Rust-Binaries (chimera-gateway, chimera-sohelper, chimera-fdpass)"
 
 # Der Startbaum: der Baum, aus dem dieser Schritt laeuft (nach dem Neustart
 # aus I8 ist das source/). Dort liegt gateway/ neben installer/.

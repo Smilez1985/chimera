@@ -2,9 +2,9 @@
 # Gegenstueck zu installer/steps/99-gateway.sh (Architekturregel 10l).
 #
 # Was Schritt 99 hinterlaesst, steht im Manifest (Modul 99-gateway):
-#   dienst  chimera-tor.socket (aktiviert)
-#   datei   /etc/systemd/system/chimera-tor.{socket,service}
-#   nutzer  chimera-tor (neu | vorher_da)
+#   dienst  chimera-gateway.socket (aktiviert)
+#   datei   /etc/systemd/system/chimera-gateway.{socket,service}
+#   nutzer  chimera-gateway (neu | vorher_da)
 # Ein Nutzer mit `vorher_da` bleibt. Die Logik steht in
 # installer/lib/gateway.sh (gateway_rueckbau).
 #

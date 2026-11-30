@@ -3,7 +3,7 @@
 DESIGN, Regel „Anzeigespiegel". Geprüft wird die **echte** Schreibseite
 (`src/chimera/display/spiegel.py`) und ihre Verdrahtung im Renderer — nicht
 eine nachgebaute Formel. Die Gegenseite (Rust) hat ihre eigenen Tests in
-`rust/crates/tor/src/anzeige.rs`, die Browser-Rechnung in
+`rust/crates/gateway/src/anzeige.rs`, die Browser-Rechnung in
 `tests/js/anzeige_bild.mjs`.
 
 Der Baum kommt aus `CHIMERA_SRC`, damit die Gegenprobe eine verfälschte Kopie

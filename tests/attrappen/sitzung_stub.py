@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sitzungs-Attrappe fuer Browser-Tests der Chimera-Oberflaeche.
 
-Spricht das Protokoll aus rust/crates/tor/src/sitzung.rs auf einem
+Spricht das Protokoll aus rust/crates/gateway/src/sitzung.rs auf einem
 Unix-Socket:
 
   {"op":"anmelden","seit":N}              -> {"ok":true,"nr":M}, dann {"ereignis":{..}}

@@ -6,7 +6,7 @@
 //! muss er von Hand dorthin bringen — per `ssh`, `sed` oder Editor. Das ist
 //! genau die Hürde, an der eine Einrichtung scheitert oder der Token in
 //! einer Klartextdatei liegen bleibt, die jeder Dienst liest. Die Ablage
-//! gehört `chimera-tor` mit 0600, ist für den Agenten unlesbar (`config/`
+//! gehört `chimera-gateway` mit 0600, ist für den Agenten unlesbar (`config/`
 //! steht in `InaccessiblePaths`), und der **Wert geht nie zurück** an eine
 //! Oberfläche — nur „gesetzt: ja/nein" und der Bot-Name.
 //!
@@ -87,7 +87,7 @@ pub fn schreiben(p: &Pfade, e: &Einstellung) -> Result<(), String> {
     let ziel = datei(p);
     atomar_schreiben(&ziel, text.as_bytes(), 0o600)
         .map_err(|x| format!("nicht gespeichert: {x}"))?;
-    // Der Ordner gehört `chimera-tor`; als root geschrieben wäre die Datei
+    // Der Ordner gehört `chimera-gateway`; als root geschrieben wäre die Datei
     // für den Dienst unlesbar (Lehre vom 13.11., siehe `geheim.rs`).
     eigentuemer_des_ordners_uebernehmen(&ziel);
     Ok(())

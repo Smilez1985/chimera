@@ -5,7 +5,7 @@
 cd "$(dirname "$0")" || exit 2
 gruen=0
 mut() { # name, datei, suchen, ersetzen, testfilter
-  f="crates/tor/src/$2"
+  f="crates/gateway/src/$2"
   cp "$f" /tmp/gp-orig.rs
   python3 - "$f" "$3" "$4" <<'EOF'
 import sys
@@ -18,7 +18,7 @@ EOF
   if [ $? -ne 0 ]; then
     echo "MUSTER FEHLT: $1"; gruen=$((gruen+1)); cp /tmp/gp-orig.rs "$f"; return
   fi
-  if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor "$5" >/tmp/gp-anb.log 2>&1; then
+  if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway "$5" >/tmp/gp-anb.log 2>&1; then
     echo "GRUEN (schlecht): $1"; gruen=$((gruen+1))
   else
     echo "rot (gut): $1"

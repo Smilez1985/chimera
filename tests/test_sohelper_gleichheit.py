@@ -116,7 +116,7 @@ class Ausfuehrer:
         # das Gateway (12.11.). Für den Regeln-Vergleich antwortet hier eine
         # Attrappe mit "erlaubt": Gemessen werden die harten Regeln, nicht
         # die Freigabe -- die hat ihre eigenen Tests.
-        self.tor = self.dir / "tor.sock"
+        self.tor = self.dir / "gateway.sock"
         self._tor = _gateway_attrappe(self.tor)
         self.proc = subprocess.Popen(
             [str(prog), "--socket", str(self.socket), "--arbeit", str(self.arbeit),

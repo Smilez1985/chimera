@@ -156,10 +156,10 @@ installer() {
 SRC="$R/opt/chimera/source"
 
 # --- 1. Erster Lauf: Dienste laufen, das Gesicht muss erscheinen ----------
-printf 'chimera.service\nchimera-mojo.timer\nchimera-tor.socket\nchimera-sitzung.socket\nchimera-tor.service\n' \
+printf 'chimera.service\nchimera-mojo.timer\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-gateway.service\n' \
 	>"$ZUSTAND"
 installer
-hat "Erstlauf: Dienste angehalten (chimera-tor.service)" "$SPUR" "stop chimera-tor.service"
+hat "Erstlauf: Dienste angehalten (chimera-gateway.service)" "$SPUR" "stop chimera-gateway.service"
 hat "Erstlauf: Dienste angehalten (chimera.service)" "$SPUR" "stop chimera.service"
 hat "Erstlauf: Gesicht UPDATE geschickt" "$GESICHTER" '"name": "UPDATE"'
 hat "Erstlauf: Gesicht gemeldet" "$W/aus" "Gesicht UPDATE gesetzt"
@@ -170,11 +170,11 @@ hat "Erstlauf: Schritt lief" "$SPUR" "schritt gelaufen"
 # Genau die Lage vom 13.11.: Quelle liegt schon in source/, es aendert sich
 # nichts. Frueher endete das mit "Kein neuer Stand ... nichts wird angefasst".
 : >"$GESICHTER"
-printf 'chimera.service\nchimera-mojo.timer\nchimera-tor.socket\nchimera-sitzung.socket\nchimera-tor.service\n' \
+printf 'chimera.service\nchimera-mojo.timer\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-gateway.service\n' \
 	>"$ZUSTAND"
 installer
 hatnicht "Zweitlauf: keine Ausrede 'Kein neuer Stand'" "$W/aus" "Kein neuer Stand"
-hat "Zweitlauf: Dienste trotzdem angehalten" "$SPUR" "stop chimera-tor.service"
+hat "Zweitlauf: Dienste trotzdem angehalten" "$SPUR" "stop chimera-gateway.service"
 hat "Zweitlauf: Gesicht UPDATE geschickt" "$GESICHTER" '"name": "UPDATE"'
 hat "Zweitlauf: Gesicht gemeldet" "$W/aus" "Gesicht UPDATE gesetzt"
 hat "Zweitlauf: Dienste wieder gestartet" "$SPUR" "start chimera.service"
@@ -182,7 +182,7 @@ hat "Zweitlauf: Dienste wieder gestartet" "$SPUR" "start chimera.service"
 # --- 3. Dieselbe Lage, aber direkt aus source/ gestartet -----------------
 # Das ist der Weg, den ich am 13.11. genommen habe: Startbaum == source.
 : >"$GESICHTER"
-printf 'chimera.service\nchimera-tor.socket\nchimera-sitzung.socket\nchimera-tor.service\n' >"$ZUSTAND"
+printf 'chimera.service\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-gateway.service\n' >"$ZUSTAND"
 : >"$SPUR"
 set +e
 PATH="$W/bin:$PATH" CHIMERA_ROOT="$R" CHIMERA_LOG_DIR="$W/logs" \

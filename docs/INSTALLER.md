@@ -479,23 +479,23 @@ Gemessen am chimera-pi: `rechts` mit dem Grund „links: klirrt“ (Oberwellen
 links +2 bis −3 dB, rechts −23 bis −47 dB). Ein zweiter Lauf misst nicht
 neu, und `arecord -D chimera_mikro` nimmt auf.
 
-### Modul 55 — Rust-Binaries (`chimera-tor`, `chimera-sohelper`)
+### Modul 55 — Rust-Binaries (`chimera-gateway`, `chimera-sohelper`)
 
 Nimmt **beide** Binaries aus dem Startbaum (DESIGN Regel 14) und legt sie
-nach `/opt/chimera/bin/` (root, 755): `chimera-tor` und, seit 11.11.2026,
+nach `/opt/chimera/bin/` (root, 755): `chimera-gateway` und, seit 11.11.2026,
 `chimera-sohelper` aus `sohelper/`. Er startet nichts und braucht **kein
 Netz**: Die Binaries liegen mit im Repo. Die Prüfung steht einmal in
 `installer/lib/binary.sh` — Schritt 99-sohelper nimmt dieselbe, damit es
 keine zweite, leiser prüfende Fassung gibt (Regel 10g). Fehlt eines der
 beiden, ist das ein Befund (rc 1); das andere wird trotzdem abgelegt.
 
-- **Quelle:** `<Startbaum>/gateway/chimera-tor-aarch64`, daneben
-  `chimera-tor-aarch64.sha256` (Prüfsumme) und
-  `chimera-tor-aarch64.stand` (`<commit> <hash des rust/-Baums> <version>`).
+- **Quelle:** `<Startbaum>/gateway/chimera-gateway-aarch64`, daneben
+  `chimera-gateway-aarch64.sha256` (Prüfsumme) und
+  `chimera-gateway-aarch64.stand` (`<commit> <hash des rust/-Baums> <version>`).
   Der Startbaum ist der Baum, aus dem der Schritt läuft — nach dem Neustart
   aus `source/` also `source/`. Ein Zip bringt `gateway/` mit.
 - **Prüfung:** Prüfsumme gegen die `.sha256`-Datei (fehlt sie, ist das ein
-  benannter Abbruch), dann die Laufprobe: `--version` muss `chimera-tor
+  benannter Abbruch), dann die Laufprobe: `--version` muss `chimera-gateway
   <VERSION der Quelle>` melden. Was nie gestartet wurde, ist eine
   Behauptung (Regel 14).
 - **Hinweis, kein Befund:** Ist der `rust/`-Baum im Startbaum neuer als
@@ -519,21 +519,21 @@ beiden, ist das ein Befund (rc 1); das andere wird trotzdem abgelegt.
 
 ### Modul 99 — Gateway (Nutzer, Socket, Dienst)
 
-Richtet `chimera-tor` als Dienst ein (DESIGN Regel 5n). Läuft **nach** 98,
+Richtet `chimera-gateway` als Dienst ein (DESIGN Regel 5n). Läuft **nach** 98,
 weil der Socket der Gruppe des Agent-Dienstes gehört. Die Logik steht in
 `lib/gateway.sh`, der Schritt ruft nur auf.
 
-- **Nutzer:** `chimera-tor`, Systemnutzer ohne Home und ohne Anmeldung.
+- **Nutzer:** `chimera-gateway`, Systemnutzer ohne Home und ohne Anmeldung.
   Gab es ihn schon, wird er übernommen (`vorher_da`) und beim Rückbau nie
   entfernt.
-- **Socket-Aktivierung:** `chimera-tor.socket` hält
-  `/run/chimera/tor.sock` (Besitzer `chimera-tor`, Gruppe `chimera`,
+- **Socket-Aktivierung:** `chimera-gateway.socket` hält
+  `/run/chimera/gateway.sock` (Besitzer `chimera-gateway`, Gruppe `chimera`,
   Modus 0660, `RemoveOnStop`). Das Gateway startet beim ersten Aufruf; stürzt es ab, wartet der Aufrufer.
-- **Dienst:** `chimera-tor.service` mit `MemoryMax=10M`,
+- **Dienst:** `chimera-gateway.service` mit `MemoryMax=10M`,
   `RestartPreventExitStatus=2`, `StartLimit*` in `[Unit]` und gehärteter
   Umgebung. Der Agent-Dienst (`chimera.service`) hängt **nicht** per
   `Requires=` daran und wird von diesem Schritt nicht angefasst.
-- **Nachweis am Ergebnis:** ein echter Aufruf (`chimera-tor --ping`
+- **Nachweis am Ergebnis:** ein echter Aufruf (`chimera-gateway --ping`
   am Socket), danach `is-active` und `NRestarts=0`. Antwortet es nicht, ist
   das rc 1 und kein Erfolg.
 - **Ohne Binary** (Schritt 55 fand keins): rc 1, nichts wird eingerichtet.
@@ -861,9 +861,9 @@ Zeile nicht belegen kann, hat eine Änderung gebaut, die niemand installiert.
 | 40 Anzeige/Ton | Busse, Overlays, Hersteller-Tonmodul, `/etc/asound.conf`, `config.txt` (mit Sicherung) | Anzeige, Ton |
 | 46 Mikrofon | Aufnahmepegel messen, ALSA-Karte | Mikrofon |
 | 50 Python | venv, Abhängigkeiten, **und den Code nach `/opt/chimera/productive/code`** (Prüfsumme gegen `source/`) | Python-Umgebung, **alle Code-Änderungen** |
-| 55 Rust | `chimera-tor` nach `/opt/chimera/bin`, aus `gateway/` im Startbaum | Gateway, Mojo |
+| 55 Rust | `chimera-gateway` nach `/opt/chimera/bin`, aus `gateway/` im Startbaum | Gateway, Mojo |
 | 98 Dienst | `chimera.service` (+ Drop-in), `chimera-sitzung.socket`, `chimera-hardware.service`, `chimera-logabgleich.service`/`.timer`, Dienstnutzer, `/etc/chimera/.env` | Dienst, Statuszeile, Hardware-Abgleich |
-| 99 Gateway | Nutzer `chimera-tor`, `chimera-tor.socket`/`.service`, `chimera-sitzung.socket`-Rechte | Gateway |
+| 99 Gateway | Nutzer `chimera-gateway`, `chimera-gateway.socket`/`.service`, `chimera-sitzung.socket`-Rechte | Gateway |
 
 ### Warum das so streng ist — der Vorfall vom 4.11.2026
 

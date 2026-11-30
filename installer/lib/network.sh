@@ -263,7 +263,7 @@ wlan_neu_starten() {
 }
 
 mojo_netz_reparieren() {
-	_mo_bin="${CHIMERA_OPT:-/opt/chimera}/bin/chimera-tor"
+	_mo_bin="${CHIMERA_OPT:-/opt/chimera}/bin/chimera-gateway"
 	if [ ! -x "$_mo_bin" ]; then
 		warn "Mojo nicht vorhanden ($_mo_bin) -- Netz wird nicht repariert."
 		return 1

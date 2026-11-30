@@ -3,10 +3,10 @@
 #
 # Geprueft wird die echte Bibliothek (Regel 9), in einer erfundenen Wurzel.
 # `systemctl`, `useradd`, `userdel`, `getent`, `id` und `sleep` stehen als
-# SHELL-FUNKTIONEN bereit (wie in test-service.sh). Das Binary chimera-tor
+# SHELL-FUNKTIONEN bereit (wie in test-service.sh). Das Binary chimera-gateway
 # ist eine Attrappe, die ihre Argumente festhaelt und einen vorgegebenen
 # Exitcode liefert -- ob das ECHTE Binary am Socket antwortet, prueft der
-# Geraetetest und der Rust-Test (rust/crates/tor), nicht dieser.
+# Geraetetest und der Rust-Test (rust/crates/gateway), nicht dieser.
 #
 # CHIMERA_GATEWAY_LIB ueberstimmt die Bibliothek -- damit faehrt
 # counter-check-gateway.sh denselben Test gegen verfaelschte Fassungen.
@@ -57,7 +57,7 @@ feld() {
 	printf '0\n' >"$F/nrestarts"
 	printf '0\n' >"$F/ping-rc"
 	# Attrappe fuer das Binary: Argumente festhalten, Exitcode aus Datei.
-	cat >"$R/opt/chimera/bin/chimera-tor" <<EOF
+	cat >"$R/opt/chimera/bin/chimera-gateway" <<EOF
 #!/bin/sh
 if [ "\${1:-}" = --passwort-hash ]; then
 	read -r pw; printf 'pw=%s\nargs=%s\n' "\$pw" "\$*" >>"$F/pw-spur"
@@ -68,7 +68,7 @@ fi
 printf '%s\n' "\$*" >>"$F/ping-spur"
 exit "\$(cat "$F/ping-rc")"
 EOF
-	chmod 755 "$R/opt/chimera/bin/chimera-tor"
+	chmod 755 "$R/opt/chimera/bin/chimera-gateway"
 }
 
 lauf() {
@@ -119,17 +119,17 @@ lauf() {
 	)
 }
 
-SOCK=etc/systemd/system/chimera-tor.socket
-DIENST=etc/systemd/system/chimera-tor.service
+SOCK=etc/systemd/system/chimera-gateway.socket
+DIENST=etc/systemd/system/chimera-gateway.service
 
 # --- 1. Erstlauf ----------------------------------------------------------
 feld erst
 lauf gateway_einrichten
 check "Erstlauf rc 0" "$(cat "$F/rc")" 0
 hat "Systemnutzer ohne Home angelegt" "$F/spur" "useradd --system --user-group --no-create-home"
-hat "Nutzer im Manifest als neu" "$R/opt/chimera/state/manifest.tsv" "nutzer	chimera-tor	neu"
-hat "Socket-Aktivierung eingeschaltet" "$F/spur" "systemctl enable --now chimera-tor.socket"
-hat "Socket im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-tor.socket	aktiviert"
+hat "Nutzer im Manifest als neu" "$R/opt/chimera/state/manifest.tsv" "nutzer	chimera-gateway	neu"
+hat "Socket-Aktivierung eingeschaltet" "$F/spur" "systemctl enable --now chimera-gateway.socket"
+hat "Socket im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-gateway.socket	aktiviert"
 # Das Passwort-Skript muss beim Kunden ankommen -- sonst gibt es keinen Weg
 # zu einem neuen Web-Passwort (Hash ist nicht rueckrechenbar).
 if [ -x "$R/opt/chimera/bin/web-passwort" ]; then
@@ -161,8 +161,8 @@ esac
 
 # --- 2. Socket-Unit -------------------------------------------------------
 S="$R/$SOCK"
-hat "Socket: Pfad" "$S" "ListenStream=/run/chimera/tor.sock"
-hat "Socket: Besitzer chimera-tor" "$S" "SocketUser=chimera-tor"
+hat "Socket: Pfad" "$S" "ListenStream=/run/chimera/gateway.sock"
+hat "Socket: Besitzer chimera-gateway" "$S" "SocketUser=chimera-gateway"
 hat "Socket: Gruppe des Agent-Dienstes" "$S" "SocketGroup=chimera"
 hat "Socket: Modus 0660 (nicht fuer alle)" "$S" "SocketMode=0660"
 hat_nicht "Socket: kein offener Modus" "$S" "SocketMode=0666"
@@ -170,16 +170,16 @@ hat "Socket: Datei verschwindet beim Stoppen" "$S" "RemoveOnStop=yes"
 
 # --- 3. Dienst-Unit -------------------------------------------------------
 D="$R/$DIENST"
-hat "Dienst: eigener Nutzer" "$D" "User=chimera-tor"
+hat "Dienst: eigener Nutzer" "$D" "User=chimera-gateway"
 hat "Dienst: Gruppe fuer den Ausfuehrer-Socket" "$D" "SupplementaryGroups=chimera"
-hat "Dienst: Programm mit --dienst" "$D" "ExecStart=/opt/chimera/bin/chimera-tor --dienst"
+hat "Dienst: Programm mit --dienst" "$D" "ExecStart=/opt/chimera/bin/chimera-gateway --dienst"
 hat "Dienst: Umgebung aus der .env (Anbieteradressen)" "$D" "EnvironmentFile=-/opt/chimera/config/.env"
 hat "Dienst: kennt den Sitzungs-Socket (Telegram-Tuer, Regel 5s)" "$D" "Environment=CHIMERA_SITZUNG_SOCKET=/run/chimera/sitzung.sock"
 hat "Dienst: Speichergrenze (Regel 5n)" "$D" "MemoryMax=10M"
 hat "Dienst: Fehlkonfiguration ohne Neustartschleife" "$D" "RestartPreventExitStatus=2"
 _abschnitt="$(awk '/^\[/{s=$0} /^StartLimitBurst=/{print s}' "$D")"
 check "StartLimitBurst steht in [Unit]" "$_abschnitt" "[Unit]"
-hat "Dienst: haengt am Socket" "$D" "Requires=chimera-tor.socket"
+hat "Dienst: haengt am Socket" "$D" "Requires=chimera-gateway.socket"
 hat "Dienst: Wurzel read-only" "$D" "ProtectSystem=strict"
 # Regel 5n: der Agent-Dienst haengt NICHT per Requires= am Gateway -- und
 # Schritt 99 fasst seine Unit gar nicht an. Die Unit liegt VOR dem Lauf da;
@@ -202,17 +202,17 @@ SS="$R/etc/systemd/system/chimera-sitzung.socket"
 hat "Sitzungs-Socket: Pfad" "$SS" "ListenStream=/run/chimera/sitzung.sock"
 if grep -qxF "SocketUser=chimera" "$SS"; then ok "Sitzungs-Socket: gehoert dem Agent-Dienst"
 else bad "Sitzungs-Socket: gehoert dem Agent-Dienst -- Zeile SocketUser=chimera fehlt"; fi
-hat "Sitzungs-Socket: Gruppe des Gateways (einziger Client)" "$SS" "SocketGroup=chimera-tor"
+hat "Sitzungs-Socket: Gruppe des Gateways (einziger Client)" "$SS" "SocketGroup=chimera-gateway"
 hat "Sitzungs-Socket: Modus 0660" "$SS" "SocketMode=0660"
 hat_nicht "Sitzungs-Socket: nicht offen" "$SS" "SocketMode=0666"
 hat "Sitzungs-Socket: reicht an den Agent-Dienst weiter" "$SS" "Service=chimera.service"
 hat "Sitzungs-Socket: Datei verschwindet beim Stoppen" "$SS" "RemoveOnStop=yes"
 hat "Sitzungs-Socket: eingeschaltet" "$F/spur" "systemctl enable --now chimera-sitzung.socket"
 hat "Sitzungs-Socket im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-sitzung.socket	aktiviert"
-hat_nicht "Erstlauf startet den Gateway-Socket nicht zusaetzlich neu" "$F/spur" "restart chimera-tor.socket"
+hat_nicht "Erstlauf startet den Gateway-Socket nicht zusaetzlich neu" "$F/spur" "restart chimera-gateway.socket"
 
 # --- 4. Nachweis am Ergebnis ----------------------------------------------
-hat "Nachweis: echter Aufruf des Sockets" "$F/ping-spur" "--ping $R/run/chimera/tor.sock"
+hat "Nachweis: echter Aufruf des Sockets" "$F/ping-spur" "--ping $R/run/chimera/gateway.sock"
 feld stumm
 printf '1\n' >"$F/ping-rc"
 lauf gateway_einrichten
@@ -232,7 +232,7 @@ hat "Schleife benannt" "$F/aus" "Schleife"
 
 # --- 5. Voraussetzungen ---------------------------------------------------
 feld ohne-binary
-rm -f "$R/opt/chimera/bin/chimera-tor"
+rm -f "$R/opt/chimera/bin/chimera-gateway"
 lauf gateway_einrichten
 check "ohne Binary -> rc 1 (Befund)" "$(cat "$F/rc")" 1
 hat_nicht "ohne Binary: kein Nutzer angelegt" "$F/spur" "useradd"
@@ -253,22 +253,22 @@ hat_nicht "Zweitlauf legt keinen Nutzer neu an" "$F/spur" "useradd"
 hat_nicht "Zweitlauf schaltet nicht erneut ein" "$F/spur" "enable --now"
 hat_nicht "Zweitlauf startet den Socket nicht neu" "$F/spur" "restart"
 check "Manifest: Socket genau einmal" \
-	"$(grep -c 'dienst	chimera-tor.socket' "$R/opt/chimera/state/manifest.tsv")" 1
+	"$(grep -c 'dienst	chimera-gateway.socket' "$R/opt/chimera/state/manifest.tsv")" 1
 
 # --- 7. Neue Unit-Fassung -------------------------------------------------
 printf '# alte Fassung\n' >"$R/$SOCK"
 : >"$F/spur"
 lauf gateway_einrichten
 check "geaenderte Unit: rc 0" "$(cat "$F/rc")" 0
-hat "geaenderte Unit: Socket neu gestartet" "$F/spur" "systemctl restart chimera-tor.socket"
+hat "geaenderte Unit: Socket neu gestartet" "$F/spur" "systemctl restart chimera-gateway.socket"
 hat "geaenderte Unit: daemon-reload" "$F/spur" "systemctl daemon-reload"
 
 # --- 8. Nutzer gab es schon -----------------------------------------------
 feld vorhanden
-printf 'chimera-tor\n' >>"$F/nutzer"
+printf 'chimera-gateway\n' >>"$F/nutzer"
 lauf gateway_einrichten
 hat_nicht "vorhandener Nutzer wird nicht angelegt" "$F/spur" "useradd"
-hat "vorhandener Nutzer als vorher_da" "$R/opt/chimera/state/manifest.tsv" "nutzer	chimera-tor	vorher_da"
+hat "vorhandener Nutzer als vorher_da" "$R/opt/chimera/state/manifest.tsv" "nutzer	chimera-gateway	vorher_da"
 
 # --- 9. Trockenlauf -------------------------------------------------------
 feld trocken
@@ -283,17 +283,17 @@ lauf gateway_einrichten
 : >"$F/spur"
 lauf gateway_rueckbau
 check "Rueckbau rc 0" "$(cat "$F/rc")" 0
-hat "Rueckbau: Socket abgeschaltet" "$F/spur" "systemctl disable --now chimera-tor.socket"
+hat "Rueckbau: Socket abgeschaltet" "$F/spur" "systemctl disable --now chimera-gateway.socket"
 hat "Rueckbau: Sitzungs-Socket abgeschaltet" "$F/spur" "systemctl disable --now chimera-sitzung.socket"
 [ ! -e "$R/etc/systemd/system/chimera-sitzung.socket" ] && ok "Rueckbau: Sitzungs-Socket-Unit weg" || bad "Rueckbau: Sitzungs-Socket-Unit blieb"
 [ ! -e "$R/$SOCK" ] && ok "Rueckbau: Socket-Unit weg" || bad "Rueckbau: Socket-Unit blieb"
 [ ! -e "$R/$DIENST" ] && ok "Rueckbau: Dienst-Unit weg" || bad "Rueckbau: Dienst-Unit blieb"
-hat "Rueckbau: Nutzer entfernt" "$F/spur" "userdel chimera-tor"
-check "Rueckbau: Nutzer nicht mehr da" "$(grep -cx chimera-tor "$F/nutzer" || true)" 0
+hat "Rueckbau: Nutzer entfernt" "$F/spur" "userdel chimera-gateway"
+check "Rueckbau: Nutzer nicht mehr da" "$(grep -cx chimera-gateway "$F/nutzer" || true)" 0
 check "Rueckbau: Agent-Nutzer bleibt" "$(grep -cx chimera "$F/nutzer" || true)" 1
 
 feld rueck-vorher
-printf 'chimera-tor\n' >>"$F/nutzer"
+printf 'chimera-gateway\n' >>"$F/nutzer"
 lauf gateway_einrichten
 : >"$F/spur"
 lauf gateway_rueckbau
@@ -362,7 +362,7 @@ webfeld web-neustart
 lauf gateway_einrichten
 : >"$F/spur"
 CHIMERA_WEB_PASSWORT='Neustart-Pw-4' lauf gateway_einrichten
-hat "Web: neuer Hash -> Gateway wird neu gestartet (stop)" "$F/spur" "systemctl stop chimera-tor.service"
+hat "Web: neuer Hash -> Gateway wird neu gestartet (stop)" "$F/spur" "systemctl stop chimera-gateway.service"
 
 # --- 8. Laeuft der Dienst schon, wird er fuer den Sitzungs-Socket kurz angehalten
 feld dienst-laeuft
@@ -384,12 +384,12 @@ hat_nicht "Dienst aus: wird nicht gestartet" "$F/spur" "systemctl start chimera.
 feld tor-aus
 lauf gateway_einrichten
 : >"$F/spur"
-: >"$F/aus-chimera-tor.socket"
+: >"$F/aus-chimera-gateway.socket"
 lauf gateway_einrichten
-hat "Socket aus trotz Manifest: wird neu eingeschaltet" "$F/spur" "systemctl enable --now chimera-tor.socket"
+hat "Socket aus trotz Manifest: wird neu eingeschaltet" "$F/spur" "systemctl enable --now chimera-gateway.socket"
 check "Socket aus trotz Manifest: Manifest nicht doppelt" \
-	"$(grep -c 'dienst	chimera-tor.socket' "$R/opt/chimera/state/manifest.tsv")" 1
-rm -f "$F/aus-chimera-tor.socket"
+	"$(grep -c 'dienst	chimera-gateway.socket' "$R/opt/chimera/state/manifest.tsv")" 1
+rm -f "$F/aus-chimera-gateway.socket"
 : >"$F/spur"
 lauf gateway_einrichten
 hat_nicht "Socket an: zweiter Lauf schaltet nichts neu ein" "$F/spur" "enable --now"

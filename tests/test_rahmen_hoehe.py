@@ -32,8 +32,8 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CHIMERA_ROOT_TEST") or HIER.parent)
-RAHMEN = ROOT / "rust/crates/tor/web/rahmen.html"
-CHAT = ROOT / "rust/crates/tor/web/module/chat/chat.js"
+RAHMEN = ROOT / "rust/crates/gateway/web/rahmen.html"
+CHAT = ROOT / "rust/crates/gateway/web/module/chat/chat.js"
 
 PASS = 0
 FAIL = 0

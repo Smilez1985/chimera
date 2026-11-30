@@ -3,7 +3,7 @@
 Ein echter Unix-Socket-Server im Testprozess spricht das Zeilenprotokoll
 des Gateways (eine JSON-Zeile hin, eine zurück). Geprüft wird der echte
 Connector (Regel 9), nicht ein Nachbau. Ob das ECHTE Gateway antwortet,
-zeigt der Test am Gerät und der Rust-Test in rust/crates/tor.
+zeigt der Test am Gerät und der Rust-Test in rust/crates/gateway.
 """
 import json
 import os
@@ -76,7 +76,7 @@ tot = os.path.join(TMP, "tot.sock")
 s = socket.socket(socket.AF_UNIX); s.bind(tot); s.close()
 check("tote Socket-Datei -> nicht erreichbar", gateway.erreichbar(tot), False)
 
-g = Attrappe("ping", {"ok": True, "programm": "chimera-tor"})
+g = Attrappe("ping", {"ok": True, "programm": "chimera-gateway"})
 check("antwortender Socket -> erreichbar", gateway.erreichbar(g.pfad), True)
 g2 = Attrappe("ping2", {"ok": False})
 check("Antwort ohne ok -> nicht erreichbar", gateway.erreichbar(g2.pfad), False)
@@ -99,7 +99,7 @@ except LLMError:
 print("== Connector ==")
 def chat(a):
     if a["op"] == "ping":
-        return {"ok": True, "programm": "chimera-tor"}
+        return {"ok": True, "programm": "chimera-gateway"}
     if a["op"] == "anbieter_liste":
         # Seit 14.11. fragt der Dienst zuerst, WELCHE Anbieter es gibt --
         # vorher war "ollama" fest eingebaut.
@@ -156,7 +156,7 @@ check("Gateway ohne Ollama-Adresse -> nicht verfuegbar", cn.is_available(), Fals
 check("Grund wird genannt", cn.why_unavailable(), "text-nicht_eingerichtet")
 
 print("== Einbindung in die Registry ==")
-os.environ["CHIMERA_TOR_SOCKET"] = g4.pfad
+os.environ["CHIMERA_GATEWAY_SOCKET"] = g4.pfad
 reg, notes = setup.build_registry(probe_network=False)
 check("Registry nimmt die Chat-Anbieter auf", [x.name for x in reg.connectors()][:2], ["ollama", "deepseek"])
 check("Typ ohne Chat-Modul wird nicht aufgenommen",
@@ -171,7 +171,7 @@ check("Protokoll nennt keine Adresse, nur den Host", any("ollama.example:11434" 
 # Der Dienst hat kein Netz, ein direkter Weg waere unmoeglich. Der Anbieter
 # ist eingetragen, aber nicht verfuegbar -- die Kette faellt auf den naechsten
 # zurueck, und das Protokoll sagt warum.
-os.environ["CHIMERA_TOR_SOCKET"] = os.path.join(TMP, "weg.sock")
+os.environ["CHIMERA_GATEWAY_SOCKET"] = os.path.join(TMP, "weg.sock")
 reg2, notes2 = setup.build_registry(probe_network=False)
 _o2 = reg2.connector("ollama")
 check("ohne Gateway: Anbieter eingetragen, aber nicht verfuegbar",
@@ -184,7 +184,7 @@ print("== Ausdrueckliche Wahl: kein Rueckfall (DESIGN, Modellwahl 14.11.) ==")
 # Die Registry traegt ollama und deepseek. Wer deepseek waehlt, bekommt
 # deepseek -- und wenn der nicht kann, einen Fehler, nicht stillschweigend
 # ollama.
-os.environ["CHIMERA_TOR_SOCKET"] = g4.pfad     # der Block davor zeigt auf "weg"
+os.environ["CHIMERA_GATEWAY_SOCKET"] = g4.pfad     # der Block davor zeigt auf "weg"
 _reg, _ = setup.build_registry(probe_network=False)
 # Die Kette setzt sonst `autoconfigure`; hier wird sie von Hand gesetzt, damit
 # die Zusage ohne Netz gemessen wird.
@@ -266,7 +266,7 @@ print("== Zugang und Kosten je Anbieter (ROADMAP 14.11.) ==")
 # Vorher meldete jeder Anbieter hinter dem Gateway LOCAL/FREE -- auch der
 # bezahlte DeepSeek-Schluessel. Folge am Geraet: `mood_erfindung` lief zuerst
 # auf DeepSeek, obwohl die Aufgabe ins Lokale gehoert (README, 5h).
-os.environ["CHIMERA_TOR_SOCKET"] = g4.pfad
+os.environ["CHIMERA_GATEWAY_SOCKET"] = g4.pfad
 _reg2, _notes2 = setup.build_registry(probe_network=False)
 _o = _reg2.connector("ollama")
 _d = _reg2.connector("deepseek")

@@ -45,12 +45,12 @@ def lauf(wurzel: Path) -> int:
 
 def kopiere(ziel: Path) -> None:
     """Nur, was der Test liest — der ganze Baum waere unnoetig teuer."""
-    (ziel / "rust/crates/tor").mkdir(parents=True, exist_ok=True)
-    shutil.copytree(ROOT / "rust/crates/tor/web/module",
-                    ziel / "rust/crates/tor/web/module")
-    (ziel / "rust/crates/tor/src").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "rust/crates/tor/src/web.rs",
-                 ziel / "rust/crates/tor/src/web.rs")
+    (ziel / "rust/crates/gateway").mkdir(parents=True, exist_ok=True)
+    shutil.copytree(ROOT / "rust/crates/gateway/web/module",
+                    ziel / "rust/crates/gateway/web/module")
+    (ziel / "rust/crates/gateway/src").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / "rust/crates/gateway/src/web.rs",
+                 ziel / "rust/crates/gateway/src/web.rs")
 
 
 def main() -> int:
@@ -68,7 +68,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as tmp:
             w = Path(tmp)
             kopiere(w)
-            ziel = w / "rust/crates/tor/src/web.rs"
+            ziel = w / "rust/crates/gateway/src/web.rs"
             text = ziel.read_text()
             if alt not in text:
                 print(f"  FEHLT {name}: Stelle nicht gefunden")

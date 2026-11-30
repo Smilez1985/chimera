@@ -45,7 +45,7 @@ class ChimeraStatus extends HTMLElement {
     // Dienste, fuer die es einen Knopf gibt -- dieselbe Liste wie in der
     // Route (/api/status/neustart). Der Knopf schickt nur den NAMEN; der
     // Dienst beendet sich dann selbst und systemd startet ihn neu.
-    const KNOPF = ["chimera", "chimera-tor", "chimera-runner", "chimera-sohelper"];
+    const KNOPF = ["chimera", "chimera-gateway", "chimera-runner", "chimera-sohelper"];
     for (const z of r.zeilen || []) {
       if (z.gruppe !== gruppe) {
         gruppe = z.gruppe;

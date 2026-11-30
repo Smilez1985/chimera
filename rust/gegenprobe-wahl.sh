@@ -3,8 +3,8 @@
 # rot machen. Aufruf: sh gegenprobe-wahl.sh   (Ergebnis: "0 gruen" ist gut)
 . "$HOME/.cargo/env"
 cd "$(dirname "$0")" || exit 2
-D=crates/tor/src/daten.rs
-W=crates/tor/src/web.rs
+D=crates/gateway/src/daten.rs
+W=crates/gateway/src/web.rs
 cp "$D" /tmp/wahl-daten.rs.orig
 cp "$W" /tmp/wahl-web.rs.orig
 gruen=0
@@ -19,7 +19,7 @@ assert s.count(a) >= 1, "Muster fehlt: " + a
 open(f, "w").write(s.replace(a, b, 1))
 EOF
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor "$5" >/tmp/gp-wahl.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway "$5" >/tmp/gp-wahl.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else
@@ -39,7 +39,7 @@ s = s.replace(a1, b1, 1).replace(a2, b2, 1)
 open(f, "w").write(s)
 EOF
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor "$7" >/tmp/gp-wahl.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway "$7" >/tmp/gp-wahl.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else

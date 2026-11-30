@@ -73,10 +73,10 @@ ATTRAPPE
 	chmod 755 "$1"
 }
 
-# Ein "Binary", das wie chimera-tor antwortet.
+# Ein "Binary", das wie chimera-gateway antwortet.
 binary_bauen() { # $1 Datei, $2 Version
-	elf_bauen "$1" chimera-tor "$2" && return 0
-	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-tor %s"; exit 0; }\nexit 2\n' "$2" >"$1"
+	elf_bauen "$1" chimera-gateway "$2" && return 0
+	printf '#!/bin/sh\n[ "${1:-}" = --version ] && { echo "chimera-gateway %s"; exit 0; }\nexit 2\n' "$2" >"$1"
 	chmod 755 "$1"
 }
 
@@ -122,19 +122,19 @@ mkroot() { # $1 Name
 	R="$W/$1"
 	mkdir -p "$R/opt/chimera/state" "$R/logs"
 	MANIFEST="$R/opt/chimera/state/manifest.tsv"
-	BIN="$R/opt/chimera/bin/chimera-tor"
+	BIN="$R/opt/chimera/bin/chimera-gateway"
 }
 
 # Das ausgelieferte Binary in den Startbaum legen, mit Pruefsumme und Stand.
 # $1 Version im Binary, $2 Inhalt-Zusatz (macht zwei Staende unterscheidbar),
 # $3 Stand-Hash (leer = Hash des Testbaums)
 ausliefern() {
-	: >"$T/gateway/chimera-tor-aarch64"
-	binary_bauen "$T/gateway/chimera-tor-aarch64" "${1:-$VERSION_SOLL}"
-	printf '# %s\n' "${2:-stand}" >>"$T/gateway/chimera-tor-aarch64"
-	( cd "$T/gateway" && sha256sum chimera-tor-aarch64 >chimera-tor-aarch64.sha256 )
+	: >"$T/gateway/chimera-gateway-aarch64"
+	binary_bauen "$T/gateway/chimera-gateway-aarch64" "${1:-$VERSION_SOLL}"
+	printf '# %s\n' "${2:-stand}" >>"$T/gateway/chimera-gateway-aarch64"
+	( cd "$T/gateway" && sha256sum chimera-gateway-aarch64 >chimera-gateway-aarch64.sha256 )
 	_h="${3:-$(sh -c ". '$T/installer/lib/common.sh'; . '$T/installer/lib/network.sh'; . '$T/installer/lib/source.sh'; rust_baum_hash '$T/rust'")}"
-	printf 'abc1234 %s %s\n' "$_h" "${1:-$VERSION_SOLL}" >"$T/gateway/chimera-tor-aarch64.stand"
+	printf 'abc1234 %s %s\n' "$_h" "${1:-$VERSION_SOLL}" >"$T/gateway/chimera-gateway-aarch64.stand"
 }
 
 fahr() { # $1 Modus; Variablen per env davor
@@ -160,11 +160,11 @@ fahr run
 check "gut: rc 0" "$RC" "0"
 check "gut: Binary liegt da" "$([ -x "$BIN" ] && echo ja || echo nein)" "ja"
 check "gut: Modus 755" "$(stat -c %a "$BIN" 2>/dev/null)" "755"
-check "gut: Inhalt = Startbaum" "$(summe "$BIN")" "$(summe "$T/gateway/chimera-tor-aarch64")"
-check "gut: Binary laeuft" "$("$BIN" --version)" "chimera-tor $VERSION_SOLL"
+check "gut: Inhalt = Startbaum" "$(summe "$BIN")" "$(summe "$T/gateway/chimera-gateway-aarch64")"
+check "gut: Binary laeuft" "$("$BIN" --version)" "chimera-gateway $VERSION_SOLL"
 hat "gut: Manifest Datei + Summe" "$(cat "$MANIFEST")" "$(summe "$BIN")"
 hat "gut: Manifest Verzeichnis" "$(cat "$MANIFEST")" "verzeich"
-hat "gut: nennt die Quelle" "$OUT" "gateway/chimera-tor-aarch64"
+hat "gut: nennt die Quelle" "$OUT" "gateway/chimera-gateway-aarch64"
 check "gut: Stand festgehalten" "$(wc -l <"$R/opt/chimera/state/rust-stand")" "1"
 hat "gut: Stand nennt den Commit" "$(cat "$R/opt/chimera/state/rust-stand")" "abc1234"
 # Seit 11.11. legt derselbe Schritt auch den Ausfuehrer ab (eigener Ordner
@@ -182,7 +182,7 @@ mkbaum ohne_soh; mkroot ohne_soh; ausliefern; rm -rf "$T/sohelper"
 fahr run
 check "Ausfuehrer fehlt: rc 1 (Befund)" "$RC" "1"
 check "Ausfuehrer fehlt: Gateway trotzdem abgelegt" \
-	"$([ -x "$R/opt/chimera/bin/chimera-tor" ] && echo ja || echo nein)" "ja"
+	"$([ -x "$R/opt/chimera/bin/chimera-gateway" ] && echo ja || echo nein)" "ja"
 check "Ausfuehrer fehlt: Ausfuehrer nicht abgelegt" \
 	"$([ -e "$R/opt/chimera/bin/chimera-sohelper" ] && echo da || echo weg)" "weg"
 hat "Ausfuehrer fehlt: benannt" "$OUT" "sohelper"
@@ -197,20 +197,20 @@ hat "kein Binary: sagt, wohin es gehoert" "$OUT" "gehoert ins Repo"
 
 # --- 3. Leeres Binary ------------------------------------------------------
 mkbaum leerd; mkroot leerd
-: >"$T/gateway/chimera-tor-aarch64"
+: >"$T/gateway/chimera-gateway-aarch64"
 fahr run
 check "leeres Binary: rc 2" "$RC" "2"
 hat "leeres Binary: benannt" "$OUT" "ist leer"
 
 # --- 4. Pruefsumme fehlt / stimmt nicht ------------------------------------
 mkbaum ohnestand; mkroot ohnestand; ausliefern
-rm -f "$T/gateway/chimera-tor-aarch64.sha256"
+rm -f "$T/gateway/chimera-gateway-aarch64.sha256"
 fahr run
 check "Pruefsumme fehlt: rc 2" "$RC" "2"
 hat "Pruefsumme fehlt: benannt" "$OUT" "Pruefsumme fehlt"
 
 mkbaum falschsumme; mkroot falschsumme; ausliefern
-printf 'manipuliert\n' >>"$T/gateway/chimera-tor-aarch64"
+printf 'manipuliert\n' >>"$T/gateway/chimera-gateway-aarch64"
 fahr run
 check "falsche Summe: rc 2" "$RC" "2"
 check "falsche Summe: nichts abgelegt" "$([ -e "$BIN" ] && echo da || echo weg)" "weg"
@@ -222,11 +222,11 @@ mkbaum version; mkroot version; ausliefern "9.9.9" alt
 fahr run
 check "falsche Version: rc 2" "$RC" "2"
 check "falsche Version: nichts abgelegt" "$([ -e "$BIN" ] && echo da || echo weg)" "weg"
-hat "falsche Version: benannt" "$OUT" "statt 'chimera-tor $VERSION_SOLL'"
+hat "falsche Version: benannt" "$OUT" "statt 'chimera-gateway $VERSION_SOLL'"
 
 mkbaum tot; mkroot tot
-printf 'kein programm\n' >"$T/gateway/chimera-tor-aarch64"
-( cd "$T/gateway" && sha256sum chimera-tor-aarch64 >chimera-tor-aarch64.sha256 )
+printf 'kein programm\n' >"$T/gateway/chimera-gateway-aarch64"
+( cd "$T/gateway" && sha256sum chimera-gateway-aarch64 >chimera-gateway-aarch64.sha256 )
 fahr run
 check "Binary laeuft nicht: rc 2" "$RC" "2"
 check "Binary laeuft nicht: nichts abgelegt" "$([ -e "$BIN" ] && echo da || echo weg)" "weg"
@@ -254,9 +254,9 @@ check "zweiter Lauf: Manifest nicht gewachsen" "$(wc -l <"$MANIFEST")" "$_z"
 ausliefern "$VERSION_SOLL" "neu"
 fahr run
 check "neue Fassung: rc 0" "$RC" "0"
-check "neue Fassung: Binary ersetzt" "$(summe "$BIN")" "$(summe "$T/gateway/chimera-tor-aarch64")"
+check "neue Fassung: Binary ersetzt" "$(summe "$BIN")" "$(summe "$T/gateway/chimera-gateway-aarch64")"
 check "neue Fassung: eine Manifestzeile fuer die Datei" \
-	"$(grep -c "	datei	/opt/chimera/bin/chimera-tor	" "$MANIFEST")" "1"
+	"$(grep -c "	datei	/opt/chimera/bin/chimera-gateway	" "$MANIFEST")" "1"
 hat "neue Fassung: neue Summe im Manifest" "$(cat "$MANIFEST")" "$(summe "$BIN")"
 
 # --- 8. Fremde Datei am Zielort -------------------------------------------
@@ -359,12 +359,12 @@ OUT="$(env CHIMERA_ROOT="" sh "$WT/tools/gateway-binary.sh" "$W/werkzeug-bin" --
 RC=$?
 set -e
 check "Werkzeug: rc 0" "$RC" "0"
-check "Werkzeug: Binary liegt da" "$([ -x "$WT/gateway/chimera-tor-aarch64" ] && echo ja || echo nein)" "ja"
-hat "Werkzeug: Pruefsumme geschrieben" "$(cat "$WT/gateway/chimera-tor-aarch64.sha256")" "$(summe "$WT/gateway/chimera-tor-aarch64")"
-hat "Werkzeug: Stand nennt den Commit" "$(cat "$WT/gateway/chimera-tor-aarch64.stand")" "deadbee"
+check "Werkzeug: Binary liegt da" "$([ -x "$WT/gateway/chimera-gateway-aarch64" ] && echo ja || echo nein)" "ja"
+hat "Werkzeug: Pruefsumme geschrieben" "$(cat "$WT/gateway/chimera-gateway-aarch64.sha256")" "$(summe "$WT/gateway/chimera-gateway-aarch64")"
+hat "Werkzeug: Stand nennt den Commit" "$(cat "$WT/gateway/chimera-gateway-aarch64.stand")" "deadbee"
 
 # Dasselbe Werkzeug, andere Art: der Ausfuehrer landet in sohelper/.
-# Die Attrappe nennt den Programmnamen aus dem Namen, nicht fest "chimera-tor"
+# Die Attrappe nennt den Programmnamen aus dem Namen, nicht fest "chimera-gateway"
 # (ein Binary, das sich falsch vorstellt, muss abgelehnt werden).
 # Achtung: hier **keine** zweite soh_bauen-Definition -- sie ueberschrieb die
 # ELF-Attrappe von oben und die Ablage lehnte das Skript zu Recht ab
@@ -422,7 +422,7 @@ fd_bauen "$WT/sohelper/chimera-fdpass-aarch64" "$VERSION_SOLL"
 mkroot werkzeug; T="$WT"
 fahr run
 check "Werkzeug -> Schritt 55: rc 0" "$RC" "0"
-check "Werkzeug -> Schritt 55: abgelegt" "$(summe "$BIN")" "$(summe "$WT/gateway/chimera-tor-aarch64")"
+check "Werkzeug -> Schritt 55: abgelegt" "$(summe "$BIN")" "$(summe "$WT/gateway/chimera-gateway-aarch64")"
 
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

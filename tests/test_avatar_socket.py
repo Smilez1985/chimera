@@ -103,10 +103,10 @@ class Bruecke:
 # --- 1. Namen: was das Gateway schickt, bedient der Dienst ----------------
 
 print("== Op-Namen zwischen Gateway und Dienst ==")
-web_rs = (ROOT / "rust/crates/tor/src/web.rs").read_text(encoding="utf-8")
+web_rs = (ROOT / "rust/crates/gateway/src/web.rs").read_text(encoding="utf-8")
 socket_py = (ROOT / "src/chimera/sitzung_socket.py").read_text(encoding="utf-8")
 # Nur die Ops, die ueber den SITZUNGS-Socket gehen: `web.rs` schickt auch
-# Anfragen an den Gateway-Socket (tor.sock, bedient von dienst.rs) — die
+# Anfragen an den Gateway-Socket (gateway.sock, bedient von dienst.rs) — die
 # gehoeren nicht in diese Pruefung und waeren ein Fehlalarm.
 # Zwei Formen: direkt im Aufruf und als vorbereitete Anfrage
 # (`let anfrage = json!({"op": ...})`) — beides kommt vor.

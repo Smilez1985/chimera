@@ -30,7 +30,7 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CHIMERA_ROOT_TEST") or HIER.parent)
-RAHMEN = ROOT / "rust/crates/tor/web/rahmen.html"
+RAHMEN = ROOT / "rust/crates/gateway/web/rahmen.html"
 
 PASS = 0
 FAIL = 0
@@ -150,7 +150,7 @@ def main() -> int:
           "sitzungAnhalten(); await api(\"/api/logout\"" in skript, True)
     check("die Maske haelt den Takt an",
           'if (art !== "") sitzungAnhalten();' in skript, True)
-    web_rs = (ROOT / "rust/crates/tor/src/web.rs").read_text(encoding="utf-8")
+    web_rs = (ROOT / "rust/crates/gateway/src/web.rs").read_text(encoding="utf-8")
     check("die Route /api/sitzung gibt es im Gateway",
           '("/api/sitzung")' in web_rs or '"/api/sitzung"' in web_rs, True)
 

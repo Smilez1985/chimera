@@ -3,7 +3,7 @@
 Die Ablage gehoert dem Gateway (``config/wahl/wahl.json``). Hier wird sie nur
 gelesen und ueber ``wahl_lesen`` / ``wahl_feld_setzen`` geaendert: die Regeln
 (gültige Kennung, bekannte Denkstufe, leeren Wert loeschen) stehen in
-``rust/crates/tor/src/daten.rs``. Eine zweite Prüfung an dieser Stelle liefe
+``rust/crates/gateway/src/daten.rs``. Eine zweite Prüfung an dieser Stelle liefe
 auseinander und wäre bei jeder neuen Denkstufe falsch (DESIGN, „ein Feld, ein
 Ort").
 

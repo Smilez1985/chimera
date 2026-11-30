@@ -1,4 +1,4 @@
-//! chimera-tor -- Chimeras Gateway (DESIGN Regel 5n).
+//! chimera-gateway -- Chimeras Gateway (DESIGN Regel 5n).
 //!
 //! Stand Phase 4d Schritt 2: Geruest mit Socket (`ping`, `status`).
 //! Anbieter, Telegram und Web folgen (docs/ROADMAP.md, Phase 4d).
@@ -37,26 +37,26 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 /// Wo das Gateway lauscht, wenn nichts anderes gesagt wird.
-const SOCKET: &str = "/run/chimera/tor.sock";
+const SOCKET: &str = "/run/chimera/gateway.sock";
 
 const HILFE: &str = "\
-chimera-tor -- Gateway von Chimera
+chimera-gateway -- Gateway von Chimera
 
-  chimera-tor --version   Version ausgeben
-  chimera-tor --pruefen   Selbstpruefung als JSON (fuer den Installer)
-  chimera-tor --help      diese Hilfe
-  chimera-tor --dienst    Dienstbetrieb: den von systemd uebergebenen Socket
+  chimera-gateway --version   Version ausgeben
+  chimera-gateway --pruefen   Selbstpruefung als JSON (fuer den Installer)
+  chimera-gateway --help      diese Hilfe
+  chimera-gateway --dienst    Dienstbetrieb: den von systemd uebergebenen Socket
                           bedienen, ohne systemd mit --socket PFAD selbst binden
-  chimera-tor --passwort-hash  Passwort von stdin lesen, Hash fuer CHIMERA_WEB_PASSWORT_HASH ausgeben
-  chimera-tor --ping [PFAD]  Gateway fragen (Vorgabe /run/chimera/tor.sock), rc 0 = antwortet
-  chimera-tor --wahl [PFAD]  Wahl des Gateways zeigen (JSON): Strom, Modellkette, Suchquellen
-  chimera-tor --wahl-stream an|aus [PFAD]
+  chimera-gateway --passwort-hash  Passwort von stdin lesen, Hash fuer CHIMERA_WEB_PASSWORT_HASH ausgeben
+  chimera-gateway --ping [PFAD]  Gateway fragen (Vorgabe /run/chimera/gateway.sock), rc 0 = antwortet
+  chimera-gateway --wahl [PFAD]  Wahl des Gateways zeigen (JSON): Strom, Modellkette, Suchquellen
+  chimera-gateway --wahl-stream an|aus [PFAD]
                           Teilstuecke umschalten -- gilt fuer alle Tueren (GUI, Chat, Telegram)
-  chimera-tor --module-neu NAME --titel-de TEXT [--titel-en TEXT] [--symbol Z] [--reihenfolge N]
+  chimera-gateway --module-neu NAME --titel-de TEXT [--titel-en TEXT] [--symbol Z] [--reihenfolge N]
                           [--recht R]... [--ziel VERZ]   Web-Modul aus der Vorlage anlegen (Regel 5v)
-  chimera-tor --module-pruefen VERZ   Web-Modul pruefen, Pruefsumme nennen (JSON)
-  chimera-tor --module-vorlage   die Variablen der Vorlage (VARIABLEN.md) ausgeben
-  chimera-tor --mojo [--miracle] [--json] [--datei PFAD]   Dienste und Sockets pruefen, Ursache nennen;
+  chimera-gateway --module-pruefen VERZ   Web-Modul pruefen, Pruefsumme nennen (JSON)
+  chimera-gateway --module-vorlage   die Variablen der Vorlage (VARIABLEN.md) ausgeben
+  chimera-gateway --mojo [--miracle] [--json] [--datei PFAD]   Dienste und Sockets pruefen, Ursache nennen;
                           mit --miracle die sanften Reparaturen, danach Nachpruefung (Regel Mojo).
                           Exitcode 0 sauber, 1 Warnung, 2 Fehler";
 
@@ -90,7 +90,7 @@ fn wahl_befehl(pfad: &str, strom: Option<bool>) -> ExitCode {
 fn pruefen() -> serde_json::Value {
     serde_json::json!({
         "ok": true,
-        "programm": "chimera-tor",
+        "programm": "chimera-gateway",
         "version": gemein::version(),
         "ziel": format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),
         "dienst": "geruest",
@@ -474,7 +474,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("--version") | Some("-V") => {
-            println!("chimera-tor {}", gemein::version());
+            println!("chimera-gateway {}", gemein::version());
             ExitCode::SUCCESS
         }
         Some("--pruefen") => {
@@ -502,7 +502,7 @@ fn main() -> ExitCode {
                     ExitCode::from(2)
                 }
                 Ok(l) => {
-                    melden(Stufe::Info, &format!("chimera-tor {} bereit", gemein::version()));
+                    melden(Stufe::Info, &format!("chimera-gateway {} bereit", gemein::version()));
                     // Telegram ist eine Tuer im Gateway (Regel 5s). Ohne Token
                     // bleibt sie zu; mit Token aber falscher Liste ist es eine
                     // Fehlkonfiguration (rc 2, kein Neustart hilft).
@@ -555,7 +555,7 @@ fn main() -> ExitCode {
         // ausgegeben. Ist stdin ein Terminal, wird ohne Echo gelesen.
         Some("--geheim-ssh") => match args.get(1) {
             None => {
-                melden(Stufe::Fehler, "Aufruf: chimera-tor --geheim-ssh <host>   (Passwort von stdin)");
+                melden(Stufe::Fehler, "Aufruf: chimera-gateway --geheim-ssh <host>   (Passwort von stdin)");
                 ExitCode::from(2)
             }
             Some(host) => {
@@ -581,7 +581,7 @@ fn main() -> ExitCode {
         },
         Some("--geheim-ssh-weg") => match args.get(1) {
             None => {
-                melden(Stufe::Fehler, "Aufruf: chimera-tor --geheim-ssh-weg <host>");
+                melden(Stufe::Fehler, "Aufruf: chimera-gateway --geheim-ssh-weg <host>");
                 ExitCode::from(2)
             }
             Some(host) => match geheim::loeschen(&daten::Pfade::aus_umgebung(), host) {
@@ -717,7 +717,7 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         None => {
-            melden(Stufe::Fehler, "Ohne Option tut chimera-tor nichts; --dienst startet den Betrieb.");
+            melden(Stufe::Fehler, "Ohne Option tut chimera-gateway nichts; --dienst startet den Betrieb.");
             ExitCode::from(2)
         }
     }

@@ -24,7 +24,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 JS = HIER / "js" / "chat_eingabe.mjs"
-QUELLE = ROOT / "rust/crates/tor/web/module/chat/chat.js"
+QUELLE = ROOT / "rust/crates/gateway/web/module/chat/chat.js"
 
 VERFAELSCHUNGEN = [
     (

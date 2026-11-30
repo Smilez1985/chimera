@@ -7,7 +7,7 @@ set -u
 cd "$(dirname "$0")" || exit 2
 . "$HOME/.cargo/env"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/root/chimera-target}"
-F=crates/tor/src/web.rs
+F=crates/gateway/src/web.rs
 SICH=$(mktemp) || exit 2
 [ -s "$SICH" ] || true
 cp "$F" "$SICH" || exit 2
@@ -25,7 +25,7 @@ if s.count(alt) != 1:
 open(p, "w").write(s.replace(alt, neu))
 EOF
     [ $? -eq 0 ] || { echo "  FEHLER  $1: Mutation nicht anwendbar"; ROT=-999; return; }
-    if cargo test --offline -p chimera-tor web >/tmp/gp-web.log 2>&1; then
+    if cargo test --offline -p chimera-gateway web >/tmp/gp-web.log 2>&1; then
         echo "  GRUEN (schlecht)  $1 -- Test merkt es nicht"; GRUEN=$((GRUEN+1))
     else
         if rg -q 'test result: FAILED|panicked' /tmp/gp-web.log; then

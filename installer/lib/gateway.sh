@@ -1,15 +1,15 @@
 #!/bin/sh
-# Chimera installer -- Gateway: Nutzer chimera-tor, Socket- und Dienst-Unit.
+# Chimera installer -- Gateway: Nutzer chimera-gateway, Socket- und Dienst-Unit.
 #
 # DESIGN Regel 5n. Das Gateway ist der einzige Prozess mit Netzzugang, der
-# Agent-Dienst (chimera.service) spricht nur ueber /run/chimera/tor.sock mit
+# Agent-Dienst (chimera.service) spricht nur ueber /run/chimera/gateway.sock mit
 # ihm. Die Logik steht hier (pruefbar mit Attrappen, wie lib/service.sh);
 # der Schritt 99 ruft nur auf.
 #
 # Grundsaetze:
-#   * Eigener Systemnutzer `chimera-tor`, ohne Home und ohne Anmeldung.
-#   * Socket-Aktivierung: systemd haelt /run/chimera/tor.sock (Besitzer
-#     chimera-tor, Gruppe chimera, Modus 660) und startet das Gateway beim
+#   * Eigener Systemnutzer `chimera-gateway`, ohne Home und ohne Anmeldung.
+#   * Socket-Aktivierung: systemd haelt /run/chimera/gateway.sock (Besitzer
+#     chimera-gateway, Gruppe chimera, Modus 660) und startet das Gateway beim
 #     ersten Aufruf. Der Dienst haengt NICHT per Requires= am Gateway
 #     (Regel 5n: ein abstuerzendes Gateway nimmt das Gesicht nicht mit).
 #   * MemoryMax=10M (Regel 5n/10q), gemessen am Geraet, nicht angenommen.
@@ -21,14 +21,14 @@
 #     Python-Dienst haelt bis Phase 4d Schritt 3 noch selbst die Anbieter;
 #     die Sperre jetzt zoege ihm den Ollama-Server weg.
 
-: "${CHIMERA_TOR_NUTZER:=chimera-tor}"
-: "${CHIMERA_TOR_SOCKETUNIT:=chimera-tor.socket}"
-: "${CHIMERA_TOR_DIENSTUNIT:=chimera-tor.service}"
-: "${CHIMERA_TOR_SOCKET:=/run/chimera/tor.sock}"
+: "${CHIMERA_GATEWAY_NUTZER:=chimera-gateway}"
+: "${CHIMERA_GATEWAY_SOCKETUNIT:=chimera-gateway.socket}"
+: "${CHIMERA_GATEWAY_DIENSTUNIT:=chimera-gateway.service}"
+: "${CHIMERA_GATEWAY_SOCKET:=/run/chimera/gateway.sock}"
 : "${CHIMERA_SITZUNG_SOCKETUNIT:=chimera-sitzung.socket}"
 : "${CHIMERA_SITZUNG_SOCKET:=/run/chimera/sitzung.sock}"
-: "${CHIMERA_TOR_SPEICHER:=10M}"
-: "${CHIMERA_TOR_WARTEN:=5}"
+: "${CHIMERA_GATEWAY_SPEICHER:=10M}"
+: "${CHIMERA_GATEWAY_WARTEN:=5}"
 
 # Der Sitzungs-Socket (Regel 5s): der eine Weg in die Hauptsitzung. Er gehoert
 # dem AGENT-Dienst (der bedient ihn), das Gateway ist Mitglied der Gruppe
@@ -44,7 +44,7 @@ Description=Chimera -- Sitzungs-Socket, der eine Weg in die Hauptsitzung (Regel 
 ListenStream=$CHIMERA_SITZUNG_SOCKET
 Service=$CHIMERA_DIENST
 SocketUser=$CHIMERA_DIENSTNUTZER
-SocketGroup=$CHIMERA_TOR_NUTZER
+SocketGroup=$CHIMERA_GATEWAY_NUTZER
 SocketMode=0660
 DirectoryMode=0755
 RemoveOnStop=yes
@@ -55,7 +55,7 @@ WantedBy=sockets.target
 EOF
 }
 
-gateway_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-tor"; }
+gateway_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-gateway"; }
 
 gateway_socket_text() {
 	cat <<EOF
@@ -66,8 +66,8 @@ gateway_socket_text() {
 Description=Chimera -- Socket des Gateways (Regel 5n)
 
 [Socket]
-ListenStream=$CHIMERA_TOR_SOCKET
-SocketUser=$CHIMERA_TOR_NUTZER
+ListenStream=$CHIMERA_GATEWAY_SOCKET
+SocketUser=$CHIMERA_GATEWAY_NUTZER
 SocketGroup=$CHIMERA_DIENSTNUTZER
 SocketMode=0660
 DirectoryMode=0755
@@ -85,11 +85,11 @@ gateway_dienst_text() {
 	cat <<EOF
 # Von chimera-install angelegt (Schritt 99). Aenderungen gehen beim
 # naechsten Installerlauf verloren -- eigene Werte in ein Drop-in:
-#   systemctl edit $CHIMERA_TOR_DIENSTUNIT
+#   systemctl edit $CHIMERA_GATEWAY_DIENSTUNIT
 [Unit]
 Description=Chimera -- Gateway, der einzige Weg nach draussen (Regel 5n)
-Requires=$CHIMERA_TOR_SOCKETUNIT
-After=$CHIMERA_TOR_SOCKETUNIT network-online.target
+Requires=$CHIMERA_GATEWAY_SOCKETUNIT
+After=$CHIMERA_GATEWAY_SOCKETUNIT network-online.target
 Wants=network-online.target
 # Regel 10p, Punkt 4: hoechstens 5 Starts in 300 s, dann bleibt es aus.
 StartLimitIntervalSec=300
@@ -97,15 +97,15 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=$CHIMERA_TOR_NUTZER
-Group=$CHIMERA_TOR_NUTZER
+User=$CHIMERA_GATEWAY_NUTZER
+Group=$CHIMERA_GATEWAY_NUTZER
 # Der Ausfuehrer-Socket gehoert chimera-sohelper:chimera (0660). Ohne diese
 # Gruppe kommt das Gateway nicht an ihn -- am Geraet aufgefallen (13.11.),
 # als op: ssh zum ersten Mal lief: "Permission denied". Dieselbe Gruppe, ueber
 # die der Ausfuehrer den Gateway-Socket erreicht, nur in die andere Richtung.
 SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 # Die .env liest systemd als root; der Prozess bekommt nur die Werte.
-# So braucht chimera-tor kein Leserecht auf die Datei (Regel 5l).
+# So braucht chimera-gateway kein Leserecht auf die Datei (Regel 5l).
 EnvironmentFile=-$CHIMERA_CONFIG/.env
 # Der eine Weg in die Hauptsitzung (Regel 5s). Die Telegram-Tuer im Gateway
 # spricht ueber diesen Socket; er gehoert dem Agent-Dienst, die Gruppe des
@@ -116,7 +116,7 @@ Restart=on-failure
 RestartSec=5
 RestartPreventExitStatus=2
 # Regel 5n/10q: Obergrenze fuer den Prozess, vom Kernel durchgesetzt.
-MemoryMax=$CHIMERA_TOR_SPEICHER
+MemoryMax=$CHIMERA_GATEWAY_SPEICHER
 NoNewPrivileges=yes
 ProtectSystem=strict
 # /home bleibt unsichtbar; nur der Arbeitsbaum fuer git wird hereingehaengt
@@ -147,7 +147,7 @@ EOF
 }
 
 # Die Ablagen aus Regel 5t. config/ und state/ selbst bekommen nur ein
-# Durchgangsrecht (x), kein Lese- oder Schreibrecht: chimera-tor erreicht
+# Durchgangsrecht (x), kein Lese- oder Schreibrecht: chimera-gateway erreicht
 # seine Unterordner, listen darf er dort nichts (die .env bleibt 640).
 # Seit 12.11. dabei: config/freigaben (Freigabe je Werkzeug auf Zeit),
 # config/ssh (Host-Tabelle der Fernausfuehrung) und state/log (das Protokoll
@@ -159,37 +159,97 @@ gateway_ablagen() {
 		if is_dry_run; then info "[wuerde anlegen] $_ga_d"; continue; fi
 		_ga_p="$(rootpath "$_ga_d")"
 		mkdir -p "$_ga_p" || { err "nicht anlegbar: $_ga_d"; return 2; }
-		chown "$CHIMERA_TOR_NUTZER:$CHIMERA_TOR_NUTZER" "$_ga_p" 2>/dev/null || true
+		chown "$CHIMERA_GATEWAY_NUTZER:$CHIMERA_GATEWAY_NUTZER" "$_ga_p" 2>/dev/null || true
 		chmod 700 "$_ga_p"
 		manifest_has verzeich "$_ga_d" || manifest_record verzeich "$_ga_d" ""
-		info "Ablage: $_ga_d (700 $CHIMERA_TOR_NUTZER)"
+		info "Ablage: $_ga_d (700 $CHIMERA_GATEWAY_NUTZER)"
 	done
 	if ! is_dry_run; then
 		# config/: Agent liest dort die .env (root:chimera 750); fuer das
 		# Gateway kommt nur das Durchgangsrecht dazu. state/ bleibt dem
-		# Agent verschlossen (Regel 10r): 710 root:chimera-tor, nur das
+		# Agent verschlossen (Regel 10r): 710 root:chimera-gateway, nur das
 		# Gateway darf hindurch, ein Agent kommt nicht einmal ans Manifest.
 		# Die .env gehoert dem Gateway (Regel 5l): Der Agent-Dienst liest sie
 		# nicht mehr, er hat seine eigene dienst.env (Schritt 98).
 		_ga_env="$(rootpath "$CHIMERA_CONFIG")/.env"
 		if [ -f "$_ga_env" ]; then
-			chown "root:$CHIMERA_TOR_NUTZER" "$_ga_env" 2>/dev/null
+			chown "root:$CHIMERA_GATEWAY_NUTZER" "$_ga_env" 2>/dev/null
 			chmod 640 "$_ga_env"
-			if [ "$(stat -c '%G %a' "$_ga_env" 2>/dev/null)" != "$CHIMERA_TOR_NUTZER 640" ]; then
+			if [ "$(stat -c '%G %a' "$_ga_env" 2>/dev/null)" != "$CHIMERA_GATEWAY_NUTZER 640" ]; then
 				warn "Rechte der .env nicht gesetzt (ist: $(stat -c '%G %a' "$_ga_env" 2>/dev/null))"
 			fi
 		fi
 		chmod 751 "$(rootpath "$CHIMERA_CONFIG")" 2>/dev/null || true
-		chown "root:$CHIMERA_TOR_NUTZER" "$(rootpath "$CHIMERA_STATE")" 2>/dev/null || true
+		chown "root:$CHIMERA_GATEWAY_NUTZER" "$(rootpath "$CHIMERA_STATE")" 2>/dev/null || true
 		chmod 710 "$(rootpath "$CHIMERA_STATE")" 2>/dev/null || true
-		info "Durchgang: $CHIMERA_CONFIG 751; $CHIMERA_STATE 710 root:$CHIMERA_TOR_NUTZER"
+		info "Durchgang: $CHIMERA_CONFIG 751; $CHIMERA_STATE 710 root:$CHIMERA_GATEWAY_NUTZER"
 	fi
+	return 0
+}
+
+# --- Umzug von "chimera-tor" auf "chimera-gateway" (30.11.2026) ----------
+#
+# Der Dienst hiess seit jeher `chimera-tor` ("Tor" = Zugang zur Welt, DESIGN
+# Regel 5n). smilez hat ihn am 30.11. umbenannt, weil "tor" im Betrieb wie das
+# Anonymisierungsnetz klingt und nicht wie das, was der Prozess tut.
+#
+# **Der Umzug ist umkehrbar und zerstoert nichts:**
+#   - Nutzer und Gruppe bleiben ANGELEGT (der alte wird nicht geloescht).
+#   - Die alten Einheiten werden nur angehalten und abgemeldet; ihre Dateien
+#     bleiben liegen. Rueckweg: `systemctl start chimera-tor.socket
+#     chimera-tor.service` -- und die Dateien gehoeren zurueck (siehe unten).
+#   - Besitz wird mit `chown --from=` umgehaengt, also genau so zurueck.
+#
+# Warum ueberhaupt umhaengen: Der Gateway-Nutzer besitzt die Ablagen
+# (config/geheim, state/...). Laeuft der Dienst unter dem neuen Namen, muessen
+# die Dateien ihm gehoeren -- sonst startet er und kann nichts lesen.
+GATEWAY_ALT_NUTZER="chimera-tor"
+
+gateway_umzug_von_tor() {
+	[ "$CHIMERA_GATEWAY_NUTZER" = "$GATEWAY_ALT_NUTZER" ] && return 0     # schon neu
+	id -u "$GATEWAY_ALT_NUTZER" >/dev/null 2>&1 || return 0               # nichts umzuziehen
+	if id -u "$CHIMERA_GATEWAY_NUTZER" >/dev/null 2>&1 && \
+	   [ "$(stat -c %u "$(rootpath "$CHIMERA_CONFIG")/geheim" 2>/dev/null)" = \
+	     "$(id -u "$CHIMERA_GATEWAY_NUTZER")" ]; then
+		return 0                                                          # schon umgezogen
+	fi
+
+	if is_dry_run; then
+		info "[wuerde] Nutzer/Dienst von $GATEWAY_ALT_NUTZER auf $CHIMERA_GATEWAY_NUTZER umziehen"
+		info "[wuerde] Besitz von config/ und state/ umhaengen (chown --from)"
+		info "[wuerde] chimera-tor.service/.socket anhalten und abmelden (Dateien bleiben)"
+		return 0
+	fi
+
+	log "Umzug $GATEWAY_ALT_NUTZER -> $CHIMERA_GATEWAY_NUTZER"
+	# 1. Alten Dienst anhalten, BEVOR die Dateien umgehaengt werden: ein
+	#    laufender Prozess mit falschen Rechten protokolliert sonst Fehler.
+	for _u in chimera-tor.service chimera-tor.socket; do
+		systemctl stop "$_u" >/dev/null 2>&1 || true
+		systemctl disable "$_u" >/dev/null 2>&1 || true
+	done
+	info "chimera-tor.service/.socket angehalten und abgemeldet (Dateien bleiben als Rueckweg)."
+
+	# 2. Besitz umhaengen -- nur die Baeume, die dem Dienst gehoeren.
+	_um_n=0
+	for _um_p in "$CHIMERA_CONFIG" "$CHIMERA_STATE" "$CHIMERA_LOGS_PRODUCTIVE" \
+	              "$CHIMERA_HOME_DIR/data" "$CHIMERA_SOURCE/../sohelper"; do
+		_um_r="$(rootpath "$_um_p")"
+		[ -d "$_um_r" ] || continue
+		_um_c="$(find "$_um_r" \( -user "$GATEWAY_ALT_NUTZER" -o -group "$GATEWAY_ALT_NUTZER" \) -print 2>/dev/null | wc -l)"
+		[ "${_um_c:-0}" -gt 0 ] || continue
+		chown -R --from="$GATEWAY_ALT_NUTZER:$GATEWAY_ALT_NUTZER" \
+		      "$CHIMERA_GATEWAY_NUTZER:$CHIMERA_GATEWAY_NUTZER" "$_um_r" 2>/dev/null || true
+		_um_n=$((_um_n + _um_c))
+	done
+	info "Besitz umgehaengt: $_um_n Pfad(e) gehoerten $GATEWAY_ALT_NUTZER."
+	manifest_record nutzer "$GATEWAY_ALT_NUTZER" "umgezogen_nach:$CHIMERA_GATEWAY_NUTZER" 2>/dev/null || true
 	return 0
 }
 
 # Systemnutzer sicherstellen. rc 0 ok, 2 nicht anlegbar.
 gateway_nutzer() {
-	_gn_u="$CHIMERA_TOR_NUTZER"
+	_gn_u="$CHIMERA_GATEWAY_NUTZER"
 	if id -u "$_gn_u" >/dev/null 2>&1; then
 		manifest_has nutzer "$_gn_u" || manifest_record nutzer "$_gn_u" vorher_da
 		info "Gateway-Nutzer vorhanden: $_gn_u"
@@ -318,6 +378,7 @@ gateway_einrichten() {
 
 	log "Gateway-Nutzer"
 	gateway_nutzer || return 2
+	gateway_umzug_von_tor || return 2
 	log ""
 
 	log "Ablagen (Regel 5t)"
@@ -334,14 +395,14 @@ gateway_einrichten() {
 
 	log "Units"
 	_sd_neu=0
-	service_datei "$_ge_dir/$CHIMERA_TOR_SOCKETUNIT" "$(gateway_socket_text)" || return 2
-	service_datei "$_ge_dir/$CHIMERA_TOR_DIENSTUNIT" "$(gateway_dienst_text)" || return 2
+	service_datei "$_ge_dir/$CHIMERA_GATEWAY_SOCKETUNIT" "$(gateway_socket_text)" || return 2
+	service_datei "$_ge_dir/$CHIMERA_GATEWAY_DIENSTUNIT" "$(gateway_dienst_text)" || return 2
 	service_datei "$_ge_dir/$CHIMERA_SITZUNG_SOCKETUNIT" "$(gateway_sitzung_socket_text)" || return 2
 	_ge_neu=$_sd_neu
 
 	if is_dry_run; then
 		info "[wuerde] systemctl daemon-reload"
-		info "[wuerde] systemctl enable --now $CHIMERA_TOR_SOCKETUNIT"
+		info "[wuerde] systemctl enable --now $CHIMERA_GATEWAY_SOCKETUNIT"
 		info "[wuerde] systemctl enable --now $CHIMERA_SITZUNG_SOCKETUNIT"
 		return 0
 	fi
@@ -351,12 +412,12 @@ gateway_einrichten() {
 	# Ein von Hand abgeschalteter Socket stuende dort weiter als "aktiviert".
 	# Darum zaehlt der Zustand (is-enabled UND is-active), nicht der Eintrag.
 	_ge_tor_neu=0
-	if ! manifest_has dienst "$CHIMERA_TOR_SOCKETUNIT" || \
-	   ! systemctl is-enabled --quiet "$CHIMERA_TOR_SOCKETUNIT" 2>/dev/null || \
-	   ! systemctl is-active --quiet "$CHIMERA_TOR_SOCKETUNIT" 2>/dev/null; then
-		systemctl enable --now "$CHIMERA_TOR_SOCKETUNIT" >/dev/null 2>&1 || {
-			err "systemctl enable --now $CHIMERA_TOR_SOCKETUNIT schlug fehl."; return 2; }
-		manifest_has dienst "$CHIMERA_TOR_SOCKETUNIT" || manifest_record dienst "$CHIMERA_TOR_SOCKETUNIT" aktiviert
+	if ! manifest_has dienst "$CHIMERA_GATEWAY_SOCKETUNIT" || \
+	   ! systemctl is-enabled --quiet "$CHIMERA_GATEWAY_SOCKETUNIT" 2>/dev/null || \
+	   ! systemctl is-active --quiet "$CHIMERA_GATEWAY_SOCKETUNIT" 2>/dev/null; then
+		systemctl enable --now "$CHIMERA_GATEWAY_SOCKETUNIT" >/dev/null 2>&1 || {
+			err "systemctl enable --now $CHIMERA_GATEWAY_SOCKETUNIT schlug fehl."; return 2; }
+		manifest_has dienst "$CHIMERA_GATEWAY_SOCKETUNIT" || manifest_record dienst "$CHIMERA_GATEWAY_SOCKETUNIT" aktiviert
 		_ge_tor_neu=1
 	fi
 	# Der Sitzungs-Socket hat einen eigenen Manifesteintrag: Er kam spaeter
@@ -403,31 +464,31 @@ gateway_einrichten() {
 	fi
 	if [ "$CHIMERA_WEB_NEU" = 1 ] && [ "$_ge_neu" = 0 ] && [ "$_ge_tor_neu" = 0 ]; then
 		# Neuer Hash: das Gateway liest die .env nur beim Start.
-		systemctl stop "$CHIMERA_TOR_DIENSTUNIT" >/dev/null 2>&1 || true
+		systemctl stop "$CHIMERA_GATEWAY_DIENSTUNIT" >/dev/null 2>&1 || true
 	fi
 	if [ "$_ge_neu" = 1 ] && [ "$_ge_tor_neu" = 0 ]; then
 		# Neue Unit-Fassung: Socket und Dienst neu laden. Der Socket-Neustart
 		# schliesst Verbindungen -- das Gateway hat noch keine Sitzungen.
-		systemctl reset-failed "$CHIMERA_TOR_DIENSTUNIT" >/dev/null 2>&1 || true
-		systemctl restart "$CHIMERA_TOR_SOCKETUNIT" || {
-			err "systemctl restart $CHIMERA_TOR_SOCKETUNIT schlug fehl."; return 1; }
-		systemctl stop "$CHIMERA_TOR_DIENSTUNIT" >/dev/null 2>&1 || true
+		systemctl reset-failed "$CHIMERA_GATEWAY_DIENSTUNIT" >/dev/null 2>&1 || true
+		systemctl restart "$CHIMERA_GATEWAY_SOCKETUNIT" || {
+			err "systemctl restart $CHIMERA_GATEWAY_SOCKETUNIT schlug fehl."; return 1; }
+		systemctl stop "$CHIMERA_GATEWAY_DIENSTUNIT" >/dev/null 2>&1 || true
 	fi
 	log ""
 
 	log "Nachweis"
 	# Ein echter Aufruf: er startet das Gateway per Socket-Aktivierung.
-	if ! "$_ge_prog" --ping "$(rootpath "$CHIMERA_TOR_SOCKET")" >/dev/null 2>&1; then
-		err "Das Gateway antwortet nicht auf $CHIMERA_TOR_SOCKET."
-		err "  journalctl -u $CHIMERA_TOR_DIENSTUNIT -n 30"
+	if ! "$_ge_prog" --ping "$(rootpath "$CHIMERA_GATEWAY_SOCKET")" >/dev/null 2>&1; then
+		err "Das Gateway antwortet nicht auf $CHIMERA_GATEWAY_SOCKET."
+		err "  journalctl -u $CHIMERA_GATEWAY_DIENSTUNIT -n 30"
 		return 1
 	fi
-	sleep "$CHIMERA_TOR_WARTEN"
-	_ge_aktiv="$(systemctl is-active "$CHIMERA_TOR_DIENSTUNIT" 2>/dev/null || true)"
-	_ge_nr="$(systemctl show -p NRestarts --value "$CHIMERA_TOR_DIENSTUNIT" 2>/dev/null || true)"
+	sleep "$CHIMERA_GATEWAY_WARTEN"
+	_ge_aktiv="$(systemctl is-active "$CHIMERA_GATEWAY_DIENSTUNIT" 2>/dev/null || true)"
+	_ge_nr="$(systemctl show -p NRestarts --value "$CHIMERA_GATEWAY_DIENSTUNIT" 2>/dev/null || true)"
 	if [ "$_ge_aktiv" != active ]; then
 		err "Das Gateway ist nicht aktiv (Zustand: ${_ge_aktiv:-unbekannt})."
-		err "  journalctl -u $CHIMERA_TOR_DIENSTUNIT -n 30"
+		err "  journalctl -u $CHIMERA_GATEWAY_DIENSTUNIT -n 30"
 		return 1
 	fi
 	case "$_ge_nr" in
@@ -447,10 +508,10 @@ gateway_einrichten() {
 # Reihenfolge: Socket und Dienst anhalten, Units weg, daemon-reload, Nutzer.
 gateway_rueckbau() {
 	_gr_befund=0
-	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_TOR_SOCKETUNIT" "$CHIMERA_TOR_DIENSTUNIT"; do
+	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
 		# Den Dienst gibt es nie im Manifest (er startet per Socket); beide
 		# immer anhalten, wenn der Socket unser ist.
-		manifest_has dienst "$CHIMERA_TOR_SOCKETUNIT" || continue
+		manifest_has dienst "$CHIMERA_GATEWAY_SOCKETUNIT" || continue
 		if is_dry_run; then
 			info "[wuerde] systemctl disable --now $_gr_e"
 		elif have_cmd systemctl; then
@@ -482,23 +543,23 @@ gateway_rueckbau() {
 	fi
 
 	# Der Gateway-Nutzer hat keine Daten; nur entfernen, was wir anlegten.
-	if manifest_has_exact nutzer "$CHIMERA_TOR_NUTZER" neu; then
+	if manifest_has_exact nutzer "$CHIMERA_GATEWAY_NUTZER" neu; then
 		if is_dry_run; then
-			info "[wuerde entfernen] Nutzer $CHIMERA_TOR_NUTZER"
-		elif ! id -u "$CHIMERA_TOR_NUTZER" >/dev/null 2>&1; then
-			info "schon weg: Nutzer $CHIMERA_TOR_NUTZER"
+			info "[wuerde entfernen] Nutzer $CHIMERA_GATEWAY_NUTZER"
+		elif ! id -u "$CHIMERA_GATEWAY_NUTZER" >/dev/null 2>&1; then
+			info "schon weg: Nutzer $CHIMERA_GATEWAY_NUTZER"
 		elif have_cmd userdel; then
-			userdel "$CHIMERA_TOR_NUTZER" >/dev/null 2>&1 || true
-			if id -u "$CHIMERA_TOR_NUTZER" >/dev/null 2>&1; then
-				warn "Nutzer blieb: $CHIMERA_TOR_NUTZER"; _gr_befund=1
+			userdel "$CHIMERA_GATEWAY_NUTZER" >/dev/null 2>&1 || true
+			if id -u "$CHIMERA_GATEWAY_NUTZER" >/dev/null 2>&1; then
+				warn "Nutzer blieb: $CHIMERA_GATEWAY_NUTZER"; _gr_befund=1
 			else
-				info "entfernt: Nutzer $CHIMERA_TOR_NUTZER"
+				info "entfernt: Nutzer $CHIMERA_GATEWAY_NUTZER"
 			fi
 		else
-			warn "userdel fehlt -- Nutzer $CHIMERA_TOR_NUTZER bleibt."; _gr_befund=1
+			warn "userdel fehlt -- Nutzer $CHIMERA_GATEWAY_NUTZER bleibt."; _gr_befund=1
 		fi
-	elif manifest_has nutzer "$CHIMERA_TOR_NUTZER"; then
-		info "Nutzer $CHIMERA_TOR_NUTZER bleibt: er war vor Chimera da."
+	elif manifest_has nutzer "$CHIMERA_GATEWAY_NUTZER"; then
+		info "Nutzer $CHIMERA_GATEWAY_NUTZER bleibt: er war vor Chimera da."
 	fi
 	return "$_gr_befund"
 }

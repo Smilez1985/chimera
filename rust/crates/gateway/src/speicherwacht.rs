@@ -24,7 +24,7 @@ pub struct Verbraucher {
 }
 
 /// Diese Prozesse werden **nie** als Verbraucher genannt (smilez: „PID 1,
-/// chimera.service, chimera-tor.service, systemd-*").
+/// chimera.service, chimera-gateway.service, systemd-*").
 ///
 /// Der Grund ist nicht Höflichkeit: wer sie pausiert, hält das Gerät an.
 /// Deshalb steht die Ausnahme hier und nicht im Aufrufer — sonst müsste sie
@@ -32,7 +32,7 @@ pub struct Verbraucher {
 pub fn ist_ausgenommen(pid: u32, name: &str) -> bool {
     pid <= 1
         || name == "chimera"
-        || name == "chimera-tor"
+        || name == "chimera-gateway"
         || name == "chimera-sohelper"
         || name.starts_with("systemd")
         || name.starts_with("kworker")
@@ -113,7 +113,7 @@ mod tests {
     fn ausnahmen_werden_nie_genannt() {
         assert!(ist_ausgenommen(1, "init"));
         assert!(ist_ausgenommen(2, "chimera"));
-        assert!(ist_ausgenommen(3, "chimera-tor"));
+        assert!(ist_ausgenommen(3, "chimera-gateway"));
         assert!(ist_ausgenommen(4, "systemd-journald"));
         assert!(ist_ausgenommen(5, "kworker/0:1"));
         assert!(!ist_ausgenommen(4242, "python3"));
@@ -639,7 +639,7 @@ mod pausieren_tests {
         assert!(darf_pausieren(1, "init").is_err());
         assert!(darf_pausieren(0, "irgendwas").is_err());
         assert!(darf_pausieren(2, "chimera").is_err(), "Chimera selbst");
-        assert!(darf_pausieren(3, "chimera-tor").is_err());
+        assert!(darf_pausieren(3, "chimera-gateway").is_err());
         assert!(darf_pausieren(4, "systemd-journald").is_err());
         assert!(darf_pausieren(5, "kworker/0:1").is_err());
         assert!(darf_pausieren(6, "ksoftirqd/0").is_err());

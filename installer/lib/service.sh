@@ -140,7 +140,7 @@ Environment=PYTHONUNBUFFERED=1
 # Zwei Blaetter, keins davon `chimera` selbst: systemd uebergibt jedes
 # genannte Verzeichnis an den Dienstnutzer, und ein RuntimeDirectory wird
 # beim Stoppen **geloescht**. Mit `chimera` in der Liste raeumte ein
-# Neustart des Dienstes /run/chimera samt `tor.sock` und `sitzung.sock` weg
+# Neustart des Dienstes /run/chimera samt `gateway.sock` und `sitzung.sock` weg
 # (15.11.2026 am Pi gesehen) -- die Sockets gehoeren anderen Einheiten.
 # Deshalb eigene Blaetter fuer Lebenszeichen und Anzeigespiegel.
 #
@@ -165,7 +165,7 @@ RestartPreventExitStatus=2
 # entschieden wird auf der monotonen Uhr, siehe lebenszeichen.py).
 #
 # **Seit 15.11.2026 unter /run, nicht unter $CHIMERA_STATE.** Der Dienst
-# laeuft als Nutzer `chimera`; `$CHIMERA_STATE` gehoert `root:chimera-tor`
+# laeuft als Nutzer `chimera`; `$CHIMERA_STATE` gehoert `root:chimera-gateway`
 # mit 0710, also schrieb er bei jedem Takt einen Fehlschlag ins Journal
 # ("[Errno 13] Permission denied", 24-mal in zehn Minuten am Pi). Unter dem
 # RuntimeDirectory gehoert das Verzeichnis dem Dienst selbst, und der Inhalt
@@ -639,7 +639,7 @@ service_watchdog() {
 # sind klein, aber ohne sie ist das Geraet blind. Der Agent selbst bleibt bei 0
 # -- er ist der wahrscheinliche Verursacher und wird von systemd neu gestartet.
 service_oom_schutz() {
-	for _so_u in chimera-tor.service chimera-runner.service chimera-sohelper.service; do
+	for _so_u in chimera-gateway.service chimera-runner.service chimera-sohelper.service; do
 		_so_d="$(service_unit_pfad)"
 		_so_z="$(dirname "$_so_d")/$_so_u.d/10-chimera-oom.conf"
 		if is_dry_run; then
@@ -655,7 +655,7 @@ service_oom_schutz() {
 OOMScoreAdjust=-900
 " || return 2
 	done
-	info "OOM-Schutz: chimera-tor, chimera-runner, chimera-sohelper (-900)"
+	info "OOM-Schutz: chimera-gateway, chimera-runner, chimera-sohelper (-900)"
 	return 0
 }
 

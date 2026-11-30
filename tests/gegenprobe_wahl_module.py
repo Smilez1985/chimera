@@ -20,7 +20,7 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
-JS = ROOT / "rust/crates/tor/web/module/wahl/wahl.js"
+JS = ROOT / "rust/crates/gateway/web/module/wahl/wahl.js"
 NODE_TEST = HIER / "js" / "wahl_module.mjs"
 
 MUTATIONEN = [

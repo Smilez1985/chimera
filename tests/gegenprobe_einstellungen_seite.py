@@ -25,7 +25,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 JS = HIER / "js" / "einstellungen_seite.mjs"
-QUELLE = ROOT / "rust/crates/tor/web/module/einstellungen/einstellungen.js"
+QUELLE = ROOT / "rust/crates/gateway/web/module/einstellungen/einstellungen.js"
 
 VERFAELSCHUNGEN = [
     (

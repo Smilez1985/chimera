@@ -4,7 +4,7 @@
 # Aufruf: sh gegenprobe-abruf.sh   (Ergebnis: "0 gruen" ist gut)
 . "$HOME/.cargo/env"
 cd "$(dirname "$0")" || exit 2
-F=crates/tor/src/abruf.rs
+F=crates/gateway/src/abruf.rs
 cp "$F" /tmp/gp-abruf.orig
 gruen=0
 zurueck() { cp /tmp/gp-abruf.orig "$F"; }
@@ -18,7 +18,7 @@ assert s.count(a) >= 1, "Muster fehlt: " + a
 open(f, "w").write(s.replace(a, b, 1))
 EOF
 	[ $? -eq 0 ] || { echo "MUSTER FEHLT: $1"; gruen=$((gruen + 1)); return; }
-	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-tor 'abruf::' >/tmp/gp-abruf-intern.log 2>&1; then
+	if CARGO_TARGET_DIR=/root/chimera-target cargo test --offline -p chimera-gateway 'abruf::' >/tmp/gp-abruf-intern.log 2>&1; then
 		echo "GRUEN (schlecht): $1"
 		gruen=$((gruen + 1))
 	else

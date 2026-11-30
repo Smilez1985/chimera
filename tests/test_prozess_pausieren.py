@@ -147,7 +147,7 @@ class Ausfuehrer:
         self.arbeit = self.dir / "arbeit"
         self.arbeit.mkdir()
         self.socket = self.dir / "s.sock"
-        self.tor_pfad = self.dir / "tor.sock"
+        self.tor_pfad = self.dir / "gateway.sock"
         self.tor = Gateway(self.tor_pfad)
         self.proc = subprocess.Popen(
             [str(prog), "--socket", str(self.socket), "--arbeit", str(self.arbeit),

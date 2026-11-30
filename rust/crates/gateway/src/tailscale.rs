@@ -170,7 +170,7 @@ pub fn zeile(socket: &str) -> Zeile {
 /// macht, und die einzige, die Tailscale selbst als Schnittstelle zusagt.
 ///
 /// Das Gateway darf das, weil es als **`operator`** eingetragen ist
-/// (`tailscale set --operator=chimera-tor`, Entscheidung smilez 13.11.).
+/// (`tailscale set --operator=chimera-gateway`, Entscheidung smilez 13.11.).
 /// Der Aufruf hängt trotzdem an der **Freigabe** `tailscale` — ein Knopf,
 /// der den Netzzugang abschaltet, gehört nicht immer an.
 pub fn steuern(aktion: &str) -> Result<String, String> {
@@ -206,7 +206,7 @@ pub fn steuern(aktion: &str) -> Result<String, String> {
 //
 // **Warum hier und nicht ueber eine Bruecke:** `tailscaled` laeuft als root,
 // aber das Gateway ist als **Operator** eingetragen (`"OperatorUser":
-// "chimera-tor"`, am 29.11.2026 in `tailscale debug prefs` gemessen). Damit
+// "chimera-gateway"`, am 29.11.2026 in `tailscale debug prefs` gemessen). Damit
 // darf es `up`/`down` selbst rufen -- genau wie das Ein-/Ausschalten, das seit
 // 13.11. so laeuft.
 

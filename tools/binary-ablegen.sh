@@ -4,7 +4,7 @@
 # Nimmt ein gebautes, statisches Programm (aarch64-musl) und legt es in seinen
 # Ordner, zusammen mit Pruefsumme und Stand:
 #
-#   gateway/chimera-tor-aarch64           --art tor
+#   gateway/chimera-gateway-aarch64           --art tor
 #   sohelper/chimera-sohelper-aarch64     --art sohelper
 #   <name>.sha256                         Pruefsumme (Format wie am Release)
 #   <name>.stand                          "<commit> <hash des rust/-Baums> <version>"
@@ -49,7 +49,7 @@ art_ordner() {
 
 art_asset() {
 	case "$1" in
-		tor)      printf '%s\n' chimera-tor-aarch64 ;;
+		tor)      printf '%s\n' chimera-gateway-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
 		*) return 1 ;;
@@ -58,7 +58,7 @@ art_asset() {
 
 art_programm() {
 	case "$1" in
-		tor)      printf '%s\n' chimera-tor ;;
+		tor)      printf '%s\n' chimera-gateway ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
 		*) return 1 ;;

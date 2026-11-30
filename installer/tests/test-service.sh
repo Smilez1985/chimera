@@ -304,8 +304,8 @@ WCFG="$R/etc/systemd/system.conf.d/10-chimera-watchdog.conf"
 if [ -f "$WCFG" ]; then ok "Watchdog-Drop-in angelegt"; else bad "Watchdog-Drop-in fehlt"; fi
 hat "Watchdog: Frist steht drin" "$WCFG" "RuntimeWatchdogSec=15s"
 hat "Watchdog: gehoert dem Manager" "$WCFG" "[Manager]"
-OOMU="$R/etc/systemd/system/chimera-tor.service.d/10-chimera-oom.conf"
-if [ -f "$OOMU" ]; then ok "OOM-Schutz fuer chimera-tor"; else bad "OOM-Schutz fehlt"; fi
+OOMU="$R/etc/systemd/system/chimera-gateway.service.d/10-chimera-oom.conf"
+if [ -f "$OOMU" ]; then ok "OOM-Schutz fuer chimera-gateway"; else bad "OOM-Schutz fehlt"; fi
 hat "OOM-Schutz: -900" "$OOMU" "OOMScoreAdjust=-900"
 # Neustart-Recht (29.11.2026): genau EIN Befehl, keine Argumente.
 # Hinweis fuer den naechsten Bearbeiter: in Shell-Dateien keine Umlaute --

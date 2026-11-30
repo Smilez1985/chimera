@@ -23,7 +23,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 JS = HIER / "js" / "avatar_seite.mjs"
-QUELLE = ROOT / "rust/crates/tor/web/module/anzeige/anzeige.js"
+QUELLE = ROOT / "rust/crates/gateway/web/module/anzeige/anzeige.js"
 
 MUTATION = ('  if (!eintrag || !eintrag.name) return "";\n'
             '  if (eintrag.dauerzustand) {',

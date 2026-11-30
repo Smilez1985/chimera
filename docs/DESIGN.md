@@ -770,7 +770,7 @@ System hängt"; einen hängenden **Dienst** deckt es nicht (dafür bräuchte es
 `WatchdogSec=` + `sd_notify` in der Unit, siehe ROADMAP).
 
 **OOMScoreAdjust: die kleinen Dienste sind geschützt, der Agent nicht.** Am Pi
-gemessen standen `chimera-tor`, `chimera-runner` und `chimera-sohelper` auf 0,
+gemessen standen `chimera-gateway`, `chimera-runner` und `chimera-sohelper` auf 0,
 während sshd −900 hatte: unter Speicherdruck wäre unser Gateway das Opfer
 gewesen. Jetzt −900 für die drei; `chimera.service` bleibt bei 0, weil er der
 wahrscheinliche Verursacher ist und von systemd neu gestartet wird.
@@ -805,7 +805,7 @@ steht hier, damit sie nicht als Nebenwirkung entsteht:
   (RSS, Startbefehl) und schlägt vor: pausieren (SIGSTOP), beenden oder
   nichts. **Pausieren/Beenden nur nach Freigabe** über die bestehende
   Freigabe-Mechanik — nie still.
-- **Ausgenommen:** PID 1, `chimera.service`, `chimera-tor.service`,
+- **Ausgenommen:** PID 1, `chimera.service`, `chimera-gateway.service`,
   `systemd-*`. Ein Gerät, das sich selbst pausiert, ist tot.
 - **Vor OOM geordnet neu starten**, wenn der Nutzer nicht reagiert:
   zuerst Inhalte und Protokolle aus tmpfs sichern, `sync`, dann `reboot`.
@@ -1115,7 +1115,7 @@ und je weniger der Nutzer eintragen muss, um so besser."
 
 - **Der Token liegt in der Geheim-Ablage**, nicht in der `.env`:
   `config/geheim/telegram/einstellung.json`, Modus 0600, Besitzer
-  `chimera-tor` (wie `geheim/ssh/`). Er kommt **nie** zurück — die Oberfläche
+  `chimera-gateway` (wie `geheim/ssh/`). Er kommt **nie** zurück — die Oberfläche
   sieht „gesetzt: ja/nein", die Quelle (`ablage`/`umgebung`) und den
   Bot-Namen. Jede Fehlermeldung ist geschwärzt (`Api::ohne_token`).
 - **Erst fragen, dann schreiben:** Der Token wird über `getMe` geprüft und
@@ -1186,7 +1186,7 @@ sind **ein** Kanal. Jede Ein- und Ausgabe landet in der Hauptsitzung und
 erscheint überall, ohne zusätzliche Modellkosten.
 
 - **Ein Sitzungs-Socket.** Der Dienst bietet genau einen Socket an
-  (`/run/chimera/sitzung.sock`, Besitzer `chimera`, Gruppe `chimera-tor`,
+  (`/run/chimera/sitzung.sock`, Besitzer `chimera`, Gruppe `chimera-gateway`,
   660). Das Gateway ist dessen **einziger Client**; Telegram und
   Web-Oberfläche sind beide Türen *im Gateway* (5n) und sprechen über
   denselben Socket. Es gibt keinen zweiten Weg in die Sitzung.
@@ -1433,12 +1433,12 @@ Es ist Pförtner und Orchestrator zugleich, nach dem Vorbild von rag4ll (dort Ab
     Welt ── Telegram, Ollama, Anthropic, Web-Oberfläche, MCP, Update
               │
          ┌────▼─────────────────────────────┐
-         │ Gateway  (Nutzer chimera-tor)    │  liest .env, hält die Schlüssel
+         │ Gateway  (Nutzer chimera-gateway)    │  liest .env, hält die Schlüssel
          │  · Anbieter-Ketten, Rückfall     │  Netzsuche, Zeitgrenzen
          │  · Telegram ein/aus              │  Positivliste (5j)
          │  · Web-Oberfläche                │  Passwort (5m)
          └────┬─────────────────────────────┘
-              │ Unix-Socket /run/chimera/tor.sock
+              │ Unix-Socket /run/chimera/gateway.sock
          ┌────▼─────────────────────────────┐
          │ Dienst (Nutzer chimera)          │  Agent, Werkzeuge, Anzeige, Ton
          │  IPAddressDeny=any               │  kein Netz, keine Schlüssel
@@ -1505,7 +1505,7 @@ Agent bekommt Netz nur, „wenn die Security Gates den Zugriff durchwinken“.
 Dokument noch, der Agent lese die `.env`: im Pfadschema der Regel 10r
 (`config/ root:chimera 750, .env 640`), in Regel 5t („der Agent liest dort
 die `.env`“) und im Installer, der genau das einrichtet. Regel 5l sagt das
-Gegenteil (`root:chimera-tor`, der Agent kann sie nicht lesen). Es gilt 5l
+Gegenteil (`root:chimera-gateway`, der Agent kann sie nicht lesen). Es gilt 5l
 zusammen mit dieser Verschärfung; die drei Stellen werden mit dem Bau der
 Sperre angeglichen.
 
@@ -1548,13 +1548,13 @@ wird also nicht gebraucht.
 **Bauplan, Stufe 1 — die Sperre (gebaut 11.11.2026).** Was unten steht,
 ist umgesetzt; am Pi noch nicht eingespielt. Ein Punkt hat sich beim Bauen
 geändert: Die `.env` darf Schritt 98 nicht anfassen — den Nutzer
-`chimera-tor` gibt es erst in Schritt 99, ein `chown` dort wäre ein stiller
+`chimera-gateway` gibt es erst in Schritt 99, ein `chown` dort wäre ein stiller
 Fehlschlag. Sie gehört jetzt Schritt 99.
 
 | Stelle | Heute | Wird |
 |---|---|---|
 | `installer/lib/service.sh`, Unit des Dienstes | `EnvironmentFile=$CHIMERA_CONFIG/.env`, keine Netzsperre | lädt die `.env` nicht; `IPAddressDeny=any` ohne Freigabe |
-| `installer/lib/service.sh`, `service_bereiche` | `config/` `root:chimera 750`, `.env` `root:chimera 640` | `.env` `root:chimera-tor`, für den Agenten unlesbar (Regel 5l) |
+| `installer/lib/service.sh`, `service_bereiche` | `config/` `root:chimera 750`, `.env` `root:chimera 640` | `.env` `root:chimera-gateway`, für den Agenten unlesbar (Regel 5l) |
 | `installer/lib/gateway.sh`, `gateway_ablagen` | setzt `config/` auf 751, „Agent liest dort die .env“ | Kommentar und Rechte nach 5l |
 | `provider/setup.py`, `build_registry` | ohne Gateway direkter Weg, `discover()` | ohne Gateway kein Anbieter, mit Grund gemeldet |
 | `tests/test_gateway_provider.py` | prüft „ohne Gateway bleibt der direkte Weg“ | prüft das Gegenteil |
@@ -1982,7 +1982,7 @@ ein Balken je Tag in reinem CSS (Breite in Prozent) — keine Bibliothek, kein
 zusätzlicher Dienst. Das Konten-Modul bekommt dafür einen zweiten Reiter
 „Verbrauch".
 
-**Gebaut (15.11.2026):** `rust/crates/tor/src/verbrauch.rs` mit
+**Gebaut (15.11.2026):** `rust/crates/gateway/src/verbrauch.rs` mit
 `op: verbrauch_notieren` / `op: verbrauch_lesen`; der **Tag kommt vom Dienst**
 (seine Ortszeit), nicht vom Gateway — ein Server rechnet keine Zeitzone aus
 einer Ziffernfolge. Python reicht den Block jetzt durch (`Reply.verbrauch` →
@@ -1990,7 +1990,7 @@ einer Ziffernfolge. Python reicht den Block jetzt durch (`Reply.verbrauch` →
 `Session.verbrauch_melden` ist der Haken, den der Dienst einhängt — ohne ihn
 wird nichts gezählt, und das ist im Protokoll zu sehen. Python schreibt
 **nicht selbst**, weil `state/` dem Gateway gehört (Regel 5t) und
-`CHIMERA_HOME` (0700 `chimera`) für `chimera-tor` nicht lesbar ist.
+`CHIMERA_HOME` (0700 `chimera`) für `chimera-gateway` nicht lesbar ist.
 Abrechnungsseite: `quota::verlauf_notieren` (Ringpuffer 500, `VERLAUF_MAX`)
 und `quota::veraenderung` (je Währung, Vorzeichen: negativ = verbraucht);
 `GET /api/verbrauch?tage=N` liefert beides. Am Pi belegt: ein Aufruf,
@@ -2048,7 +2048,7 @@ das Gateway neu; der Dienst hängt **nicht** per `Requires=` daran, damit
 ein abstürzendes Gateway nicht das Gesicht mitnimmt.
 
 **Socket-Aktivierung (Gerüst, Phase 4d Schritt 2):** systemd hält
-`/run/chimera/tor.sock` (`chimera-tor.socket`, Besitzer `chimera-tor`,
+`/run/chimera/gateway.sock` (`chimera-gateway.socket`, Besitzer `chimera-gateway`,
 Gruppe `chimera`, 0660) und startet das Gateway beim ersten Aufruf. Ein
 abgestürztes Gateway lässt den Aufrufer warten, statt ihn abzuweisen. Die
 Sperre `IPAddressDeny=any` für den Agent-Dienst kommt erst, wenn die
@@ -2181,8 +2181,8 @@ Folgt aus 5n und ersetzt die Fassung 1 (zwei Schreiber).
 
 | | Inhalt | liest | schreibt | Ort |
 |---|---|---|---|---|
-| **Anbieter** | Adressen, Schlüssel, Anmeldung, Telegram-Token, Web-Passwort (Hash) | Gateway | Gateway (Web-Oberfläche, Selbstübernahme), Installer | `/opt/chimera/config/.env`, **root:chimera-tor 660** |
-| **Wahl** | Reihenfolge, Ketten, Sprache, Zeitgrenzen | Gateway | Gateway (Telegram `/model`, Web, CLI) | `/opt/chimera/config/wahl.json`, root:chimera-tor 660 |
+| **Anbieter** | Adressen, Schlüssel, Anmeldung, Telegram-Token, Web-Passwort (Hash) | Gateway | Gateway (Web-Oberfläche, Selbstübernahme), Installer | `/opt/chimera/config/.env`, **root:chimera-gateway 660** |
+| **Wahl** | Reihenfolge, Ketten, Sprache, Zeitgrenzen | Gateway | Gateway (Telegram `/model`, Web, CLI) | `/opt/chimera/config/wahl.json`, root:chimera-gateway 660 |
 
 Der Agentennutzer `chimera` kann **keine** der beiden Dateien lesen.
 Was er von der Wahl wissen muss (z. B. die Sprache), bekommt er über den
@@ -2318,9 +2318,9 @@ Ein Wert, der sich nicht lesen lässt, bleibt „nicht lesbar" und wird **nicht*
 zu 0 (Regel 10g).
 
 **Umsetzung (Stand):** Rahmen, Anmeldung, Modul-Erkennung und das Chat-Modul
-stehen in `rust/crates/tor/src/web.rs` und `rust/crates/tor/web/`. Festgelegt
+stehen in `rust/crates/gateway/src/web.rs` und `rust/crates/gateway/web/`. Festgelegt
 dabei: Das Passwort liegt als `pbkdf2-sha256$N$SALZ$HASH` in
-`CHIMERA_WEB_PASSWORT_HASH` (erzeugt mit `chimera-tor --passwort-hash`, Eingabe
+`CHIMERA_WEB_PASSWORT_HASH` (erzeugt mit `chimera-gateway --passwort-hash`, Eingabe
 nur über stdin); Anmeldung gilt 12 Stunden im Cookie `HttpOnly; SameSite=Strict`;
 nach 5 Fehlversuchen je Minute antwortet das Gateway 429; jede Änderung
 (POST) braucht den Kopf `X-Chimera: 1`. Offen ist nur die Hülle (`GET /`),
@@ -2433,10 +2433,10 @@ Beispiele, keine Vorgabe.
   `.env` nach `config/geheim/`; die `.env` bleibt für Adressen und Schalter
   und wird vom Gateway nur gelesen. Der Installer übernimmt den Umzug in
   `migrate_from()`.
-- **Durchgang statt Lesen:** Die Ablagen-Ordner gehören `chimera-tor` (700).
+- **Durchgang statt Lesen:** Die Ablagen-Ordner gehören `chimera-gateway` (700).
   `config/` bekommt das Durchgangsrecht (751; der Agent liest dort die
   `.env`). `state/` bleibt dem Agent verschlossen (10r) und wird 710
-  `root:chimera-tor`: nur das Gateway darf hindurch, das Manifest bleibt
+  `root:chimera-gateway`: nur das Gateway darf hindurch, das Manifest bleibt
   für den Agent unerreichbar.
 - **Nach einer Schlüsseländerung startet sich das Gateway neu**; der Socket
   fängt Anfragen in der Zwischenzeit auf.
@@ -2452,7 +2452,7 @@ Beispiele, keine Vorgabe.
 > (Web-Modul, `/api/passwort-neu` für die Ersteinrichtung, `bin/web-passwort`
 > auf dem Gerät für den Notfall). Der **Werksreset** mit zwei Sätzen,
 > Vorlagenpool und Sperrstufen ist **nicht gebaut**: kein `reset` in
-> `rust/crates/tor/src/web.rs`, keine Seite dafür.
+> `rust/crates/gateway/src/web.rs`, keine Seite dafür.
 
 **Ändern:** Das alte Passwort wird geprüft (die Bremse aus 5m gilt),
 danach enden alle Anmeldungen.
@@ -2527,7 +2527,7 @@ dagegen nicht.
 5. **Einfach:** Ablegen heißt, ein Verzeichnis nach `/opt/chimera/web/module/`
    zu kopieren (Besitzer root). Dazu eine Vorlage `module/_vorlage/` mit
    `manifest.json` (Platzhalter), `modul.js` und `VARIABLEN.md`;
-   `chimera-tor --module-neu` setzt die Variablen ein und prüft mit demselben
+   `chimera-gateway --module-neu` setzt die Variablen ein und prüft mit demselben
    `manifest_lesen`, das beim Laden prüft; `--module-pruefen` zeigt die
    Prüfsumme. Entfernen heißt, das Verzeichnis zu löschen; die Freigabe verfällt.
 6. **Erweiterbar.** Wer etwas hinzufügt, ändert genau eine Stelle: eine
@@ -2545,7 +2545,7 @@ Nutzers; der Installer legt ihn unter einem eigenen Nutzer an.
 `--module-neu`, `--module-pruefen` mit Prüfsumme über alle Dateien, Dateinamen
 und -grenzen, ohne symbolische Verweise) und Punkt 6 für Sonden (`status.rs`).
 Offen sind Punkt 2 (Freigabe), 3 (Sandbox-iframe) und 4 (Modul-Socket).
-**Eingebaut sind neun Module** (`rust/crates/tor/src/web.rs`, `include_str!`):
+**Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).
 
@@ -2920,7 +2920,7 @@ Quellen sind Einträge der Registry; die Preise und Limits werden vor jedem
 Release neu geprüft.
 
 **Gebaut am 12.11.2026 (erste Stufe):** `op: web_suche` im Gateway
-(`rust/crates/tor/src/suche.rs`), Werkzeug `web_suche` im Agenten. Quellen
+(`rust/crates/gateway/src/suche.rs`), Werkzeug `web_suche` im Agenten. Quellen
 stehen in `wahl.json` unter `suche.quellen` als Liste, in dieser Reihenfolge:
 
 ```json
@@ -2952,7 +2952,7 @@ ist die Regel oben und keine Höflichkeit.
   kommt `keine_quelle` mit einem Beispiel — kein stiller Ausfall.
 - Treffer: höchstens 5 (bis 10 auf Auftrag), 400 Zeichen Auszug, 8.000
   Zeichen gesamt, **nichts auf Platte**.
-- **`web_abruf` (URL holen)** — gebaut 12.11.2026, `rust/crates/tor/src/abruf.rs`:
+- **`web_abruf` (URL holen)** — gebaut 12.11.2026, `rust/crates/gateway/src/abruf.rs`:
   `op: web_abruf` mit `url`. Die Positivliste der Ziele ist **kein zweiter
   Ort**, sondern `positiv` im Freigabe-Zustand (Regel „Freigabe je Werkzeug
   auf Zeit"): vor jedem Verbinden fragt das Gateway
@@ -3010,7 +3010,7 @@ Kennung hat zwei davon:
 |---|---|---|---|
 | **Denken und Dateien** | `chimera` | Chat, Gedächtnis, Arbeitsordner | Netz, Befehlsstart, Schlüssel |
 | **Ausführen** | `chimera-run` | `run`, `pausieren`, `beenden` | Netz, Schlüssel |
-| **Netz** | `chimera-tor` | Netz, Token, feste Werkzeuge (`web_*`, `repository`) | Befehlsstart, Schlüssel |
+| **Netz** | `chimera-gateway` | Netz, Token, feste Werkzeuge (`web_*`, `repository`) | Befehlsstart, Schlüssel |
 | **Schlüssel** | `chimera-sohelper` | SSH-Schlüssel, festes `ssh` | Netz, Befehlsstart |
 
 **„Ausführen" heißt: starten, was das Modell gewählt hat** (`run_command`).
@@ -3208,7 +3208,7 @@ Formaten werden IDs neu vergeben.
 **Streaming ist umschaltbar** (`stream` in `wahl.json`, Vorgabe **aus**):
 aus = eine Antwort, keine Akkumulation. An = NDJSON, Teilstücke je `index`
 zusammenkleben, Werkzeuge erst nach `done` ausführen. Der Schalter steht in
-GUI (Modul `wahl`), CLI (`chimera-tor --wahl-stream an|aus`) und Telegram
+GUI (Modul `wahl`), CLI (`chimera-gateway --wahl-stream an|aus`) und Telegram
 (`/stream`). Ollama hat `stream` default **true** — das Gateway setzt den
 Wert immer ausdrücklich.
 
@@ -3711,7 +3711,7 @@ es dem Farbwähler angesehen.
   Änderung sofort sehen. Ein zweiter Schreiber (Gateway) wäre eine zweite
   Wahrheit und ein Wettlauf.
 - **Darum liegt die Datei im Benutzerbereich, nicht in `state/`.** `state/`
-  gehört `root:chimera-tor` 0710 — der Dienst käme nicht heran (dieselbe Falle
+  gehört `root:chimera-gateway` 0710 — der Dienst käme nicht heran (dieselbe Falle
   wie beim Lebenszeichen, 15.11.). `$CHIMERA_HOME` gehört ihm, und
   `ReadWritePaths` der Unit deckt es ab.
 - **Der Weg vom Browser** ist eine Gateway-Op über den bestehenden
@@ -4818,7 +4818,7 @@ die Fenster der Modelle gemessen.
 
 | Datei | Agent | Nutzer (Telegram/Web) | durchgesetzt durch |
 |---|---|---|---|
-| SOUL, IDENTITY | nur **Vorschlag** | bestätigt oder verwirft | Besitzer `chimera-tor`, Gruppe `chimera`, 640: der Agent liest, das Gateway schreibt |
+| SOUL, IDENTITY | nur **Vorschlag** | bestätigt oder verwirft | Besitzer `chimera-gateway`, Gruppe `chimera`, 640: der Agent liest, das Gateway schreibt |
 | RULES | nichts | schreibt | wie oben |
 | USER, MEMORY | `hinzufügen`/`ändern`/`entfernen` je Eintrag, nie ganz ersetzen | kann alles | Schreiber ist allein `chimera-sitzung` (Rust), der Agent ruft über den Socket |
 | TRAITS | ein Eintrag je 7 Tage (8g) | kann zurücknehmen | `chimera-sitzung` zählt |
@@ -5555,7 +5555,7 @@ Stunde Stille von einem gewollten Nichtstun nicht zu unterscheiden.
   Systemzeit (Gerät ohne RTC) darf weder neu starten noch eine Frist
   verlängern.
   **Bis 15.11.2026 lag sie unter `state/`, und das war falsch:** `state/`
-  gehört `root:chimera-tor` mit 0710, der Dienst läuft als `chimera` —
+  gehört `root:chimera-gateway` mit 0710, der Dienst läuft als `chimera` —
   also schrieb er bei jedem Takt in ein Verzeichnis, in das er nicht
   schreiben darf (`[Errno 13] Permission denied`, 24-mal in zehn Minuten
   am Pi). Unter dem RuntimeDirectory gehört das Verzeichnis dem Dienst,
@@ -5566,7 +5566,7 @@ Stunde Stille von einem gewollten Nichtstun nicht zu unterscheiden.
   **Und ein eigenes Blatt, nicht `/run/chimera` selbst:** Ein
   `RuntimeDirectory` wird beim Stoppen des Dienstes **gelöscht**. Stand
   `chimera` mit in der Liste, räumte ein Neustart `/run/chimera` samt
-  `tor.sock` und `sitzung.sock` weg — die Sockets gehören anderen Einheiten
+  `gateway.sock` und `sitzung.sock` weg — die Sockets gehören anderen Einheiten
   (15.11.2026 am Pi gesehen: nach einem Restart war der Sitzungs-Socket
   weg). Deshalb `RuntimeDirectory=chimera/logs/productive chimera/state`:
   jedes Blatt gehört dem Dienstnutzer, das Elternverzeichnis bleibt den
@@ -5949,7 +5949,7 @@ den 10s für Root schon geht: der Nutzer entscheidet **einmal mit einer
 Frist**, danach entscheidet die Uhr — nicht der Agent.
 
 **Zustand und Form.** `config/freigaben/freigaben.json` (eigener Ordner
-`chimera-tor` 700, Datei 660 — wie `config/wahl/`; das
+`chimera-gateway` 700, Datei 660 — wie `config/wahl/`; das
 Gateway schreibt, der Agent liest sie **nie** — er bekommt „erlaubt“ oder
 „abgelehnt“ mit Grund):
 
@@ -6133,7 +6133,7 @@ die Türen sie schreiben.
 
 - **Ablauf:** `run` prüft erst die harten Regeln (`safety.py`-Port), dann
   fragt er `{"op":"freigabe_pruefen","werkzeug":"run_command","ziel":"<programm>"}`
-  über `/run/chimera/tor.sock`. Erst ein „erlaubt" führt zur Ausführung.
+  über `/run/chimera/gateway.sock`. Erst ein „erlaubt" führt zur Ausführung.
 - **Ziel ist der Programmname** (Basename von `argv[0]`, klein geschrieben),
   nicht die ganze Zeile: eine Liste von Kommandozeilen träfe nie, und
   „Werkzeug, Ziel als Zusatz" meint ein Ziel, das man hinschreiben kann.
@@ -6144,7 +6144,7 @@ die Türen sie schreiben.
   weiterhin abgelehnt, auch bei „für immer".
 - **Rechte:** Der Ausführer bekommt die Gruppe `chimera`
   (`SupplementaryGroups=`), sonst kommt er nicht an den Gateway-Socket
-  (0660 `chimera-tor:chimera`). Er liest den Zustand trotzdem nie selbst —
+  (0660 `chimera-gateway:chimera`). Er liest den Zustand trotzdem nie selbst —
   `InaccessiblePaths=/opt/chimera/config` bleibt.
 - **`ssh` im normalen Weg bleibt gesperrt:** Netzprogramme lehnt der
   Ausführer grundsätzlich ab (`IPAddressDeny=any`, kein Netz) — auch mit
@@ -6269,8 +6269,8 @@ Regeln selbst.
 
 **Entschieden (smilez, 10.11.2026): ein eigener Nutzer, `chimera-sohelper`**
 (secops helper). Nutzer, Unit und Programm tragen denselben Namen, wie bei
-`chimera-tor`. Keiner der vorhandenen Nutzer kommt in Frage (am Pi
-nachgesehen): `chimera` führt den Agenten aus, `chimera-tor` hat Netz und
+`chimera-gateway`. Keiner der vorhandenen Nutzer kommt in Frage (am Pi
+nachgesehen): `chimera` führt den Agenten aus, `chimera-gateway` hat Netz und
 Schlüssel, `dietpi` hat `sudo` ohne Passwort; root scheidet aus. Der
 Ausführer bekommt **weniger** Rechte als der Agent: keine Hardware-Gruppen,
 kein Netz, keine Schlüssel, kein `sudo`, keine Anmeldung. Ihm gehört der
@@ -6283,7 +6283,7 @@ Befehl wie `venv/bin/python ...` läuft — er darf aber nicht an die
 Zugangsdaten kommen. Deshalb:
 
 - Das venv ist lesbar und ausführbar.
-- Die Schlüssel bleiben in `config/.env` (`root:chimera-tor` 0640) — wie
+- Die Schlüssel bleiben in `config/.env` (`root:chimera-gateway` 0640) — wie
   entschieden (5l).
 - Die Unit des Ausführers bekommt `InaccessiblePaths=/opt/chimera/config`.
   Er sieht das venv, den Schlüssel sieht er nicht.
@@ -6315,7 +6315,7 @@ Ausführer für ihn.
 - Läuft der Ausführer nicht, wird **nichts** ausgeführt und das Modell
   erfährt den Grund — kein Rückfall auf die Ausführung im Dienst.
 - Speicher im Ruhezustand wird am Pi gemessen (Vergleichswert:
-  `chimera-tor --dienst` mit 1,6 MB RSS, 3.11.).
+  `chimera-gateway --dienst` mit 1,6 MB RSS, 3.11.).
 
 **Was noch fehlt — und was ausdrücklich nicht kommt** (Stand 14.11.2026).
 
@@ -6356,7 +6356,7 @@ Programm. Drei Schichten, alle drei nötig:
    Unit: der Agent liest und denkt (`chimera`, kein Netz, kein root), der
    Ausführer führt aus (`chimera-sohelper`, `IPAddressDeny=any`, nur sein
    Arbeitsordner beschreibbar), das Gateway ist der einzige Netznutzer
-   (`chimera-tor`, 5t-Ablagen, `MemoryMax`). Ein Prozess, der zwei Klassen
+   (`chimera-gateway`, 5t-Ablagen, `MemoryMax`). Ein Prozess, der zwei Klassen
    kann, ist zwei Prozesse zu wenig.
 2. **Was er erreichen kann.** Netz, Ordner und Speicher stehen in der Unit
    (`IPAddressDeny`/`IPAddressAllow`, `InaccessiblePaths`, `ReadWritePaths`,
@@ -6514,7 +6514,7 @@ still weiterzumachen. Ein Vorschlag des Agenten kann diesen Schritt nicht
 auslösen: er nennt Adresse und Nutzer, den Fingerabdruck bestätigt der
 Nutzer.
 
-**Was davon steht (12.11., `rust/crates/tor/src/ssh.rs`).** Tabelle,
+**Was davon steht (12.11., `rust/crates/gateway/src/ssh.rs`).** Tabelle,
 Web-Modul „Fernzugriff“ und die Vorschlags-Op `ssh_vorschlag` sind gebaut.
 Was ein Eintrag können muss, damit er **wirkt**: `herkunft: "nutzer"` **und**
 ein Hostschlüssel mit gerechnetem Fingerabdruck (`SHA256:…`). Ein Vorschlag
@@ -6703,8 +6703,8 @@ bestehen (die Prompt-Schicht kann die bekannten Geheimnisse aus
 ist die Ausnahme, nicht der Mechanismus.
 
 **Der eine Kanal, viele Türen.** Die Ablage ist `config/geheim/ssh/<host>`
-(0600, `chimera-tor`); der Agent kann sie nicht lesen (`InaccessiblePaths`
-auf `config/`, und er läuft als `chimera`, nicht als `chimera-tor`). Eingeben
+(0600, `chimera-gateway`); der Agent kann sie nicht lesen (`InaccessiblePaths`
+auf `config/`, und er läuft als `chimera`, nicht als `chimera-gateway`). Eingeben
 darf der Nutzer sie über **jede** seiner Türen — dieselbe Datei, dieselbe
 Prüfung:
 1. **Web-Modul „Fernzugriff"** (Passwortfeld je Host, Aufnahme-Knopf) —
@@ -6713,7 +6713,7 @@ Prüfung:
    nach dem Absenden (gebaut 12.11.: `POST /api/ssh/geheim`,
    `/api/ssh/geheim-loeschen`).
 2. **Kommandozeile** auf dem Gerät oder über SSH dorthin:
-   `chimera-tor --geheim-ssh <host>` liest das Passwort **ohne Echo** vom
+   `chimera-gateway --geheim-ssh <host>` liest das Passwort **ohne Echo** vom
    Terminal (kein `argv`, keine Shell-Historie) und schreibt die Datei.
 3. **Telegram**: ein Befehl, den das Gateway verarbeitet (`/passwort <host>`),
    nicht der Agent. Die Nachricht wird nach dem Schreiben **gelöscht** und ihr
@@ -6782,7 +6782,7 @@ erreicht, bleibt `failed` und meldet sich bei **niemandem**; am Gerät lief der
 Dienst 22 Stunden ohne Sitzungs-Socket, weil `chimera-sitzung.socket` nach einem
 Installerlauf inaktiv geblieben war.
 
-1. **Eine Regelmaschine, kein Modell.** `chimera-tor --mojo` führt feste
+1. **Eine Regelmaschine, kein Modell.** `chimera-gateway --mojo` führt feste
    Prüfungen aus und fragt nie ein Sprachmodell. Es läuft offline und braucht
    weder Netz noch Anbieter.
 2. **Oracle und Miracle.** Ohne Flag **liest** es nur und ändert nichts.
@@ -6817,7 +6817,7 @@ Installerlauf inaktiv geblieben war.
    und auf der Oberfläche, **bei jedem Befund**.
    **Ort der Prüfung:** Das Journal des Systems ist für Nutzer ohne Gruppe
    `systemd-journal` nicht lesbar (am Gerät gemessen, auch nicht für
-   `chimera-tor`). Mojo läuft deshalb als eigene Unit mit dem Recht zum Lesen
+   `chimera-gateway`). Mojo läuft deshalb als eigene Unit mit dem Recht zum Lesen
    (Gruppe `systemd-journal`), nicht im Dienst des Agenten (Regel „Agent ist ein
    eigener Nutzer“, 10r).
 
@@ -6859,14 +6859,14 @@ Installerlauf inaktiv geblieben war.
     neuer Versuch. Erst nach drei Runden ist es ein Befund. Grund (am Pi
     2.11.): 20 Versuche à 4,5 s = 91 Sekunden Stillstand im Fortschrittsbalken,
     wenn der Dateiname im Release nicht stimmt.
-11. **Die ersten Prüfungen:** Dienste `chimera`, `chimera-tor`,
+11. **Die ersten Prüfungen:** Dienste `chimera`, `chimera-gateway`,
    `chimera-hardware` (failed, zu viele Neustarts); beide Sockets (inaktiv trotz
    aktiviert); Hardware-Erkennung; Protokoll auf der Karte schreibbar; Speicher
    (`MemAvailable`); Anbieter (Gateway erreichbar, Ollama erreichbar, ein Modell
    gewählt). Die Reparatur „Socket nachziehen“ heißt: Dienst stoppen, Socket
    starten, Dienst starten, dann prüfen, ob `/run/chimera/sitzung.sock` da ist.
 10. **Die Meldeunit.** `chimera-mojo@.service` hängt per
-   `OnFailure=chimera-mojo@%N.service` an `chimera`, `chimera-tor` und
+   `OnFailure=chimera-mojo@%N.service` an `chimera`, `chimera-gateway` und
    `chimera-hardware`. **Gemessen am Gerät (systemd 257): `OnFailure=` feuert bei
    jedem Fehlschlag, nicht erst nach Erreichen der Startgrenze.** Die Unit muss
    darum Zwischenfehler von der Aufgabe trennen: Steht der Dienst noch auf
@@ -7111,13 +7111,13 @@ Vorteil, sondern eine zweite Toolchain. Es bleibt bei einer.
   dazu). Das frühere Prerelease-Verfahren (`rust-<commit>`) ist damit
   abgelöst.
 
-  **Entschieden (smilez, 10.11.2026): `gateway/chimera-tor-aarch64`.**
+  **Entschieden (smilez, 10.11.2026): `gateway/chimera-gateway-aarch64`.**
   Das Binary liegt in einem eigenen Ordner `gateway/` in der Repo-Wurzel
   (klein geschrieben wie `docs/`, `rust/`, `installer/`); der Dateiname
   bleibt der, den Code und CI schon benutzen. Daneben zwei kleine Dateien,
   beide von der CI bzw. vom Ablege-Werkzeug geschrieben:
-  `chimera-tor-aarch64.sha256` (Prüfsumme, wie heute am Release) und
-  `chimera-tor-aarch64.stand` (`<commit> <hash des rust/-Baums> <version>`
+  `chimera-gateway-aarch64.sha256` (Prüfsumme, wie heute am Release) und
+  `chimera-gateway-aarch64.stand` (`<commit> <hash des rust/-Baums> <version>`
   — derselbe Aufbau wie `state/rust-stand`). Der Ordner liegt außerhalb von
   `rust/`, damit der Hash des Rust-Baums unberührt bleibt.
 
@@ -7138,7 +7138,7 @@ Vorteil, sondern eine zweite Toolchain. Es bleibt bei einer.
   `VERSION` der Quelle nennt. Die CI baut das Binary auf `ubuntu-24.04-arm`
   und führt es dort aus (Regel 14); das Ablegen ist ein Commit von uns oder
   ein CI-Lauf.
-- **Ablage:** `/opt/chimera/bin/chimera-tor`, Besitzer root, Modus 755,
+- **Ablage:** `/opt/chimera/bin/chimera-gateway`, Besitzer root, Modus 755,
   Manifest-Art `datei` mit der Prüfsumme als Angabe. Rückbau 55 entfernt
   die Datei, `bin/` nur, wenn sie leer ist. Der Schritt startet nichts;
   Nutzer, Unit und Socket kommen mit dem Gerüst (Phase 4d, Schritt 2).
@@ -7284,7 +7284,7 @@ selbst**, nicht in einem Aufrufparameter — damit sie bei jedem Lauf gilt.
      von dort installiert), so waren Startbaum und Ziel gleich. Der Lauf galt
      als „Kein neuer Stand … nichts wird angefasst“, die Klammer blieb aus —
      **kein Update-Gesicht, keine angehaltenen Dienste** — und Schritt 55
-     ersetzte das Binary trotzdem und startete `chimera-tor` neu. Also genau
+     ersetzte das Binary trotzdem und startete `chimera-gateway` neu. Also genau
      der Tausch unter einem laufenden Dienst, den die Klammer verhindern soll,
      ohne dass der Nutzer am Gerät etwas sah.
    - **Ein Lauf ohne Anhalten gibt es nur noch, wo er nichts ändern kann:**
@@ -7309,11 +7309,11 @@ selbst**, nicht in einem Aufrufparameter — damit sie bei jedem Lauf gilt.
      nie wieder gestartet, und die Klammer meldete trotzdem „Dienste wieder
      gestartet“. Stiller Erfolg.
    - Anhalten: `chimera-mojo.timer` und weitere Timer, **dann die Dienste**
-     (`chimera.service`, `chimera-tor.service`), **zuletzt die Sockets**.
+     (`chimera.service`, `chimera-gateway.service`), **zuletzt die Sockets**.
      Dienste vor Sockets, damit kein Dienst ohne Socket zurückbleibt.
-   - Starten: `chimera-tor.socket`, `chimera-sitzung.socket` (Sockets zuerst),
+   - Starten: `chimera-gateway.socket`, `chimera-sitzung.socket` (Sockets zuerst),
      dann `chimera.service`, die Timer, zuletzt das Gateway über den Socket
-     wecken (`chimera-tor --ping`) — es startet nicht direkt, es braucht
+     wecken (`chimera-gateway --ping`) — es startet nicht direkt, es braucht
      `LISTEN_FDS`.
    - Gestartet wird, was **vorher lief** oder was danach laufen soll; nicht
      blind alles.
@@ -7459,7 +7459,7 @@ Lauf hätte wie ein ausgefallener ausgesehen.
 Ein Befund (rc 1) ist **kein** Fehler — sonst wäre nach jedem Lauf mit
 fehlendem Gateway-Binary alles rot. Ein ausstehender Neustart (rc 3) ebenso
 wenig: er ist blau, nicht rot.
-Bei einem Fehler ab rc 2 steigt **Mojo** ein (`chimera-tor --mojo --miracle`,
+Bei einem Fehler ab rc 2 steigt **Mojo** ein (`chimera-gateway --mojo --miracle`,
 abgekoppelt als `chimera-mojo-install`).
 Jede Backlight-Änderung wird mit Grund protokolliert („Hintergrundlicht: N %
 (Grund)"), und der Zeichner schreibt eine Spur nach
@@ -7512,7 +7512,7 @@ Neustart, wird auf den Stand vor dem Neustart zurueckgerollt.
 - `systemctl reboot`.
 - Nach dem Start laeuft **einmal** `chimera-mojo-fortsetzung.service`
   (`ConditionPathExists=` auf den Marker, kein Dauerlaeufer) und ruft
-  `chimera-tor --mojo --miracle --fortsetzen` auf: Runden zaehlen weiter,
+  `chimera-gateway --mojo --miracle --fortsetzen` auf: Runden zaehlen weiter,
   Marker am Ende weg.
 - **Rueckfall:** Bringt der Neustart nichts (dieselben Befunde bleiben),
   stellt Mojo die Dateien aus dem Snapshot wieder her und meldet den Befund
@@ -7536,7 +7536,7 @@ venv: 107 MB). Die Messung:
 | Datentraeger | 117 GB, 18 GB belegt, 95 GB frei |
 | `source/` / `state/` / `productive/` | 3 MB / 40 KB / 107 MB |
 | `chimera.service` (Agent) | 47 MB RSS, **28,4 % eines Kerns im Leerlauf** |
-| `chimera-tor --dienst` | 1,6 MB RSS, 0,2 % |
+| `chimera-gateway --dienst` | 1,6 MB RSS, 0,2 % |
 | Mojo-Pruefung (`--mojo --oracle`) | 528 ms, **6 MB** Spitze, Exitcode 0 |
 
 Daraus folgt fuer den Snapshot: nicht „100 MB frei", sondern **die Groesse der
@@ -7591,7 +7591,7 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    JSON-RPC 2.0 mit Zeilenrahmen und kennt nur einen Bytestrom. Darunter liegen
    austauschbare Transporte, jeder ein eigenes Stück Code mit eigenem Test:
    - **stdio** (Standard von ACP): Der Client startet einen Prozess. Auf dem Pi
-     ist das ein kleiner **Vermittler** (`chimera-tor --acp-stdio`), der den
+     ist das ein kleiner **Vermittler** (`chimera-gateway --acp-stdio`), der den
      Strom an das Gateway weiterreicht; er läuft auf dem Rechner der IDE.
    - **Unix-Socket** am Gateway für lokale Clients (Rechte wie bei den anderen
      Sockets, Regel „Gateway“).
@@ -7768,7 +7768,7 @@ Abhängigkeit.
    (`/var/run/tailscale/tailscaled.sock`, `GET /localapi/v0/status`), und nur
    so viel, wie eine Statuszeile braucht: Zustand, eigener Name, eigene
    Adressen, Zahl der Peers online. Die Anfrage steht als **eine** Zeile in
-   `rust/crates/tor/src/tailscale.rs` und braucht den Host-Kopf
+   `rust/crates/gateway/src/tailscale.rs` und braucht den Host-Kopf
    `local-tailscaled.sock` — mit `localhost` antwortet die LocalAPI **403**,
    was am 13.11. wie ein Rechteproblem aussah (es war die Anfrage).
 4. **Schalten: das Programm, nicht die LocalAPI.** An- und Abschalten geht

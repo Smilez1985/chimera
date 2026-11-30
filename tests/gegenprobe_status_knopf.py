@@ -20,7 +20,7 @@ from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
-JS = ROOT / "rust/crates/tor/web/module/status/status.js"
+JS = ROOT / "rust/crates/gateway/web/module/status/status.js"
 NODE_TEST = HIER / "js" / "status_knopf.mjs"
 
 MUTATIONEN = [
@@ -42,9 +42,9 @@ MUTATIONEN = [
     # 4. Die Knopf-Liste ist die Zusage "welche Dienste haben einen Knopf" --
     #    sie muss zur Route passen. Ein fehlender Eintrag faellt auf.
     ("dienst-fehlt-in-der-liste",
-     'const KNOPF = ["chimera", "chimera-tor", "chimera-runner", "chimera-sohelper"];',
+     'const KNOPF = ["chimera", "chimera-gateway", "chimera-runner", "chimera-sohelper"];',
      'const KNOPF = ["chimera", "chimera-runner", "chimera-sohelper"];',
-     "Knopf bei chimera-tor"),
+     "Knopf bei chimera-gateway"),
 ]
 
 

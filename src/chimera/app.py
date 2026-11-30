@@ -955,7 +955,7 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     # Der Schalter gehoert dem Dienst, das Gateway reicht nur durch.
     session.audio_bruecke = chi
     # Und der Verbrauch jedes Umlaufs geht ans Gateway, das die Ablage
-    # fuehrt (state/ gehoert chimera-tor, DESIGN „Verbrauch" 15.11.2026).
+    # fuehrt (state/ gehoert chimera-gateway, DESIGN „Verbrauch" 15.11.2026).
     session.verbrauch_melden = chi._verbrauch_melden
     # Und die LED (Operation "led"): Damit meldet der Installer auch dann
     # seinen Ausgang, wenn er den Dienst gar nicht angehalten hat.

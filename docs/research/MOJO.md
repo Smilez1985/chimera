@@ -187,7 +187,7 @@ einer `oneshot`-Voraussetzung ergeben sich die Zeilen oben.
 
 **Rechte (am Gerät gemessen):** Ohne root liest `systemctl show` Zustand und
 Ergebnis, aber `journalctl` meldet „No journal files were opened due to
-insufficient permissions“, auch für `chimera-tor`. Mojo braucht die Gruppe
+insufficient permissions“, auch für `chimera-gateway`. Mojo braucht die Gruppe
 `systemd-journal`.
 
 **Grenze:** Fünf der Ursachen liefert systemd als Zahl und je einen bekannten
@@ -218,13 +218,13 @@ Reparatur von Hand: Dienst stoppen, Socket starten, Dienst starten. Das ist eine
 
 ## 5. Folgerungen für den Bau
 
-1. **`chimera-tor --mojo [--miracle] [--json]`** im Gateway: Prüfungen als
+1. **`chimera-gateway --mojo [--miracle] [--json]`** im Gateway: Prüfungen als
    `impl Pruefung` plus eine Zeile in `pruefungen()` (wie bei den Sonden),
    Befund mit Code, Schwere, Stufe, Reparatur.
 2. **Nachprüfung als Wahrheit**: `--miracle` führt Stufe 1 aus, prüft erneut, meldet
    `unreparierbar`, wenn derselbe Code zurückkehrt.
 3. **Meldeunit** `chimera-mojo@.service` per `OnFailure=` an `chimera`,
-   `chimera-tor` und `chimera-hardware`; trennt Zwischenfehler von Aufgabe.
+   `chimera-gateway` und `chimera-hardware`; trennt Zwischenfehler von Aufgabe.
 4. **Zeitgeber** `chimera-mojo.timer` (nach dem Boot und stündlich), weil ein
    Dienst, der nie scheitert, aber still falsch läuft (Socket aus), kein
    `OnFailure=` auslöst.
@@ -257,7 +257,7 @@ repairs. A finding has a severity, subsystem, stable code and fix tier. The key
 mechanism is the **re-check after a repair**: if the same code reappears, the
 repair did not hold and the finding is reported as not repairable — exactly the
 retry-then-fail-loudly chain Chimera needs. Chimera adopts it in Rust inside the
-gateway (`chimera-tor --mojo [--miracle]`), with a failure unit
+gateway (`chimera-gateway --mojo [--miracle]`), with a failure unit
 (`OnFailure=chimera-mojo@%N.service`) and a timer. Measured on the Pi Zero 2 W
 (systemd 257): `OnFailure=` fires on **every** failed start, not only when the
 start limit is reached, so the unit must tell intermediate failures from giving

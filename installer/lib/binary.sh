@@ -3,7 +3,7 @@
 #
 # DESIGN Regel 14: Was dauernd laeuft und nicht auf das Modell wartet, ist
 # Rust. Gebaut wird NIE auf dem Geraet. Die fertigen Binaries liegen mit im
-# Repo (`gateway/chimera-tor-aarch64`, `sohelper/chimera-sohelper-aarch64`,
+# Repo (`gateway/chimera-gateway-aarch64`, `sohelper/chimera-sohelper-aarch64`,
 # smilez 10.11./11.11.2026) und kommen mit jedem Release neu; hier wird nichts
 # nachgeladen, es braucht kein Netz.
 #
@@ -28,7 +28,7 @@
 
 binary_art_programm() {
 	case "$1" in
-		tor)      printf '%s\n' chimera-tor ;;
+		tor)      printf '%s\n' chimera-gateway ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
 		*) return 1 ;;
@@ -37,7 +37,7 @@ binary_art_programm() {
 
 binary_art_asset() {
 	case "$1" in
-		tor)      printf '%s\n' chimera-tor-aarch64 ;;
+		tor)      printf '%s\n' chimera-gateway-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
 		*) return 1 ;;
@@ -81,7 +81,7 @@ binary_art_lokal_var() {
 # antwortete auf neue Operationen mit "Unbekannte Operation".
 binary_art_dienst() {
 	case "$1" in
-		tor)      printf '%s\n' chimera-tor.service ;;
+		tor)      printf '%s\n' chimera-gateway.service ;;
 		sohelper) printf '%s\n' chimera-sohelper.service ;;
 		fdpass)   printf '%s\n' "" ;;
 		*) return 1 ;;

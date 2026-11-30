@@ -82,18 +82,18 @@ Telegram stays because it is the only channel that works when you are not
 in the room. Voice is added beside it, not on top of it.
 
 > **Status:** Telegram is built (`src/chimera/bot/telegram.py`, the gateway's
-> own door in `rust/crates/tor/src/telegram.rs`) and **one conversation** is
+> own door in `rust/crates/gateway/src/telegram.rs`) and **one conversation** is
 > real: every door asks the same session, the same memory, the same history
 > (DESIGN 5d). Voice is **not built** — see the next-but-one section.
 
 ## Bring your own model
 
 No provider is mandatory. Every call leaves the device through the gateway
-(`chimera-tor`), which owns the keys and the only network connection — the
+(`chimera-gateway`), which owns the keys and the only network connection — the
 agent itself has no network at all (DESIGN 5l/5n).
 
 - **DeepSeek** — OpenAI-compatible, built and in use
-  (`rust/crates/tor/src/deepseek.rs`); streaming, tool calls, usage, balance
+  (`rust/crates/gateway/src/deepseek.rs`); streaming, tool calls, usage, balance
 - **Ollama** on your own network — first-class, not a special case
 - **Anthropic** — the connector exists (`src/chimera/provider/anthropic.py`,
   runtime client identifier, API key *and* subscription) but is **not
@@ -121,11 +121,11 @@ They talk over Unix sockets in `/run/chimera/`, started by systemd.
 | process | user | network | job |
 |---|---|---|---|
 | `chimera` (Python) | `chimera` | none (`IPAddressDeny=any`) | agent loop, face, renderer, memory, skills |
-| `chimera-tor` (Rust) | `chimera-tor` | yes | gateway: model calls, web UI, Telegram, grants, SSH hosts |
+| `chimera-gateway` (Rust) | `chimera-gateway` | yes | gateway: model calls, web UI, Telegram, grants, SSH hosts |
 | `chimera-sohelper` (Rust) | `chimera-sohelper` | none (`IPAddressDeny=any`) | the only process that runs commands |
 
-Sockets: `tor.sock`, `sitzung.sock`, `sohelper.sock`. The installer brings
-13 modules, three services, three sockets and two timers; `chimera-tor
+Sockets: `gateway.sock`, `sitzung.sock`, `sohelper.sock`. The installer brings
+13 modules, three services, three sockets and two timers; `chimera-gateway
 --mojo` checks the health of all of it and names the cause before repairing
 anything. Settings and state live in `/opt/chimera` (`config/`, `state/`),
 each directory with exactly one writer (DESIGN 5t).
@@ -189,7 +189,7 @@ a face and two ways to talk to it; a desktop would only eat the headroom the
 renderer and speech models need.
 
 **The web UI is not a future idea any more.** It is part of the gateway
-(`chimera-tor`, port 8080), asks for a password before anything else, and
+(`chimera-gateway`, port 8080), asks for a password before anything else, and
 carries nine modules: chat, status, providers, balance, grants, choice,
 SSH hosts, network and the Ollama catalogue. No framework, no X server.
 

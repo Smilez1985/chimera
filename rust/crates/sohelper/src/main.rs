@@ -123,7 +123,7 @@ fn main() {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            // Dieselbe Form wie beim Gateway ("chimera-tor <VERSION>"): Der
+            // Dieselbe Form wie beim Gateway ("chimera-gateway <VERSION>"): Der
             // Installer prueft damit, ob das abgelegte Binary zur VERSION im
             // Repo passt (Aufnahme in DESIGN, Regel 14 -- Binary im Repo).
             "--version" | "-V" => {
@@ -167,7 +167,7 @@ fn main() {
             "--schluessel" => schluessel = args.next().map(PathBuf::from),
             "--rolle" => rolle = args.next().unwrap_or_else(|| "alle".into()),
             // Wo das Gateway zu erreichen ist (Vorgabe: der Dienstpfad, oder
-            // CHIMERA_TOR_SOCKET aus der Umgebung). Fuer Tests und Sandbox.
+            // CHIMERA_GATEWAY_SOCKET aus der Umgebung). Fuer Tests und Sandbox.
             "--tor" => tor = args.next().map(PathBuf::from),
             "-h" | "--help" => usage(),
             _ => {
@@ -198,7 +198,7 @@ fn main() {
     };
 
     let tor = tor
-        .or_else(|| std::env::var("CHIMERA_TOR_SOCKET").ok().map(PathBuf::from))
+        .or_else(|| std::env::var("CHIMERA_GATEWAY_SOCKET").ok().map(PathBuf::from))
         .unwrap_or_else(|| PathBuf::from(TOR_SOCKET));
 
     let mut st = Einstellung {
@@ -362,7 +362,7 @@ fn erste_nachricht(strom: &UnixStream) -> std::io::Result<(Value, Vec<RawFd>, Ve
 /// Wo das Gateway zu erreichen ist. Der Ausfuehrer liest den
 /// Freigabe-Zustand **nicht** selbst (kein Zugriff auf config/), er fragt
 /// (DESIGN, Regel "Freigabe je Werkzeug auf Zeit", Stufe 3).
-const TOR_SOCKET: &str = "/run/chimera/tor.sock";
+const TOR_SOCKET: &str = "/run/chimera/gateway.sock";
 
 /// Der Zielname, den die Freigabe-Liste fuehrt: der Programmname, klein.
 /// Nicht die ganze Zeile -- eine Liste von Kommandozeilen traefe nie.
@@ -1187,7 +1187,7 @@ mod tests {
     /// antwortet. Rueckgabe: (Socketpfad, Faden mit der gesehenen Anfrage).
     fn gateway(antwort: Value) -> (PathBuf, std::thread::JoinHandle<Value>) {
         let ordner = std::env::temp_dir().join(format!(
-            "chimera-tor-attrappe-{}-{}",
+            "chimera-gateway-attrappe-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1195,7 +1195,7 @@ mod tests {
                 .unwrap_or(0)
         ));
         std::fs::create_dir_all(&ordner).expect("ordner");
-        let pfad = ordner.join("tor.sock");
+        let pfad = ordner.join("gateway.sock");
         let listener = std::os::unix::net::UnixListener::bind(&pfad).expect("binden");
         let faden = std::thread::spawn(move || {
             let (strom, _) = listener.accept().expect("verbindung");
@@ -1354,7 +1354,7 @@ mod neustart_tests {
             Path::new("/tmp"),
             Path::new("/tmp"),
             "run",
-            Path::new("/run/chimera/tor.sock"),
+            Path::new("/run/chimera/gateway.sock"),
             &Grenzen::default(),
             Instant::now(),
             1,

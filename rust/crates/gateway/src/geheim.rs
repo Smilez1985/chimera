@@ -8,7 +8,7 @@
 //! eine seiner Türen (Web-Modul, Kommandozeile ohne Echo, Telegram) in diese
 //! Ablage; das Gateway liest sie von dort. Der Agent kann sie nicht lesen —
 //! `config/` ist für ihn gesperrt (`InaccessiblePaths`), und diese Dateien
-//! gehören `chimera-tor` mit Modus 0600.
+//! gehören `chimera-gateway` mit Modus 0600.
 //!
 //! **Ein Geheimnis ist kein Zustand, den man anzeigt.** Es gibt hier
 //! absichtlich keine Funktion, die den Inhalt zurückgibt, ohne dass der
@@ -63,11 +63,11 @@ pub fn setzen(p: &Pfade, host: &str, passwort: &str) -> Result<(), (&'static str
     }
     atomar_schreiben(&ziel, passwort.as_bytes(), 0o600).map_err(|e| ("nicht_gespeichert", e))?;
     // **Der Eigentümer folgt dem Ordner, nicht dem Aufrufer.** Wird das
-    // Geheimnis als root abgelegt (`sudo chimera-tor --geheim-ssh …`, der
+    // Geheimnis als root abgelegt (`sudo chimera-gateway --geheim-ssh …`, der
     // übliche Weg für ein Systemwerkzeug), steht die Datei sonst als
     // `root:root 0600` da — und das Gateway, das sie lesen muss, sieht
     // nichts: „Für den Host liegt kein Passwort in der Ablage." Genau das
-    // ist am 13.11. auf dem Pi passiert. Der Ordner gehört `chimera-tor`,
+    // ist am 13.11. auf dem Pi passiert. Der Ordner gehört `chimera-gateway`,
     // also gehört die Datei ihm auch (DESIGN, „Aufnahme eines Hosts").
     eigentuemer_des_ordners_uebernehmen(&ziel);
     Ok(())
@@ -151,7 +151,7 @@ mod tests {
 
     #[test]
     fn ein_als_root_abgelegtes_geheimnis_gehoert_dem_ordner() {
-        // Am Pi gefunden (13.11.): `sudo chimera-tor --geheim-ssh p1` legte die
+        // Am Pi gefunden (13.11.): `sudo chimera-gateway --geheim-ssh p1` legte die
         // Datei als root:root an, das Gateway sah sie nicht ("kein Passwort in
         // der Ablage"). Die Datei muss dem gehoeren, dem der Ordner gehoert.
         use std::os::unix::fs::MetadataExt;

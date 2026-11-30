@@ -363,14 +363,14 @@ done
 # Dienste, Sockets und den Speicher und repariert, was es reparieren kann
 # (Vorgabe smilez, 2.11.). Ein Befund (rc 1) loest das nicht aus -- sonst
 # liefe Mojo nach jedem Lauf, in dem nur etwas fehlt.
-if [ "$FIRST_RC" -ge 2 ] && [ -x "$(rootpath "$CHIMERA_OPT")/bin/chimera-tor" ]; then
+if [ "$FIRST_RC" -ge 2 ] && [ -x "$(rootpath "$CHIMERA_OPT")/bin/chimera-gateway" ]; then
 	if have_cmd systemd-run; then
 		systemd-run --unit=chimera-mojo-install --collect --no-block --quiet \
-			"$(rootpath "$CHIMERA_OPT")/bin/chimera-tor" --mojo --miracle \
+			"$(rootpath "$CHIMERA_OPT")/bin/chimera-gateway" --mojo --miracle \
 			>/dev/null 2>&1 && info "Mojo steigt ein (chimera-mojo-install)." || \
 			warn "Mojo konnte nicht gestartet werden."
 	else
-		"$(rootpath "$CHIMERA_OPT")/bin/chimera-tor" --mojo --miracle >/dev/null 2>&1 || true
+		"$(rootpath "$CHIMERA_OPT")/bin/chimera-gateway" --mojo --miracle >/dev/null 2>&1 || true
 	fi
 fi
 

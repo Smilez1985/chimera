@@ -1,7 +1,7 @@
 # Chimera -- Rust-Teil (DESIGN Regel 14).
 #
 # Ein Workspace fuer alles, was dauernd laeuft und nicht auf das Modell
-# wartet: Gateway (chimera-tor), spaeter Briefkasten, Sitzungsablage,
+# wartet: Gateway (chimera-gateway), spaeter Briefkasten, Sitzungsablage,
 # Root-Helfer und Renderer. Gemeinsames liegt in `gemein`.
 #
 # Gebaut wird nie auf dem Geraet, sondern in der CI fuer
@@ -10,7 +10,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/gemein", "crates/tor", "crates/acp", "crates/sohelper"]
+members = ["crates/gemein", "crates/gateway", "crates/acp", "crates/sohelper"]
 
 [workspace.package]
 version = "0.0.0"

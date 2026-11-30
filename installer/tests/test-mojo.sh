@@ -48,8 +48,8 @@ feld() {
 	: >"$F/spur"
 	printf 'systemd-journal\n' >"$F/gruppen"
 	printf 'wirkt\n' >"$F/onfailure"
-	printf '#!/bin/sh\nexit 0\n' >"$R/opt/chimera/bin/chimera-tor"
-	chmod 755 "$R/opt/chimera/bin/chimera-tor"
+	printf '#!/bin/sh\nexit 0\n' >"$R/opt/chimera/bin/chimera-gateway"
+	chmod 755 "$R/opt/chimera/bin/chimera-gateway"
 }
 
 lauf() {
@@ -97,7 +97,7 @@ U="etc/systemd/system"
 feld erst
 lauf mojo_einrichten
 check "Erstlauf rc 0" "$(cat "$F/rc")" 0
-for d in chimera.service chimera-tor.service chimera-hardware.service; do
+for d in chimera.service chimera-gateway.service chimera-hardware.service; do
 	hat "Drop-in fuer $d: OnFailure auf die Meldeunit mit dem Namen des Dienstes (%N, nicht %n)" "$R/$U/$d.d/10-mojo.conf" "OnFailure=chimera-mojo@%N.service"
 done
 hat_nicht "Drop-ins: nie %n (haengt am Pi ein zweites .service an)" "$R/$U/chimera.service.d/10-mojo.conf" "@%n."
@@ -113,7 +113,7 @@ hat "daemon-reload nach neuen Units" "$F/spur" "systemctl daemon-reload"
 
 # --- 2. Lauf-Unit ---------------------------------------------------------
 L="$R/$U/chimera-mojo.service"
-hat "Lauf: ruft mojo mit --miracle" "$L" "ExecStart=/opt/chimera/bin/chimera-tor --mojo --miracle"
+hat "Lauf: ruft mojo mit --miracle" "$L" "ExecStart=/opt/chimera/bin/chimera-gateway --mojo --miracle"
 hat "Lauf: legt den Bericht auf die Karte (state/)" "$L" "--datei /opt/chimera/state/mojo-letzter.json"
 hat "Lauf: Warnung (Exitcode 1) ist kein Scheitern" "$L" "SuccessExitStatus=1"
 hat "Lauf: Fehler (Exitcode 2) laesst die Unit scheitern" "$L" "Type=oneshot"
@@ -139,7 +139,7 @@ hat "Lauf: wartet auf die Fortsetzung (kein zweiter Lauf am selben Marker)" "$L"
 FS="$R/$U/chimera-mojo-fortsetzung.service"
 [ -f "$FS" ] && ok "Fortsetzung: Unit geschrieben" || bad "Fortsetzung: Unit geschrieben -- fehlt"
 hat "Fortsetzung: laeuft nur mit Marker" "$FS" "ConditionPathExists=/opt/chimera/state/mojo-fortsetzen.json"
-hat "Fortsetzung: setzt den Lauf nach dem Neustart fort" "$FS" "ExecStart=/opt/chimera/bin/chimera-tor --mojo --miracle --fortsetzen"
+hat "Fortsetzung: setzt den Lauf nach dem Neustart fort" "$FS" "ExecStart=/opt/chimera/bin/chimera-gateway --mojo --miracle --fortsetzen"
 hat "Fortsetzung: legt den Bericht auf die Karte" "$FS" "--datei /opt/chimera/state/mojo-letzter.json"
 hat "Fortsetzung: einmalig, kein Dauerlaeufer" "$FS" "Type=oneshot"
 hat "Fortsetzung: zieht sich aus multi-user.target" "$FS" "WantedBy=multi-user.target"
@@ -149,7 +149,7 @@ hat "Fortsetzung: liest das Journal ueber die Gruppe" "$FS" "SupplementaryGroups
 hat_nicht "Fortsetzung: kein Zeitgeber (die Bedingung ist der Marker)" "$FS" "Timer]"
 # Nach den Diensten: die Fortsetzung vergleicht Befunde, die erst nach deren
 # Start stimmen. After= ordnet nur -- scheitert ein Dienst, laeuft sie trotzdem.
-hat "Fortsetzung: ordnet sich nach den Diensten" "$FS" "After=local-fs.target chimera.service chimera-tor.service chimera-hardware.service"
+hat "Fortsetzung: ordnet sich nach den Diensten" "$FS" "After=local-fs.target chimera.service chimera-gateway.service chimera-hardware.service"
 hat "Fortsetzung eingeschaltet" "$F/spur" "systemctl enable chimera-mojo-fortsetzung.service"
 hat_nicht "Fortsetzung wird beim Installieren NICHT gestartet" "$F/spur" "enable --now chimera-mojo-fortsetzung"
 hat "Fortsetzung im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-mojo-fortsetzung.service	aktiviert"
@@ -198,7 +198,7 @@ unset MODUS
 
 # --- 7. Voraussetzungen ---------------------------------------------------
 feld ohne-binary
-rm -f "$R/opt/chimera/bin/chimera-tor"
+rm -f "$R/opt/chimera/bin/chimera-gateway"
 lauf mojo_einrichten
 check "ohne Binary: rc 1 (Befund)" "$(cat "$F/rc")" 1
 check "ohne Binary: nichts geschrieben" "$(ls "$R/$U" | wc -l | tr -d ' ')" 0

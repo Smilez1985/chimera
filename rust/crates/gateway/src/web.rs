@@ -697,7 +697,7 @@ fn status_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
 /// root-eigene Unit). Zwei Riegel, gleiche Liste.
 const NEUSTART_DIENSTE: &[&str] = &[
     "chimera",
-    "chimera-tor",
+    "chimera-gateway",
     "chimera-runner",
     "chimera-sohelper",
 ];
@@ -732,7 +732,7 @@ fn neustart_knopf(a: &Anfrage) -> Antwort {
         // Das Gateway ist dieser Prozess: es beendet sich mit Code 3 und
         // systemd startet es neu (derselbe Weg wie nach dem Speichern einer
         // Einstellung, seit 25.11.).
-        "chimera-tor" => {
+        "chimera-gateway" => {
             neustart_anfordern("Knopf im Reiter Status");
             return json_antwort(200, json!({"ok": true, "dienst": dienst,
                 "text": "Gateway startet in 1,5 s neu."}));
@@ -1858,7 +1858,7 @@ fn hash_ablegen(p: &crate::daten::Pfade, hash: &str) -> Result<(), String> {
 pub fn konfig_aus(hash: Option<&str>, port: Option<&str>, bind: Option<&str>) -> Konfig {
     let h = hash.map(str::trim).unwrap_or("");
     if !h.is_empty() && !hash_gueltig(h) {
-        return Konfig::Falsch("CHIMERA_WEB_PASSWORT_HASH hat nicht die Form pbkdf2-sha256$N$SALZ$HASH (chimera-tor --passwort-hash).".into());
+        return Konfig::Falsch("CHIMERA_WEB_PASSWORT_HASH hat nicht die Form pbkdf2-sha256$N$SALZ$HASH (chimera-gateway --passwort-hash).".into());
     }
     let p = match port.map(str::trim).filter(|s| !s.is_empty()) {
         None => PORT_VORGABE,
