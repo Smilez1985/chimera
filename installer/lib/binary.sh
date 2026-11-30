@@ -14,7 +14,7 @@
 #
 # Aufruf:
 #   binary_aus_baum <art> <modul>
-#     art    tor | sohelper | fdpass | neustart
+#     art    tor | sohelper | fdpass
 #     modul  Name des Schritts fuers Manifest (55-rust, 99-sohelper)
 #
 # Exitcode:
@@ -31,7 +31,6 @@ binary_art_programm() {
 		tor)      printf '%s\n' chimera-tor ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
-		neustart) printf '%s\n' chimera-neustart ;;
 		*) return 1 ;;
 	esac
 }
@@ -41,7 +40,6 @@ binary_art_asset() {
 		tor)      printf '%s\n' chimera-tor-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
-		neustart) printf '%s\n' chimera-neustart-aarch64 ;;
 		*) return 1 ;;
 	esac
 }
@@ -53,7 +51,6 @@ binary_art_ordner() {
 		# Der Deskriptor-Helfer reist mit dem Ausfuehrer (ein Ordner, ein
 		# Stand): beide gehoeren zur Fernausfuehrung.
 		fdpass)   printf '%s\n' sohelper ;;
-		neustart) printf '%s\n' neustart ;;
 		*) return 1 ;;
 	esac
 }
