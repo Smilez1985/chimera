@@ -195,7 +195,11 @@ def abhaengigkeiten(test: Path, graph: dict[Path, set[Path]]) -> set[Path]:
         direkt.update(vertiefen(ziel))
 
     # Indirekt: der Importgraph der Module, ausgehend von den direkten Zielen.
-    gesehen: set[Path] = set(direkt)
+    # Die Testdatei selbst gehoert zu ihren Abhaengigkeiten: wer einen Test
+    # aendert, will IHN laufen sehen. Ohne diese Zeile waehlte eine geaenderte
+    # Gegenprobe nichts aus -- genau der Fall "reparierte Gegenprobe, lief sie
+    # auch?" (gemessen 30.11.: 0 von 198).
+    gesehen: set[Path] = set(direkt) | {test.resolve()}
     offen = list(direkt)
     while offen:
         jetzt = offen.pop()

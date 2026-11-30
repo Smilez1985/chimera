@@ -109,6 +109,16 @@ ueberzaehlig = {g for g in gewaehlt if g not in ohne_pfade}
 check("README zieht nur die immer laufenden Tests", ueberzaehlig, set())
 check("die immer laufenden sind es genau", gewaehlt, ohne_pfade)
 
+print("\n== 4b. Eine geänderte Testdatei zieht sich selbst ==")
+# GEMESSEN 30.11.: eine reparierte Gegenprobe wurde NICHT ausgewaehlt (0 von
+# 198) -- die Auswahl kannte nur die Ziele des Tests, nicht ihn selbst. Wer
+# einen Test aendert, will ihn laufen sehen.
+gewaehlt = waehle("tests/gegenprobe_statuszeile.py")
+hat("geaenderte Gegenprobe waehlt sich selbst", gewaehlt,
+    "tests/gegenprobe_statuszeile.py")
+gewaehlt = waehle("tests/test_agent.py")
+hat("geaenderter Test waehlt sich selbst", gewaehlt, "tests/test_agent.py")
+
 print("\n== 5. Gelöschte Datei ist kein Fehler ==")
 p = subprocess.run([sys.executable, str(TOOL), "--geaendert",
                     "src/chimera/gibtsnicht.py"], cwd=str(ROOT),

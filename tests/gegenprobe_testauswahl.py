@@ -41,6 +41,12 @@ MUTATIONEN = [
      "    return g == z or z.is_relative_to(g) or g.is_relative_to(z)",
      "    return g == z",
      "Aenderung an lib/common.sh zieht einen Test, der sie laedt"),
+    # 3b. Die Testdatei zaehlt nicht zu sich selbst -- eine geaenderte
+    #     Gegenprobe waehlt dann nichts aus (der Fehler vom 30.11.).
+    ("test-ist-nicht-selbst-abhaengigkeit",
+     "    gesehen: set[Path] = set(direkt) | {test.resolve()}",
+     "    gesehen: set[Path] = set(direkt)",
+     "geaenderte Gegenprobe waehlt sich selbst"),
     # 4. Shell-Ziele weg: die Installer-Tests verlieren ihre Zuordnung und
     #    laufen dann zwar immer -- aber die Auswahl ist blind fuer sie.
     ("shell-ziele-aus",
