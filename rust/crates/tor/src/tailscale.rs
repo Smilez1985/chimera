@@ -133,10 +133,26 @@ pub fn zeile(socket: &str) -> Zeile {
                 _ => Stufe::Warnung,
             };
             let ip = z.adressen.first().cloned().unwrap_or_default();
-            let text = if z.peers_gesamt > 0 {
-                format!("{} {}{} · {}/{} Peers online", z.backend, z.hostname, if ip.is_empty() { String::new() } else { format!(" {ip}") }, z.peers_online, z.peers_gesamt)
+            // **Klartext statt Rohzustand** (smilez, 30.11.2026): „Stopped
+            // chimera-pi" liest sich, als sei das GERAET gestoppt -- gemeint
+            // ist das Tailnet, der Name ist nur der Knotenname. Dieselbe
+            // Formulierung wie im Reiter „Netz" (netz.js), damit beide
+            // Stellen dasselbe sagen.
+            let knoten = if z.hostname.is_empty() { String::new() } else { format!(" (Knoten {})", z.hostname) };
+            let text = if z.backend == "Running" {
+                let ip = if ip.is_empty() { String::new() } else { format!(" {ip}") };
+                if z.peers_gesamt > 0 {
+                    format!("Tailnet an{knoten}{ip} · {}/{} Peers online", z.peers_online, z.peers_gesamt)
+                } else {
+                    format!("Tailnet an{knoten}{ip}")
+                }
+            } else if z.backend == "Stopped" {
+                // Im ausgeschalteten Zustand meldet tailscaled die zuletzt
+                // gesehenen Peers -- eine Zahl ohne Verbindung liest sich wie
+                // eine Verbindung. Deshalb hier keine Peer-Zahl.
+                format!("Tailnet aus{knoten}")
             } else {
-                format!("{} {}{}", z.backend, z.hostname, if ip.is_empty() { String::new() } else { format!(" {ip}") })
+                format!("{}{knoten}", z.backend)
             };
             basis(text, stufe)
         }
@@ -440,7 +456,30 @@ mod tests {
         let z = zeile(pfad.to_str().unwrap());
         h.join().unwrap();
         assert_eq!(z.stufe, Stufe::Ok);
-        assert!(z.text.contains("pi 100.64.0.7"), "{}", z.text);
+        // Klartext seit 30.11.: "Tailnet an (Knoten pi) 100.64.0.7"
+        assert!(z.text.contains("Tailnet an"), "{}", z.text);
+        assert!(z.text.contains("Knoten pi"), "{}", z.text);
+        assert!(z.text.contains("100.64.0.7"), "{}", z.text);
+        // Ohne Peers keine Peer-Zahl, und im Zustand "Stopped" erst recht nicht.
+        assert!(!z.text.contains("Peers online"), "{}", z.text);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Im Zustand "Stopped" nennt die Statuszeile **keine** Peer-Zahl
+    /// (smilez, 30.11.2026): tailscaled meldet die zuletzt gesehenen Peers,
+    /// und "1/4 Peers online" neben "aus" liest sich wie eine Verbindung.
+    #[test]
+    fn aus_heisst_aus_ohne_peerzahl() {
+        let d = ordner("auszeile");
+        let pfad = d.join("s.sock");
+        let l = lauscher(&d);
+        let json = r#"{"BackendState":"Stopped","Self":{"HostName":"chimera-pi","TailscaleIPs":["100.64.0.5"]},"Peer":{"a":{"Online":true}}}"#;
+        let h = attrappe(l, antwort(json, false));
+        let z = zeile(pfad.to_str().unwrap());
+        h.join().unwrap();
+        assert!(z.text.starts_with("Tailnet aus"), "{}", z.text);
+        assert!(z.text.contains("Knoten chimera-pi"), "{}", z.text);
+        assert!(!z.text.contains("Peers online"), "Peerzahl trotz aus: {}", z.text);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -519,3 +558,4 @@ mod authkey_tests {
         assert!(e2.contains("Leerzeichen"), "{e2}");
     }
 }
+
