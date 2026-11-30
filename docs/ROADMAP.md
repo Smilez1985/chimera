@@ -203,17 +203,6 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **Neun Gegenproben sind veraltet und beweisen nichts**
-      (30.11.2026 gemessen, sie stehen mit Grund in
-      `tests/gegenproben-quarantaene.txt`, Art `veraltet`):
-      `audio_socket` (1 von 4 Verfälschungen greift nicht), `ambiente`
-      (1 nicht erkannt), `gesicht_und_verlauf` (2 von 6), `guthaben`,
-      `rahmen_anmeldung` (Grundlauf rot), `statuszeile` (Muster `0x` weg),
-      `telegram_modul` (misst nichts), `tools_socket` (2 Prüfungen rot),
-      `web_routen` (Anker nach der Umbenennung). Je Datei: Anker nachziehen
-      oder die Zusage streichen — dann die Zeile aus der Quarantäne nehmen
-      und den Deckel senken. Eine Zusage ohne Wächter ist keine.
-
 - [ ] **Die 21 Installer-Gegenproben laufen nicht in der CI.** Gemessen
       30.11.: vier von ihnen (`counter-check-gateway`, `-helfer`, `-mikro`,
       `-mojo`) brauchen lokal über 300 s. Verdrahtet sind nur

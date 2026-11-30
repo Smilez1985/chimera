@@ -870,6 +870,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Neun Gegenproben repariert — sie beweisen wieder etwas** (30.11.2026).
+  Alle neun meldeten ihren Befund nicht mehr, weil der Code sich bewegt hatte:
+  Anker weg (Einrückung, zweite Bedingung, umbenannte Datei), Prüfpunkt
+  umbenannt, oder die Verfälschung traf eine Stelle, die es nicht mehr gab.
+  Jede ist nachgezogen und wird wieder erkannt:
+  `audio_socket` 3/3 · `ambiente` 4/4 · `gesicht_und_verlauf` 4/4 ·
+  `guthaben` 6 ok · `rahmen_anmeldung` 3/3 · `statuszeile` 12 ok ·
+  `telegram_modul` 3/3 · `tools_socket` 4 ok · `web_routen` 2/2.
+  Die Quarantäne führt nur noch die **drei** Gegenproben, die echte Hardware
+  brauchen; der Deckel im Wächter ist von 12 auf 3 gesenkt.
+  **Vier Verfälschungen sind entfallen, weil sie nichts brechen KONNTEN** —
+  jedes Mal mit Messung und Begründung im Code: `audio_socket` (die Grenze
+  prüft die Attrappe des Tests, nicht der echte Schalter), `ambiente` und
+  `gesicht_und_verlauf` (die Zusage ist im Code doppelt gesichert, eine Stelle
+  zu entfernen ändert nichts), `gesicht_und_verlauf` (fehlt der Ausdruck,
+  fällt `set_mood` ohnehin auf IDLE zurück). Eine Verfälschung, die nichts
+  brechen kann, ist eine Attrappe.
+
 - **Keine „Schlüssel ohne Anbieter"-Warnung mehr für Ordner** (Fund 29.11.2026,
   gemeldet von smilez mit Screenshot). Im Geheimordner liegen neben den
   Anbieterschlüsseln die Ordner der anderen Subsysteme — `ssh/` (0775) und

@@ -25,8 +25,9 @@ HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 LISTE = HIER / "gegenproben-quarantaene.txt"
 
-#: Obergrenze. Erhoehen ist erlaubt -- aber es ist eine Entscheidung.
-DECKEL = 12
+#: Obergrenze. Stand 30.11.2026: drei -- die drei Gegenproben, die echte
+#: Hardware brauchen. Erhoehen ist erlaubt, aber es ist eine Entscheidung.
+DECKEL = 3
 
 PASS = FAIL = 0
 

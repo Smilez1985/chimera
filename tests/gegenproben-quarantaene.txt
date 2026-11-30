@@ -15,17 +15,13 @@
 # eine Schuld, keine Ausnahme. Sie steht als Punkt in docs/ROADMAP.md, und die
 # CI gibt ihre Zahl bei jedem Lauf aus. Eine leere Liste ist das Ziel.
 #
+# STAND 30.11.2026: die neun "veraltet"-Eintraege sind REPARIERT und raus.
+# Jede ihrer Verfaelschungen ist nachgezogen und wird wieder erkannt -- siehe
+# die Commit-Nachricht "Neun Gegenproben repariert". Uebrig sind die drei, die
+# echte Hardware brauchen.
+#
 # Format: <pfad> <art> <grund bis Zeilenende>
 #
 tests/gegenprobe_displays.py geraet braucht Anzeige-Backends und echte Panels
 tests/gegenprobe_prozess_beenden.py geraet braucht laufende Prozesse der Dienstnutzer
 tests/gegenprobe_prozess_pausieren.py geraet braucht laufende Prozesse der Dienstnutzer
-tests/gegenprobe_audio_socket.py veraltet 1 von 4 Verfaelschungen greift nicht mehr
-tests/gegenprobe_ambiente.py veraltet 1 Verfaelschung wird nicht erkannt
-tests/gegenprobe_gesicht_und_verlauf.py veraltet 2 von 6 Verfaelschungen greifen nicht
-tests/gegenprobe_guthaben.py veraltet 1 Pruefung rot
-tests/gegenprobe_rahmen_anmeldung.py veraltet Grundlauf rot (unveraenderter Baum faellt durch)
-tests/gegenprobe_statuszeile.py veraltet Muster '0x' nicht mehr gefunden (4 Pruefungen)
-tests/gegenprobe_telegram_modul.py veraltet Grundlauf rot (Gegenprobe misst nichts)
-tests/gegenprobe_tools_socket.py veraltet 2 Pruefungen rot
-tests/gegenprobe_web_routen.py veraltet Anker 'weg-umbenannt-im-gateway' nach der Umbenennung

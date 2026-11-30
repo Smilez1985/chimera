@@ -62,19 +62,28 @@ def main() -> int:
     ok("unverändert grün")
 
     # M-T1: subprocess wird wieder importiert.
+    # Anker 30.11. nachgezogen: zwischen logging und dataclass steht heute
+    # `import os`. Die alte Zeichenkette passte nicht mehr, die Gegenprobe
+    # meldete "Mutationsstelle nicht gefunden" statt zu pruefen.
     mutation("subprocess-importiert",
-             "import logging\nfrom dataclasses import dataclass",
-             "import logging\nimport subprocess\nfrom dataclasses import dataclass",
+             "import logging\nimport os\nfrom dataclasses import dataclass",
+             "import logging\nimport os\nimport subprocess\nfrom dataclasses import dataclass",
              "kein Programmstart in tools.py")
 
     # M-T2: read_file liest wieder selbst (ein zweiter Weg neben dem
     # Ausführer -- ohne Programmstart, damit diese Zusage einzeln gemessen
     # wird und nicht am Import haengen bleibt).
+    # Anker 30.11.: der Test soll pruefen, dass Lesen IM DIENST passiert und
+    # nicht ueber den Ausfuehrer. Heute delegiert `_read_file` an `_lesen`
+    # (Entscheidung des Nutzers 28.11.: der Agent liest selbst).
     mutation("read-liest-selbst",
-             '    def _read_file(self, path: str) -> str:\n        return self._frage("read", path=path)',
-             '    def _read_file(self, path: str) -> str:\n'
-             '        return (self.root / path).read_text()',
-             "_read_file geht NICHT über den Ausführer")
+             '        return self._lesen(path)',
+             '        return self._frage("read", path=path)',
+             # Die Zusage hat sich am 28.11. umgedreht (Entscheidung des
+             # Nutzers: der Agent liest selbst, nicht der Ausfuehrer). Der
+             # Pruefpunkt heisst heute "read_file ohne Ausführer": mit dem
+             # alten Weg ueber den Ausfuehrer wird genau er rot.
+             "read_file: geht NICHT ueber den Ausfuehrer")
 
     # M-T3: Ohne Ausführer wird stillschweigend nichts getan (kein Grund).
     mutation("fehler-verschluckt",

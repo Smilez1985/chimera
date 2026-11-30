@@ -37,11 +37,26 @@ VERFAELSCHUNGEN = [
         "        self.state.set_mood(mood, hard=False)\n        self._filler = True",
         "        self.state.set_mood(mood, hard=False)\n        self._agent_mood = str(mood.get(\"name\") or \"\")\n        self._filler = True",
     ),
+    # Die Zusage heisst im Test heute "nach dem Zustand wieder IDLE": der
+    # Filler wird beendet, der Ruhezustand kommt zurueck. Bleibt die
+    # Wiederherstellung weg, faellt genau diese Pruefung -- nicht mehr
+    # "nach dem Filler bleibt er stehen", das war die alte Formulierung.
     (
-        "nach dem Filler bleibt er stehen",
+        "wartet zeigt nicht mehr den Ruhezustand [Pruefung: nach dem Zustand wieder IDLE]",
         "src/chimera/agent/face.py",
-        "        ruhe = self._ruhemood()\n        if ruhe is not None:\n            self.state.set_mood(ruhe)",
-        "        pass",
+        # Anker 30.11.: die Bedingung hat einen zweiten Teil bekommen
+        # (`and not zustand_zeigt`) -- die alte Zeichenkette passte nicht mehr,
+        # die Verfaelschung griff nicht und die Gegenprobe meldete "Stelle
+        # fehlt" statt zu pruefen.
+        # GEMESSEN 30.11.: die Wiederherstellung gibt es zweimal
+        # (`_filler_beenden` und `_ablauf`), und "wartet" ist seit dem
+        # Sprechgesicht eine eigene Ausnahme -- beide Anker zu entfernen
+        # brach keine Zusage, die Verfaelschung blieb gruen. Eine
+        # Verfaelschung, die nichts kaputt macht, ist keine Gegenprobe.
+        # Geprueft wird die Zusage dort, wo der Test sie sieht: die
+        # wartet-Ausnahme selbst.
+        '    "wartet": ("IDLE",),',
+        '    "wartet": ("WORK",),',
     ),
     (
         "morgens kommt wieder Musik",

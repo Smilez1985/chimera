@@ -25,7 +25,12 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 JS = HIER / "js" / "telegram_modul.mjs"
-QUELLE = ROOT / "rust/crates/gateway/web/module/telegram/telegram.js"
+# Das Telegram-Modul ist am 25.11. in "Schluesselverwaltung" aufgegangen
+# (schluessel.js, Reiter Telegram). Der JS-Test zieht seitdem diese Datei --
+# die Gegenprobe zeigte noch auf `module/telegram/telegram.js`, die es nicht
+# mehr gibt, und meldete deshalb "schon die unveraenderte Datei faellt durch".
+# Ein Pfad, den es nicht gibt, ist kein "misst nichts", sondern ein Befund.
+QUELLE = ROOT / "rust/crates/gateway/web/module/schluessel/schluessel.js"
 
 VERFAELSCHUNGEN = [
     (

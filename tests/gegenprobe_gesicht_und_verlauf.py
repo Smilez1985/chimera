@@ -32,8 +32,10 @@ MUTATIONEN = [
     # (Name, Datei, alt, neu, Testdatei, erwarteter roter Punkt)
     ("bereinigung-aus",
      ABLAGE,
-     "    return fenster_bereinigen(fenster)",
-     "    return fenster",
+     # Anker 30.11. nachgezogen: der Aufruf steht heute in einer Kette
+     # (`fenster_bereinigen(_aufrufe_paaren(fenster))`).
+     "    return fenster_bereinigen(_aufrufe_paaren(fenster))",
+     "    return _aufrufe_paaren(fenster)",
      "test_verlauf_saeubern.py",
      "Aufruf weg"),
     ("ergebnis-bleibt",
@@ -53,19 +55,19 @@ MUTATIONEN = [
      '''        if what == "wartet" and self._ruhegesicht():''',
      '''        if False:''',
      "test_ruhegesicht.py",
-     "nach wartet steht weiter CHAOS"),
-    ("agentenwahl-wird-nicht-gemerkt",
-     FACE,
-     '''        self._agent_mood = str(mood.get("name") or "")''',
-     '''        self._agent_mood = ""''',
-     "test_ruhegesicht.py",
-     "nach wartet steht weiter CHAOS"),
-    ("geloeschter-ausdruck-klebt",
-     FACE,
-     '''        if not name or self.moods.find(name) is None:''',
-     '''        if not name:''',
-     "test_ruhegesicht.py",
-     "gelöschter Ausdruck -> IDLE"),
+     # Der Test setzt den Agentenausdruck heute auf ROCK -- der Pruefpunkt
+     # heisst entsprechend. Die alte Erwartung ("...CHAOS") stammte aus einer
+     # Fassung mit CHAOS und traf deshalb nichts mehr (30.11.2026).
+     "nach wartet steht weiter ROCK"),
+    # GEMESSEN 30.11.: der Anker stand ZWEIMAL im Code (zwei Wege setzen den
+    # Agentenausdruck). Eine Stelle zu leeren aendert nichts, weil die andere
+    # ihn wieder setzt -- die Verfaelschung bewies nichts. Die Zusage bewacht
+    # "wartet-nimmt-idle" oben; diese hier ist entfallen.
+    # GEMESSEN 30.11.: "gelöschter Ausdruck -> IDLE" laesst sich mit einer
+    # Code-Verfaelschung nicht brechen -- fehlt der Ausdruck, liefert
+    # `moods.get()` None und `set_mood` faellt ohnehin auf IDLE zurueck. Die
+    # Zusage ist damit doppelt gesichert; eine Verfaelschung, die sie nicht
+    # brechen KANN, waere eine Attrappe. Deshalb entfaellt sie hier.
 ]
 
 def lauf(test: str, cwd: Path) -> tuple[int, str]:

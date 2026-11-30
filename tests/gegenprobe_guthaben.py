@@ -9,6 +9,7 @@ Aufruf: python3 tests/gegenprobe_guthaben.py
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -60,15 +61,19 @@ def lauf(inhalt: str) -> subprocess.CompletedProcess:
     Die echte Datei bleibt unberuehrt: kopiert wird `src/`, die verfaelschte
     Fassung landet in der Kopie.
     """
+    # Der Test laeuft aus dem ECHTEN Baum und laedt `chimera` aus der Kopie
+    # (CHIMERA_SRC). Frueher wurde ein verkleinerter Baum nachgebaut, in dem
+    # nur src/ und test_agent.py lagen -- seit der Agent weitere Dateien liest
+    # (docs, conftest, JS-Rahmen) war dieser Baum rot, und die Gegenprobe
+    # meldete "schon unveraendert rot" statt zu pruefen (30.11.2026).
     with tempfile.TemporaryDirectory() as tmp:
-        baum = Path(tmp) / "projekt"
-        shutil.copytree(TOOLS.parents[2], baum / "src")
-        (baum / "src" / "chimera" / "agent" / "tools.py").write_text(inhalt, encoding="utf-8")
-        (baum / "tests").mkdir(exist_ok=True)
-        shutil.copy(AGENT_TEST, baum / "tests" / "test_agent.py")
+        quelle = Path(tmp) / "src"
+        shutil.copytree(TOOLS.parents[2], quelle)
+        (quelle / "chimera" / "agent" / "tools.py").write_text(inhalt, encoding="utf-8")
         return subprocess.run(
-            [sys.executable, str(baum / "tests" / "test_agent.py")],
+            [sys.executable, str(AGENT_TEST)],
             capture_output=True, text=True, timeout=300,
+            env={**os.environ, "CHIMERA_SRC": str(quelle)},
         )
 
 
