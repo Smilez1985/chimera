@@ -7739,22 +7739,21 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
      beschlossen ist** (er verlangt HTTP/2 und Cookies; heute nicht Standard).
    Ein Transport kennt weder Sitzungen noch Rechte; beides gehört dem Kern.
 3. **Eine eigene Tür, nicht die des MCP.**
-   **Offene Entscheidung (01.12.2026, gemessen):** Der vorhandene Zug-Weg
-   antwortet **sofort** (`op: "frage"` → `{"ok": true, "umgeleitet": …}`) und
-   fährt den Zug in einem Hintergrund-Thread; die Antwort kommt als
-   **Ereignis**, nicht als Antwort. ACP verlangt aber eine Antwort auf
-   `session/prompt` mit `stopReason` **und** unterwegs `session/update`-Meldungen.
-   Zwei Wege, und sie schließen sich nicht aus:
-   **(a) Auf die Ereignisse hören** — die ACP-Tür abonniert denselben Strom wie
-   die Weboberfläche und übersetzt Ereignisse in `session/update`; am Ende
-   `stopReason`. Das ist die Form, die ACP meint (Fortschritt sichtbar), und es
-   bleibt **ein** Weg in die Sitzung.
-   **(b) Ein wartender Aufruf** — eine Op `frage_warten`, die blockiert bis der
-   Zug fertig ist und den Text zurückgibt. Kleiner, aber ohne Fortschritt, und
-   unterwegs ein zweiter Aufrufweg neben dem Ereignisstrom.
-   **Nicht entschieden, weil es eine Richtungsfrage ist:** (a) kostet mehr und
-   passt zum Protokoll; (b) ist billig und passt nicht zu `session/update`.
-   Bis zur Entscheidung bleibt die Tür bei `initialize` stehen und sagt das.
+   **Entschieden (smilez, 1.12.2026): wie die SSH- und die MCP-Tür.** Ein
+   **blockierender Aufruf über den vorhandenen Socket** — die Anfrage bleibt
+   offen, bis der Turn fertig ist, und trägt dann die Antwort; Freigabe davor
+   nach demselben Muster wie bei `ssh`. Kein eigener Dienst, kein eigener
+   Socket, kein zweiter Verlauf.
+
+   Dafür hat der Sitzungs-Socket seit 1.12. den Op **`acp_prompt`**: er fährt
+   den Turn über `Session.ask` und gibt den Text zurück (Test:
+   `tests/test_acp_weg.py`, 3 ok; Gegenprobe gemessen — ohne Text wird der Test
+   rot). `frage` bleibt unverändert (sofortige Quittung, Zug im Hintergrund) —
+   die Weboberfläche verlässt sich darauf.
+
+   **Was noch fehlt:** die Anbindung im Gateway (`TorAgent` → Socket) und das
+   Weiterreichen von `session/update` während des Turns. Bis dahin antwortet
+   die Tür am Ende des Turns — ACP-konform, nur ohne Zwischenmeldungen.
 
    **Stand 01.12.2026:** Der erste Transport ist **stdio** (`chimera-gateway
    --acp-stdio`) — der Standard von ACP und der einzige, der ohne Socket und
@@ -7824,6 +7823,28 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
       `chimera-sohelper`, Dateien oder Befehle — nur Anzeige.
     - Dieselbe Fläche gibt es über MQTT (Regel „MQTT“): dort ist der
       Kanal `displays/<name>/mood` der Weg, hier die ACP-Methode.
+
+**Entschieden (smilez, 1.12.2026): die Tür wird angebunden wie die SSH- und
+die MCP-Tür** — nicht als eigener Dienst und nicht über einen zweiten Weg in
+die Sitzung.
+
+- **Ein blockierender Aufruf über den vorhandenen Socket**, wie `ssh` über den
+  Ausführer: die Anfrage bleibt offen, bis der Turn fertig ist, und trägt dann
+  die Antwort. Genau das verlangt ACP (`session/prompt` antwortet mit
+  `stopReason`).
+- **Freigabe davor**, nach demselben Muster wie bei `ssh`
+  (`freigaben::pruefen`, Ziel benannt): ohne Freigabe öffnet die Tür nicht.
+- **Kein eigener Dauerdienst**, kein eigener Socket, kein eigener Verlauf —
+  dieselbe Hauptsitzung, an der auch die anderen Türen hängen.
+- **Der Dienst bekommt dafür einen Op** (`acp_prompt`), der den Turn fährt und
+  den Text zurückgibt (seit 1.12. im Sitzungs-Socket, mit Test).
+- **Streaming (`session/update`)** kommt später: erst muss der Weg stehen und
+  am Gerät belegt sein. Bis dahin antwortet die Tür am Ende des Turns; das ist
+  ACP-konform, nur ohne Zwischenmeldungen.
+
+Was der Weg **nicht** ist: ein wartender zweiter Kanal neben `frage`. `frage`
+bleibt, wie es ist (sofortige Quittung, Zug im Hintergrund) — die Web-Oberfläche
+verlässt sich darauf.
 
 ### Regel „MQTT“ — Ein Broker in Rust löst gespeicherte Moods auf dem Display aus
 

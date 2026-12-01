@@ -378,6 +378,36 @@ class SitzungsServer:
                         # bevor der Prozess verschwindet.
                         time.sleep(0.2)
                         os._exit(NEUSTART_CODE)
+                    elif op == "acp_prompt":
+                        # ACP verlangt eine ANTWORT auf session/prompt
+                        # (stopReason) und meldet unterwegs session/update.
+                        # Der Weg ist deshalb derselbe wie bei SSH: ein
+                        # blockierender Aufruf ueber den vorhandenen Socket --
+                        # kein zweiter Verlauf, kein eigener Dienst.
+                        # Die Frist ist die des Turns; ist der Dienst still,
+                        # antwortet er hier nicht und das Gateway meldet das.
+                        tuer = str(q.get("tuer") or "").strip()
+                        text = str(q.get("text") or "").strip()
+                        if not tuer or not text:
+                            antwort({"ok": False, "fehler": "tuer und text noetig"})
+                            continue
+                        wahl2 = {k: str(q.get(k)).strip()
+                                 for k in ("anbieter", "modell", "denken")
+                                 if str(q.get(k) or "").strip()}
+                        try:
+                            turn = self.session.ask(
+                                text, self._kanal(tuer), str(q.get("ref") or ""),
+                                **wahl2)
+                            antwort({"ok": True,
+                                     "text": turn.text,
+                                     "anbieter": turn.provider,
+                                     "modell": turn.model,
+                                     "auftraege": turn.tool_calls})
+                        except Exception as exc:          # noqa: BLE001
+                            log.exception("acp_prompt scheiterte")
+                            antwort({"ok": False,
+                                     "fehler": f"acp_prompt scheiterte: "
+                                               f"{type(exc).__name__}: {exc}"})
                     elif op == "frage":
                         tuer = str(q.get("tuer") or "").strip()
                         text = str(q.get("text") or "").strip()
