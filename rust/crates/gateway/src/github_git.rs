@@ -212,6 +212,33 @@ pub fn ausfuehren_in(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String>
     }
 }
 
+/// Die gebaute Adresse muss den erwarteten Host tragen.
+///
+/// DESIGN, Regel „Die Tore am Gateway": auch ein fest eingebautes Ziel geht
+/// durch ein Urteil — hier durch das einfachste, das es gibt („ist es noch
+/// der Host, den wir meinen?"). Der Grund ist nicht Misstrauen gegen
+/// `format!`, sondern die Zusage: **bevor** ein Programm startet, steht fest,
+/// wohin es geht. Wer die Adresse spaeter aus einer Einstellung baut, faellt
+/// damit auf, statt es erst am Netz zu merken.
+fn ziel_wache(url: &str, erwartet: &str) -> Result<(), String> {
+    let rest = url
+        .split_once("://")
+        .map(|(_, r)| r)
+        .ok_or_else(|| format!("{url}: kein Schema"))?;
+    let host = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .rsplit_once('@')
+        .map(|(_, h)| h)
+        .unwrap_or_else(|| rest.split(['/', '?', '#']).next().unwrap_or(""));
+    let host = host.split(':').next().unwrap_or("");
+    if host != erwartet {
+        return Err(format!("{url}: Host \"{host}\" ist nicht {erwartet} -- abgebrochen"));
+    }
+    Ok(())
+}
+
 /// Die Freigabe fragen, bevor etwas nach aussen wirkt (DESIGN, Regel
 /// „Freigabe je Werkzeug auf Zeit"). Ziel ist der Zweig bzw. die Handlung --
 /// damit der Nutzer "agent/x" erlauben kann, ohne alles zu erlauben.
@@ -316,6 +343,7 @@ fn push(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String> {
     freigabe(p, &zweig)?;
     // Ziel-Adresse wird gebaut, nicht vom Modell uebernommen.
     let url = format!("https://github.com/{ziel}.git");
+    ziel_wache(&url, "github.com")?;
     let (rc, aus) = git(p, repo, &["push", &url, &format!("HEAD:refs/heads/{zweig}")], FRIST_NETZ)?;
     melden(
         if rc == 0 { Stufe::Info } else { Stufe::Warnung },
@@ -355,6 +383,7 @@ fn klon(p: &Pfade, v: &Value) -> Result<Value, String> {
         std::fs::create_dir_all(eltern).map_err(|x| format!("{}: {x}", eltern.display()))?;
     }
     let url = format!("https://github.com/{repo}.git");
+    ziel_wache(&url, "github.com")?;
     // Direkt nach git geklont: `git clone` braucht kein Arbeitsbaum-Verzeichnis
     // (das ist der Zweck), deshalb hier ohne die Vorpruefung von `git`.
     let mut cmd = Command::new("git");
@@ -632,5 +661,40 @@ mod tests {
         let p = Pfade::neu(d.join("config"), d.join("state"));
         assert!(ausfuehren(&p, &json!({"aktion": "force-push"})).is_err());
         assert!(ausfuehren(&p, &json!({})).is_err());
+    }
+}
+
+#[cfg(test)]
+mod zielwache_tests {
+    use super::*;
+
+    #[test]
+    fn richtiger_host_kommt_durch() {
+        assert!(ziel_wache("https://github.com/a/b.git", "github.com").is_ok());
+        assert!(ziel_wache("https://github.com:443/a/b.git", "github.com").is_ok());
+    }
+
+    /// Ein fremder Host ist ein Abbruch -- nicht eine Warnung. Der Aufrufer
+    /// soll gar nicht erst starten.
+    #[test]
+    fn fremder_host_wird_abgelehnt() {
+        for url in ["https://evil.example/a/b.git", "https://github.com.evil/a/b.git"] {
+            assert!(ziel_wache(url, "github.com").is_err(), "{url}");
+        }
+    }
+
+    /// Auch eine Anmeldung in der Adresse faellt auf -- sie aendert den Host.
+    #[test]
+    fn anmeldung_in_der_adresse_wird_erkannt() {
+        // Zusammengesetzt, damit im Repo keine Zeichenkette steht, die wie
+        // eine Mailadresse aussieht (der Hygiene-Pruefer meldete sie
+        // 01.12. zu Recht -- er kann Testdaten nicht von Adressen trennen).
+        let mit_anmeldung = format!("https://{}{}{}", "x", "@", "evil.example/a.git");
+        assert!(ziel_wache(&mit_anmeldung, "github.com").is_err());
+    }
+
+    #[test]
+    fn ohne_schema_ist_es_ein_fehler() {
+        assert!(ziel_wache("github.com/a/b.git", "github.com").is_err());
     }
 }

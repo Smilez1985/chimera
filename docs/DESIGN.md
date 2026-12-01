@@ -5979,7 +5979,24 @@ Ziel bleibt der Ort, an dem der Nutzer entscheidet (Regel „Freigabe je
 Werkzeug auf Zeit"). Das Tor beurteilt nur, **ob dieser Weg überhaupt
 zulässig ist** — und protokolliert jede Ablehnung mit Grund.
 
-**Gebaut am 01.12.2026: `dns.rs` und die Naht.** Das Gateway loest Namen
+**Gebaut am 01.12.2026, zweiter Schritt: Stufe 4 im echten Pfad.** `abruf.rs`
+loest vor **jedem** Verbindungsaufbau auf und beurteilt die Adresse — auch vor
+jedem Umleitungssprung. Schalter `netz.dns_pruefung` (Vorgabe an); ist er aus,
+wird gesagt, dass nicht geprueft wurde. Ein ausdruecklich freigegebener Host
+hat Vorrang (lokales SearXNG, Testserver).
+
+**Die Grenze, die bleibt:** ureq loest beim Verbinden **erneut** auf. Die
+Pruefung und die Verbindung sind damit zwei Vorgaenge, und dazwischen liegt
+ein Fenster. Es zu schliessen hiesse, die Verbindung an die gepruefte Adresse
+zu binden — dafuer braeuchte es einen Resolver-Haken in der HTTP-Bibliothek,
+den diese Fassung nicht anbietet. Wer das Fenster als zu gross ansieht,
+entscheidet ueber eine andere Bibliothek; das ist eine eigene Entscheidung und
+kein Nebenprodukt.
+
+**`github_git.rs` hat eine Zielwache:** die gebaute Adresse muss den Host
+tragen, der gemeint ist, bevor `git` startet.
+
+**Der Stand davor: `dns.rs` und die Naht.** Das Gateway loest Namen
 selbst auf (A/AAAA ueber UDP, CNAME-Ketten, TC-Bit erkannt). Welcher Server
 gefragt wird, entscheidet die Umgebung (`CHIMERA_DNS_SERVER`, sonst der erste
 Eintrag aus `/etc/resolv.conf`) — das ist die Naht fuer einen eigenen Resolver
