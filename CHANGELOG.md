@@ -126,6 +126,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Die Resolver-Naht war unbewacht** (01.12.2026, beim Mutations-Sweep
+  gefunden). Das Gateway fragt einen eingerichteten DNS-Server
+  (`CHIMERA_DNS_SERVER`) — aber kein Test fiel, als ich den Zweig aus
+  `ziel::aufloesen` entfernte: alle 621 Tests blieben grün. „Das Gateway löst
+  selbst auf" war damit eine Behauptung.
+  Jetzt gibt es einen Test mit einem **echten UDP-DNS-Server** im Test, der A
+  und AAAA beantwortet und mitzählt: ohne den Zweig wird er nicht gefragt und
+  der Test fällt. Gegenprobe gemessen (Zweig entfernt → rot).
+
 - **`quota.rs` prüft die Anbieter-Adresse wie der Chat-Weg.** Ein Eintrag ohne
   Schema wird im Guthaben-Eintrag als `hinweis` benannt, mit dem Zustand
   „unbekannt" — statt eine Zahl zu erfinden oder „nicht erreichbar" zu melden.
