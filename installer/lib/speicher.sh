@@ -258,11 +258,12 @@ speicher_zram() {
 		info "[wuerde schreiben] $SPEICHER_ZRAM_CONF (PERCENT=$CHIMERA_ZRAM_PROZENT)"
 		_sz_neu=1
 	else
-		# Original einmal sichern (Regel 5e: Rueckbau stellt es her).
-		if [ -f "$_sz_conf" ] && ! manifest_list_von sicherung "$CHIMERA_STEP" | \
-		     awk -F'\t' -v o="$_sz_conf" '$2 == o { f=1 } END { exit !f }'; then
-			backup_file "$_sz_conf" || { err "Sicherung von $SPEICHER_ZRAM_CONF fehlgeschlagen."; return 2; }
-		fi
+		# KEINE Sicherung (gemessen 01.12.2026): Hierher kommt nur, wer KEINE
+		# Konfiguration hat -- `speicher_zram_vorhanden` steigt vorher aus, wenn
+		# die Datei existiert oder zram laeuft. Eine Sicherung setzte
+		# `[ -f "$_sz_conf" ]` voraus und war damit unerreichbar; der Rueckbau
+		# hatte fuer dieses Modul nie etwas zurueckzuholen (Regel 5e bleibt
+		# erfuellt: Was Chimera anlegt, entfernt der Rueckbau).
 		printf '%s\n' "$_sz_text" | write_atomic "$_sz_conf" || return 2
 		info "geschrieben: $SPEICHER_ZRAM_CONF (PERCENT=$CHIMERA_ZRAM_PROZENT)"
 		_sz_neu=1

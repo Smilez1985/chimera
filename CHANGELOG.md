@@ -163,6 +163,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   gemessen (Prüfung entfernt → rot).
 
 ### Entfernt
+- **Tote Sicherung im Speicher-Modul** (01.12.2026). `backup_file` stand an
+  genau einer Stelle (`installer/lib/speicher.sh`, zramswap) und war
+  **unerreichbar**: dorthin kommt nur, wer keine Konfiguration hat — die
+  Sicherung setzte `[ -f "$_sz_conf" ]` voraus. Bewiesen mit einem Lauf auf
+  einem Feld **mit** vorhandener Konfiguration (Ausstieg „bereits
+  eingerichtet", 0 Sicherungseinträge, Datei unverändert) und über die
+  Bedingungskette (`speicher_zram_vorhanden` steigt bei vorhandener Datei aus).
+  Der Rückbau hatte für dieses Modul also nie etwas zurückzuholen; die
+  Verfälschung `rueckbau-ohne-sicherung` greift aus demselben Grund nicht und
+  ist ebenfalls entfallen. Was Chimera **anlegt**, entfernt der Rückbau
+  weiterhin (Regel 5e bleibt erfüllt).
+
 - **Vorab-Laden im Hintergrund wieder entfernt** (`installer/lib/vorab.sh`,
   `installer/chimera-prefetch`, `installer/tests/test-vorab.sh`, Schalter
   `CHIMERA_PREFETCH_RAD`, `--find-links` auf `state/prefetch/wheels` in

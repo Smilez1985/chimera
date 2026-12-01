@@ -203,19 +203,6 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **Die zram-Sicherung im Speicher-Modul ist unerreichbar**
-      (gefunden 01.12.2026 beim Reparieren von `counter-check-speicher`).
-      `backup_file` steht an genau einer Stelle (`installer/lib/speicher.sh`,
-      zramswap) und diese Stelle ist nicht erreichbar:
-      `speicher_zram_vorhanden` steigt vorher aus, wenn die Konfiguration
-      existiert — und die Sicherung setzt `[ -f "$_sz_conf" ]` voraus. Folge:
-      es entsteht **nie** ein Sicherungseintrag, und der Rückbau hat für
-      dieses Modul nichts zurückzuholen. Die Verfälschung
-      `rueckbau-ohne-sicherung` ist deshalb entfallen (Begründung im Skript).
-      Zu tun: entscheiden, ob die Sicherung gebraucht wird (dann den Zweig
-      erreichbar machen, etwa bei abweichender Konfiguration) oder ob sie weg
-      kann.
-
 - [ ] **Sieben Installer-Gegenproben sind zu langsam für jeden Lauf**
       (gemessen 01.12.: `counter-check-source` 122 s, `-helfer` 363 s,
       `-gateway`/`-service`/`-mojo` über 400 s, `-mikro` über 539 s, `-rust`
