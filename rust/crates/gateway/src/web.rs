@@ -449,6 +449,15 @@ fn json_antwort(status: u16, v: Value) -> Antwort {
 ///
 /// Die Verzögerung ist der Kern: erst muss die Antwort beim Browser sein,
 /// sonst sieht der Nutzer statt „gespeichert" einen Verbindungsabbruch.
+/// **Nicht in-process testbar — und das ist bewusst so benannt.**
+///
+/// Die Wirkung ist `std::process::exit(3)`; ein Test, der das ausloest, toetet
+/// den Test-Runner. Geprueft werden kann hier also nur die Verzoegerung als
+/// Zahl (Rationale: die Antwort muss beim Browser sein, bevor der Prozess
+/// geht), nicht der Neustart selbst. Ein echter Nachweis waere ein
+/// **Subprozess-Test**: das Gateway als eigenes Programm starten, den Auftrag
+/// geben, warten, neu verbinden. Steht als offener Punkt in `docs/ROADMAP.md`
+/// („Der Neustart-Thread ist unbewacht") — nicht vergessen, sondern geparkt.
 fn neustart_anfordern(grund: &str) {
     melden(Stufe::Info, &format!("Gateway startet in 1,5 s neu ({grund})"));
     std::thread::spawn(move || {

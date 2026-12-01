@@ -126,6 +126,40 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Die Zeitgrenze des DNS-Clients war unbewacht** (01.12.2026, Sweep).
+  `dns::FRIST` ist die einzige Bremse zwischen dem Gateway und einem Resolver,
+  der nicht antwortet — ohne sie hängt jeder Abruf, der über einen Namen geht.
+  Gemessen: FRIST auf 9999 s gesetzt, **alle Tests blieben grün**.
+  Jetzt gibt es einen Test, der einen **stillen Server** hinstellt und binnen
+  6 s ein Ergebnis verlangt: mit der alten Frist (3 s) kommt der Fehler, mit
+  einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
+
+### Sicherheit
+- **SSH auf das eigene Gerät ist gesperrt (SSRF / Loopback-Bypass)**
+  (Security-Befund 15.11.2026): Wer die eigene Adresse eintrug und freigab,
+  ließ den Agenten per SSH auf sich selbst zugreifen; die Shell des lokalen
+  `sshd` erbt dessen Netzrecht und hebelt `IPAddressDeny=any` aus (Regel 5n).
+  **Ein Prüfer, drei Ebenen:** `setzen`/`vorschlag` (nichts wird gespeichert),
+  `scan` (Hostschlüssel holen) und `verbinden` — die letzte sieht die
+  **aufgelösten IPs** und fängt damit auch `localhost` und DNS-Namen ab.
+  Gesperrt: `0.0.0.0`/`::`, Loopback, Link-Local, Multicast/Broadcast und
+  jede eigene Adresse (aus `/proc/net/fib_trie` + `/proc/net/if_inet6`,
+  Rückfall UDP-Route-Sonde, 30 s zwischengespeichert). Neuer Fehlercode
+  `eigene_adresse_gesperrt`. Test + Gegenprobe (4 Verfälschungen rot).
+- **Tailnet-Adressen gelten als eigene Adressen** (13.11.): `100.64.0.0/10`
+  ist CGNAT — dort liegen Tailscale-/Headscale-Adressen. `web_abruf` holt von
+  dort nur noch mit ausdrücklichem Eintrag in der Positivliste, wie von jeder
+  anderen eigenen Adresse. Vorher galt das Tailnet als „das Internet".
+
+### Bekannte Einschränkungen
+- **Der Neustart-Thread bleibt unbewacht** (01.12.2026, Sweep; benannt statt
+  geparkt). `web::neustart_anfordern` startet einen Thread, der nach 1,5 s
+  `process::exit(3)` ruft. Wird der Thread nicht gestartet, bleibt kein Test
+  rot — die Wirkung ist der Prozess-Tod, und den kann ein Test nicht auslösen,
+  ohne den Runner zu töten. Das ist **kein vergessener** Wächter, sondern ein
+  nicht in-process prüfbarer; ein Nachweis braucht einen **Subprozess-Test**.
+  Steht als Punkt in `docs/ROADMAP.md` und im Code an der Funktion.
+
 - **Die Fälschungsabwehr im DNS-Client war unbewacht** (01.12.2026, Sweep).
   Zwei Zeilen prüfen, ob eine Antwort überhaupt zu meiner Frage gehört: kommt
   sie von einer **anderen Adresse**, und trägt sie meine **Kennung**? Beides
@@ -916,24 +950,6 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 - **Installer:** Eine Datei mit Zeilenumbruch im Namen fiel still aus der
   Prüfsumme heraus; jetzt bricht die Prüfung benannt ab.
 
-### Sicherheit
-- **SSH auf das eigene Gerät ist gesperrt (SSRF / Loopback-Bypass)**
-  (Security-Befund 15.11.2026): Wer die eigene Adresse eintrug und freigab,
-  ließ den Agenten per SSH auf sich selbst zugreifen; die Shell des lokalen
-  `sshd` erbt dessen Netzrecht und hebelt `IPAddressDeny=any` aus (Regel 5n).
-  **Ein Prüfer, drei Ebenen:** `setzen`/`vorschlag` (nichts wird gespeichert),
-  `scan` (Hostschlüssel holen) und `verbinden` — die letzte sieht die
-  **aufgelösten IPs** und fängt damit auch `localhost` und DNS-Namen ab.
-  Gesperrt: `0.0.0.0`/`::`, Loopback, Link-Local, Multicast/Broadcast und
-  jede eigene Adresse (aus `/proc/net/fib_trie` + `/proc/net/if_inet6`,
-  Rückfall UDP-Route-Sonde, 30 s zwischengespeichert). Neuer Fehlercode
-  `eigene_adresse_gesperrt`. Test + Gegenprobe (4 Verfälschungen rot).
-- **Tailnet-Adressen gelten als eigene Adressen** (13.11.): `100.64.0.0/10`
-  ist CGNAT — dort liegen Tailscale-/Headscale-Adressen. `web_abruf` holt von
-  dort nur noch mit ausdrücklichem Eintrag in der Positivliste, wie von jeder
-  anderen eigenen Adresse. Vorher galt das Tailnet als „das Internet".
-
-### Bekannte Einschränkungen
 - **Die Modultexte sind noch deutsch** (16.11.): Die Hülle (Anmeldung,
   Abmelden, Warnstreifen) und die Reiterbeschriftung folgen der Sprachwahl
   Deutsch/Englisch, die Texte *in* den Modulen noch nicht. Bewusst so

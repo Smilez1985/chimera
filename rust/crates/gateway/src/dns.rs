@@ -396,3 +396,37 @@ mod tests {
         assert!(als_adresse("Unsinn", 53).is_none());
     }
 }
+
+#[cfg(test)]
+mod frist_tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Instant;
+
+    /// **Ein stiller Server darf nicht ewig blockieren.** Die Frist ist die
+    /// einzige Bremse zwischen dem Gateway und einem Resolver, der nicht
+    /// antwortet — ohne sie haengt jeder Abruf, der ueber einen Namen geht.
+    ///
+    /// GEMESSEN 01.12.: `FRIST` auf 9999 s gesetzt, alle Tests blieben gruen.
+    /// Dieser Test merkt es: er wartet 6 s auf ein Ergebnis und schlaegt fehl,
+    /// wenn keines kommt.
+    #[test]
+    fn ein_stiller_server_blockiert_nicht_ewig() {
+        let still = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let adresse = still.local_addr().unwrap();
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let t0 = Instant::now();
+            let ergebnis = fragen(adresse, "stumm.example", 1);
+            let _ = tx.send((t0.elapsed(), ergebnis));
+            // Der Socket lebt bis hier -- sonst antwortet das System mit
+            // "connection refused" statt zu schweigen.
+            drop(still);
+        });
+        let (dauer, ergebnis) = rx
+            .recv_timeout(Duration::from_secs(6))
+            .expect("keine Antwort binnen 6 s -- die Frist bremst nicht");
+        assert!(ergebnis.is_err(), "ein stiller Server kann nicht antworten");
+        assert!(dauer < Duration::from_secs(6), "zu spaet: {dauer:?}");
+    }
+}
