@@ -50,6 +50,13 @@ pub fn aufloesen(host: &str, port: u16) -> Result<Aufloesung, String> {
         // nicht unterscheiden muessen, WER nicht geantwortet hat.
         return antwort.map_err(|e| format!("{host} laesst sich nicht aufloesen: {e}"));
     }
+    // **Der eigene Resolver zuerst** (smilez, 01.12.2026: "unbound ... in das
+    // Gateway hinein kompiliert"). Ist ein Server bekannt, fragt das Gateway
+    // ihn selbst -- dann bestimmt es, WER die Namen aufloest, und kein
+    // zweiter Prozess muss dafuer lauschen. Ohne Server: Systemaufloeser.
+    if let Some(server) = crate::dns::server_aus_umgebung() {
+        return crate::dns::aufloesen(server, host);
+    }
     let ziel = format!("{host}:{port}");
     let mut adressen: Aufloesung = ziel
         .to_socket_addrs()

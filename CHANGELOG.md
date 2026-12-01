@@ -34,85 +34,26 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
-- **`ziel.rs` — ein Urteil für alle Tore am Gateway** (30.11.2026, DESIGN-Regel
-  „Die Tore am Gateway"). Die Prüfung lag in `abruf.rs`, `suche.rs` hatte ihre
-  eigene (oder keine): zwei Wahrheiten über „eigene Adresse" laufen
-  auseinander. Neu an **einer** Stelle: Schema, Zugangsdaten in der Adresse,
-  eigene Adressen (Loopback, RFC 1918, Link-Local, ULA, CGNAT) — und die
-  **aufgelöste** Adresse mit der Bindung an genau diese.
-  `abruf.rs` benutzt sie jetzt, seine eigene Kopie ist weg; `EIGENE` ist ein
-  Wortlaut, kein zweites Literal.
-  **Die Resolver-Naht:** `ziel::aufloesen()` ist der einzige Ort, an dem Namen
-  zu Adressen werden. Ob der Systemauflöser antwortet oder ein eigener
-  (unbound im Gateway), ist damit eine Betriebsentscheidung und keine
-  Verzweigung im Urteil.
-  Für Tests gibt es einen Ersatz-Auflöser (`ersatz_setzen`), damit Stufe 4
-  nicht ins Netz greifen muss.
-  Belege: `cargo test chimera-gateway` 603 ok, davon 7 neue in `ziel::`
-  (eigene Bereiche, öffentliche, Namensform, Name auf eigener Adresse,
-  gemischte Antwort, IP wird nicht aufgelöst, Abschalten sagt es).
+- **`dns.rs` — das Gateway löst Namen selbst auf** (01.12.2026, Auftrag smilez:
+  *„wenn wir in Chimera Gateway einen Resolver integrieren …"*). Ein kleiner
+  DNS-Client ohne Fremdbibliothek: A und AAAA über UDP, CNAME-Ketten werden
+  verfolgt (bis vier Sprünge), das TC-Bit wird **erkannt und gemeldet** statt
+  eine halbe Liste zu liefern.
+  Damit hat das Gateway die Wahl, **wen** es fragt: `CHIMERA_DNS_SERVER` oder
+  der erste Eintrag aus `/etc/resolv.conf`. Es lauscht dabei auf **nichts** —
+  es gibt keinen Socket, den ein anderer Prozess ansprechen könnte.
+  **Grenzen, im Kopf der Datei benannt:** kein TCP-Rückfall bei abgeschnittenen
+  Antworten, kein DNSSEC, kein Cache. Ein Schutz gegen einen manipulierten
+  DNS-Server ist damit **nicht** erreicht — das bleibt eine eigene Entscheidung.
+  `ziel::aufloesen()` fragt zuerst diesen Client, sonst den Systemauflöser.
+  Belege: 6 Tests in `dns::` (Paketform, A-Antwort, NXDOMAIN, TC-Bit, kaputte
+  Pakete werden abgelehnt statt geraten).
+- **`suche.rs` folgt keinen Umleitungen mehr still.** Der Agent hatte kein
+  `max_redirects` — ureq folgte bis zu fünf Sprüngen, ohne dass irgendwo ein
+  Ziel beurteilt wurde. Jetzt: `max_redirects(0)`, und ein 3xx wird als
+  benannter Fehler zurückgegeben, mit dem Hinweis, die neue Adresse in der
+  Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
-- **Die CI fährt nur noch die betroffenen Tests** (30.11.2026, Auftrag
-  smilez: *„ein ci test system das die Tests nur einmal laufen lassen muss und
-  später nur die nutzt wo sich was geändert"*). `tools/testauswahl.py` leitet
-  die Zuordnung Test → Abhängigkeit aus dem Code ab: Importe (mit dem
-  Importgraph der Module, damit eine Änderung an `tools.py` den Test mitzieht,
-  der `loop` importiert), Pfadangaben als Zeichenkette **und** als Kette
-  (`HIER / "js" / "x.mjs"`, auch an einer Variablen), Shell-Ziele
-  (`$HERE/lib/…`) und Nachbarimporte (`import test_x`). Eine Ebene tiefer:
-  ein JS-Rahmen nennt die echte `.mjs`, eine Gegenprobe ihre Testdatei.
-  Was sich nicht zuordnen lässt, läuft immer — 4 von 195.
-  Beleg: `tests/test_testauswahl.py` 10 ok; `gegenprobe_testauswahl.py`
-  **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
-  Präfix-Vergleich aus, Shell-Ziele aus).
-- **Die Python-Gegenproben laufen endlich in der CI.** Sie waren nie
-  verdrahtet — deshalb blieben neun von 56 veraltet, ohne dass es auffiel
-  (sie meldeten „Stelle nicht gefunden" statt rot zu werden).
-  `tests/gegenproben-quarantaene.txt` nennt jede Ausnahme mit Art
-  (`geraet`/`veraltet`) und Grund; `tests/test_gegenproben_quarantaene.py`
-  wacht darüber (Datei existiert, Grund vorhanden, Art bekannt, Deckel 12,
-  und die Zahl wird bei jedem Lauf ausgegeben).
-- **Die Auswahl gilt auch für den Installer-Job** — dieselbe Liste, dieselbe
-  Regel: ohne Vergleichsstand laufen alle Tests.
-
-- **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
-  29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
-  der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
-  neu baust"* — berechtigt, ich hatte es nicht getan). Gemessen: alle vier
-  Sockets sind `0660` und gehören Dienstnutzer + Gruppe; **alle vier Dienste
-  haben `Restart=on-failure` mit `RestartPreventExitStatus=2`**. Damit
-  braucht der Knopf **kein neues Recht**: der Dienst nimmt
-  `{"op":"neustart"}` auf **seinem eigenen** Socket an, antwortet und beendet
-  sich mit **Code 3** — systemd zieht ihn wieder hoch. Das ist die
-  schwächste Operation, die es dort gibt: wer am Ausführer-Socket sitzt,
-  durfte schon Befehle ausführen.
-  Betroffen: `chimera-sohelper` **und** `chimera-runner` (dasselbe Binary mit
-  `--rolle run`), der Python-Dienst über `sitzung.sock`; das Gateway startet
-  sich selbst wie bisher (Code 3, seit 25.11.). Die Web-Route
-  `/api/status/neustart` schickt den Auftrag an den passenden Socket, der
-  Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
-  Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
-  beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
-  chimera-gateway` 595 ok.
-- **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
-  29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
-  der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
-  neu baust"* — berechtigt, ich hatte es nicht getan). Gemessen: alle vier
-  Sockets sind `0660` und gehören Dienstnutzer + Gruppe; **alle vier Dienste
-  haben `Restart=on-failure` mit `RestartPreventExitStatus=2`**. Damit
-  braucht der Knopf **kein neues Recht**: der Dienst nimmt
-  `{"op":"neustart"}` auf **seinem eigenen** Socket an, antwortet und beendet
-  sich mit **Code 3** — systemd zieht ihn wieder hoch. Das ist die
-  schwächste Operation, die es dort gibt: wer am Ausführer-Socket sitzt,
-  durfte schon Befehle ausführen.
-  Betroffen: `chimera-sohelper` **und** `chimera-runner` (dasselbe Binary mit
-  `--rolle run`), der Python-Dienst über `sitzung.sock`; das Gateway startet
-  sich selbst wie bisher (Code 3, seit 25.11.). Die Web-Route
-  `/api/status/neustart` schickt den Auftrag an den passenden Socket, der
-  Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
-  Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
-  beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
-  chimera-gateway` 595 ok.
 ### Geändert
 - **Der Status-Reiter zeigt nur noch, was man auch bedienen kann** (smilez,
   30.11.2026, am Gerät gesehen). Vier Punkte:
@@ -888,6 +829,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Ein Zeittest der Rust-Suite wackelte** (01.12.2026):
+  `pixel::ein_panel_in_wenigen_millisekunden` verglich den **Mittelwert** von
+  20 Bildern mit 6,46 ms und riss im vollen Lauf (609 Tests parallel), während
+  er einzeln grün war. Jetzt zählt der **Bestwert**: ein Mittelwert misst den
+  Scheduler mit, das Minimum kommt dem bei, was der Algorithmus kostet. Die
+  Zusage bleibt dieselbe Zahl.
 - **Ein übersprungener Test galt einer Gegenprobe als „grün"** (30.11.2026, im
   ersten vollen CI-Lauf gefunden). `test_pytest_sammler.py` meldet ohne pytest
   „uebersprungen" und endet mit 0 — seine Gegenprobe sah rc 0 bei jeder

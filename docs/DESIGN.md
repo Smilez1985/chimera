@@ -5979,7 +5979,20 @@ Ziel bleibt der Ort, an dem der Nutzer entscheidet (Regel „Freigabe je
 Werkzeug auf Zeit"). Das Tor beurteilt nur, **ob dieser Weg überhaupt
 zulässig ist** — und protokolliert jede Ablehnung mit Grund.
 
-**Der heutige Stand, ehrlich gemessen (30.11.2026).** Damit niemand glaubt,
+**Gebaut am 01.12.2026: `dns.rs` und die Naht.** Das Gateway loest Namen
+selbst auf (A/AAAA ueber UDP, CNAME-Ketten, TC-Bit erkannt). Welcher Server
+gefragt wird, entscheidet die Umgebung (`CHIMERA_DNS_SERVER`, sonst der erste
+Eintrag aus `/etc/resolv.conf`) — das ist die Naht fuer einen eigenen Resolver
+(unbound), ohne dass das Urteil davon abhaengt. Das Gateway **lauscht auf
+nichts**: es gibt keinen Socket, den ein anderer Prozess ansprechen koennte.
+
+**Drei Grenzen, die dazugehoeren:** kein TCP-Rueckfall (eine abgeschnittene
+Antwort wird gemeldet, nicht nachgeladen), kein DNSSEC (gegen einen
+manipulierten DNS-Server hilft das hier nicht), kein Cache. Wer DNSSEC will,
+entscheidet damit ueber einen eigenen Resolver — das ist offen und steht in der
+ROADMAP.
+
+**Der Stand davor, ehrlich gemessen (30.11.2026).** Damit niemand glaubt,
 die Regel sei fertig, nur weil sie dasteht:
 
 - `abruf.rs` (Werkzeug-Tor) prüft Stufen 1–3 und 5 schon, gut begründet im

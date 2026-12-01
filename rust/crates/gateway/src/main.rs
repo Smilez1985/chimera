@@ -5,6 +5,7 @@
 
 mod abruf;
 mod ziel;
+mod dns;
 mod anzeige;
 mod daten;
 mod deepseek;
