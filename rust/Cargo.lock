@@ -48,6 +48,7 @@ dependencies = [
 name = "chimera-gateway"
 version = "0.0.0"
 dependencies = [
+ "chimera-acp",
  "gemein",
  "libc",
  "ring",
