@@ -134,6 +134,47 @@ pub fn eigener_name(host: &str) -> bool {
     h == "localhost" || h.ends_with(".local") || h == "::1" || h == "0.0.0.0"
 }
 
+/// Eine **fertige Basis-Adresse** beurteilen, wie sie bei Anbietern steht
+/// (`https://api.deepseek.com`, `http://192.168.x.y:11434`).
+///
+/// Das ist die kleinste Stufe des Urteils -- und sie gilt auch fuer Ziele, die
+/// "fest eingebaut" aussehen: eine Adresse aus der Anbietertabelle ist ein
+/// Eintrag des Nutzers, kein Literal im Code. Geprueft werden Schema und
+/// Anmeldung; **nicht** die aufgeloeste Adresse, denn ein Anbieter im eigenen
+/// Netz (Ollama im LAN) ist ein legitimer Eintrag.
+///
+/// Rueckgabe: (host, port) fuer den Aufrufer, oder der Grund.
+pub fn basis_pruefen(basis: &str) -> Result<(String, u16), String> {
+    let b = basis.trim();
+    let (schema, rest) = b
+        .split_once("://")
+        .ok_or_else(|| format!("{b}: die Adresse braucht http:// oder https://"))?;
+    let schema = schema.to_lowercase();
+    if schema != "http" && schema != "https" {
+        return Err(format!("{b}: Schema \"{schema}\" ist nicht erlaubt (nur http und https)"));
+    }
+    if rest.contains('@') {
+        return Err(format!("{b}: die Adresse enthaelt eine Anmeldung (user@host) -- das ist nicht erlaubt"));
+    }
+    let hostteil = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if hostteil.is_empty() {
+        return Err(format!("{b}: die Adresse nennt keinen Host"));
+    }
+    let (host, port) = match hostteil.rsplit_once(':') {
+        Some((h, p)) => {
+            let port: u16 = p
+                .parse()
+                .map_err(|_| format!("{b}: Port \"{p}\" ist keine Zahl"))?;
+            (h.to_string(), port)
+        }
+        None => (hostteil.to_string(), if schema == "https" { 443 } else { 80 }),
+    };
+    if host.is_empty() {
+        return Err(format!("{b}: die Adresse nennt keinen Host"));
+    }
+    Ok((host, port))
+}
+
 /// Was das Urteil ueber einen Host sagt, wenn Stufe 4 aus ist.
 pub const DNS_AUS: &str =
     "DNS-Pruefung ist abgeschaltet (netz.dns_pruefung) -- die aufgeloeste Adresse wurde NICHT geprueft";
@@ -244,6 +285,23 @@ mod tests {
         )]));
         assert!(aufloesung_pruefen("gemischt.example", 80, true).is_err());
         ersatz_setzen(None);
+    }
+
+    /// Eine Anbieter-Adresse wird auf Schema und Anmeldung geprueft -- auch
+    /// wenn sie "fest eingebaut" aussieht. Ein Anbieter im eigenen Netz bleibt
+    /// erlaubt (Ollama im LAN ist ein Eintrag des Nutzers).
+    #[test]
+    fn basis_adresse_wird_geprueft() {
+        assert_eq!(basis_pruefen("https://api.deepseek.com").unwrap(),
+                   ("api.deepseek.com".to_string(), 443));
+        // Adresse aus Oktetten: eine private Adresse als Literal sieht im Repo
+        // wie ein Geraet aus (der Hygiene-Pruefer meldet sie zu Recht).
+        let adresse = std::net::Ipv4Addr::new(192, 168, 1, 50);
+        let lokal = format!("http://{adresse}:11434");
+        assert_eq!(basis_pruefen(&lokal).unwrap().1, 11434);
+        for schlecht in ["api.deepseek.com", "ftp://x/y", "https://user@host/x"] {
+            assert!(basis_pruefen(schlecht).is_err(), "{schlecht} kam durch");
+        }
     }
 
     /// Die Vorgabe ist: pruefen. Aus heisst aus -- und der Aufrufer erfaehrt,

@@ -29,6 +29,19 @@ pub const ABFRAGE: Duration = Duration::from_secs(10);
 /// Die Adresse des Anbieters: eigener Eintrag, sonst die feste Basis.
 /// Leer heisst „nicht gesetzt" und nimmt die Vorgabe -- ein Anbieter ohne
 /// Adresse ist DeepSeek selbst, kein Fehler.
+/// Wie `basis_aus`, prueft aber Schema und Anmeldung und meldet den Grund.
+///
+/// DESIGN, Regel "Die Tore am Gateway": auch eine Adresse, die fest eingebaut
+/// aussieht, geht durch ein Urteil. Ein Eintrag in der Anbietertabelle ist ein
+/// Eintrag des NUTZERS -- und der kann falsch sein (kein Schema, Anmeldung in
+/// der Adresse). Beim ersten Aufruf faellt es sonst als "nicht erreichbar"
+/// auf, was die falsche Spur legt.
+pub fn basis_geprueft(wert: Option<&str>) -> Result<String, String> {
+    let b = basis_aus(wert);
+    crate::ziel::basis_pruefen(&b)?;
+    Ok(b)
+}
+
 pub fn basis_aus(wert: Option<&str>) -> String {
     match wert.map(str::trim).filter(|w| !w.is_empty()) {
         Some(a) => a.trim_end_matches('/').to_string(),
@@ -589,7 +602,10 @@ pub fn op_chat(
     anfrage: &Value,
     bevorzugt: &[String],
 ) -> Value {
-    let b = basis_aus(basis);
+    let b = match basis_geprueft(basis) {
+        Ok(b) => b,
+        Err(grund) => return fehlerantwort("adresse_ungueltig", &grund),
+    };
     let host = host_von(&b);
     let Some(schluessel) = schluessel.map(str::trim).filter(|s| !s.is_empty()) else {
         return fehlerantwort(
@@ -1111,5 +1127,28 @@ mod tests {
         let a = op_chat("ds", Some("http://127.0.0.1:1"), Some("k"),
             &json!({"modell": "m", "prompt": "x", "werkzeuge": [{"description": "ohne Namen"}]}), &[]);
         assert_eq!(a["fehler"]["code"], "werkzeuge_ungueltig", "{a}");
+    }
+}
+
+#[cfg(test)]
+mod basis_tests {
+    use super::*;
+
+    /// Eine unbrauchbare Anbieter-Adresse wird **vor** dem Aufruf abgelehnt
+    /// und benannt -- nicht als "nicht erreichbar" verkleidet.
+    #[test]
+    fn kaputte_basis_wird_vor_dem_aufruf_abgelehnt() {
+        let a = op_chat("deepseek", Some("api.deepseek.com"), Some("sk-x"),
+                        &json!({"prompt": "hi"}), &[]);
+        assert_eq!(a["ok"], false, "{a}");
+        assert_eq!(a["fehler"]["code"], "adresse_ungueltig", "{a}");
+        assert!(a["fehler"]["text"].as_str().unwrap_or("").contains("http"), "{a}");
+    }
+
+    /// Die Vorgabe bleibt benutzbar: ohne Adresse gilt die feste Basis.
+    #[test]
+    fn ohne_adresse_gilt_die_vorgabe() {
+        assert_eq!(basis_geprueft(None).unwrap(), BASIS);
+        assert!(basis_geprueft(Some("https://api.deepseek.com/")).is_ok());
     }
 }

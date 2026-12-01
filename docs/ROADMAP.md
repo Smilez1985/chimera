@@ -214,11 +214,13 @@ zram wird nicht angefasst, wenn es läuft.
       11.11., **Regel geschrieben und Stufen 1–5 gebaut 01.12.**). Erledigt:
       ein Urteil (`ziel.rs`), eigener DNS-Client (`dns.rs`), Stufe 4 im
       Abruf-Pfad, Umleitungen ohne stilles Folgen (`suche.rs`), Zielwache vor
-      `git` (`github_git.rs`). **Offen:** (a) die Verbindung an die geprüfte
-      Adresse binden — ureq bietet dafür keinen Resolver-Haken, das Fenster
-      zwischen Prüfung und Verbindung bleibt also; (b) `searxng`-Sprünge gehen
-      noch nicht durch das gemeinsame Urteil; (c) `deepseek`/`quota` sprechen
-      feste Adressen ohne das Urteil an.
+      `git` (`github_git.rs`), Anbieter-Adressen (`ziel::basis_pruefen`,
+      `deepseek`). **Offen:** (a) die Verbindung an die geprüfte Adresse binden
+      — ureq bietet dafür keinen Resolver-Haken, das Fenster zwischen Prüfung
+      und Verbindung bleibt also; (b) eine Suchquelle, die umleitet, wird
+      abgewiesen statt verfolgt (bewusst: kein blindes Folgen, aber auch kein
+      Nachziehen der neuen Adresse); (c) `quota.rs` benutzt noch
+      `basis_aus` statt `basis_geprueft`.
 
 ## Phase Review 11.11. — offene Code-Befunde
 

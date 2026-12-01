@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Anbieter-Adressen gehen durchs Urteil** (01.12.2026, DESIGN-Regel „Die
+  Tore am Gateway"). Eine Adresse aus der Anbietertabelle ist ein **Eintrag
+  des Nutzers**, kein Literal im Code — deshalb prüft `ziel::basis_pruefen()`
+  Schema und Anmeldung, bevor gesprochen wird. Ein Eintrag ohne `http://`,
+  mit fremdem Schema oder mit `user@host` in der Adresse wird als
+  `adresse_ungueltig` benannt, statt später als „nicht erreichbar" aufzutauchen
+  (die falsche Spur). Ein Anbieter im eigenen Netz bleibt erlaubt — Ollama im
+  LAN ist genau dieser Fall, deshalb wird die aufgelöste Adresse hier **nicht**
+  erzwungen.
+  Belege: `cargo test chimera-gateway` 622 ok (2 neue in `basis_tests`,
+  1 in `ziel::`), Gegenprobe gemessen (Prüfung entfernt → rot).
+
 - **Stufe 4 im echten Pfad: die aufgelöste Adresse wird vor dem Verbinden
   beurteilt** (01.12.2026, DESIGN-Regel „Die Tore am Gateway"). Bisher prüfte
   `abruf.rs` nur den **Namen** — ein Name, der auf eine private Adresse zeigt,
@@ -52,6 +64,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   blieb der Test grün, als ich den Aufruf aus `holen` entfernte — er war grün
   aus dem falschen Grund (die Freigabe verweigerte schon vorher). Erst der
   Test direkt an `holen` wird rot, wenn die Zeile fehlt.
+- **Dieselbe Sorte Fund beim Umleitungsschutz der Suche.** `max_redirects(0)`
+  war eingebaut, aber **unbewacht**: die Zeile entfernt, alle 29 Suche-Tests
+  blieben grün. Jetzt gibt es einen Test mit einem Server, der sich selbst
+  umleitet und **mitzählt**, wie oft er gefragt wurde — ohne die Zeile folgt
+  der Client, der Test wird rot.
 - **`github_git.rs`: Zielwache vor dem `git`-Start.** Die Adresse wird gebaut
   (`https://github.com/<owner>/<repo>.git`) — vor dem Start wird geprüft, dass
   der Host wirklich `github.com` ist. Ein fremder Host, eine Anmeldung in der
