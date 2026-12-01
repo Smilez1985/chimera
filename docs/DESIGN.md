@@ -7739,6 +7739,23 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
      beschlossen ist** (er verlangt HTTP/2 und Cookies; heute nicht Standard).
    Ein Transport kennt weder Sitzungen noch Rechte; beides gehört dem Kern.
 3. **Eine eigene Tür, nicht die des MCP.**
+   **Offene Entscheidung (01.12.2026, gemessen):** Der vorhandene Zug-Weg
+   antwortet **sofort** (`op: "frage"` → `{"ok": true, "umgeleitet": …}`) und
+   fährt den Zug in einem Hintergrund-Thread; die Antwort kommt als
+   **Ereignis**, nicht als Antwort. ACP verlangt aber eine Antwort auf
+   `session/prompt` mit `stopReason` **und** unterwegs `session/update`-Meldungen.
+   Zwei Wege, und sie schließen sich nicht aus:
+   **(a) Auf die Ereignisse hören** — die ACP-Tür abonniert denselben Strom wie
+   die Weboberfläche und übersetzt Ereignisse in `session/update`; am Ende
+   `stopReason`. Das ist die Form, die ACP meint (Fortschritt sichtbar), und es
+   bleibt **ein** Weg in die Sitzung.
+   **(b) Ein wartender Aufruf** — eine Op `frage_warten`, die blockiert bis der
+   Zug fertig ist und den Text zurückgibt. Kleiner, aber ohne Fortschritt, und
+   unterwegs ein zweiter Aufrufweg neben dem Ereignisstrom.
+   **Nicht entschieden, weil es eine Richtungsfrage ist:** (a) kostet mehr und
+   passt zum Protokoll; (b) ist billig und passt nicht zu `session/update`.
+   Bis zur Entscheidung bleibt die Tür bei `initialize` stehen und sagt das.
+
    **Stand 01.12.2026:** Der erste Transport ist **stdio** (`chimera-gateway
    --acp-stdio`) — der Standard von ACP und der einzige, der ohne Socket und
    ohne Rechte auskommt. Er hängt am Riegel der Regel 5j
