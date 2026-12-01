@@ -35,6 +35,21 @@ Rest.
   wenn der Merker fehlt (bewusst, weil die Modultexte deutsch sind). Mit
   Punkt „Modultexte auf Englisch" wird das eine Entscheidung wert.
 
+## Offen aus dem 01.12.2026 — Rückbau
+
+- [ ] **Zwei Befund-Pfade im Gateway-Rückbau sind nicht nachgestellt**
+      (01.12.2026, bei der Prüfung von pi500s Frage). `gateway_rueckbau` setzt
+      `_gr_befund=1` an fünf Stellen; drei davon deckt `test-gateway.sh` ab
+      (Dienst läuft noch · `systemctl` fehlt · `userdel` fehlt). **Nicht
+      nachgestellt** sind:
+      - „blieb stehen: <pfad>" — `rm -f` scheitert (z. B. schreibgeschütztes
+        Dateisystem)
+      - „Nutzer blieb" — `userdel` trägt nicht
+      Beides braucht eine Attrappe: ein echtes `rm`-Scheitern lässt sich in
+      einer Sandbox nur erzwingen, wenn man das Werkzeug ersetzt (als root
+      geht `chattr +i` überall durch). `feld()`/`lauf()` leiten `rm` bereits
+      um — es fehlt nur der Zweig.
+
 ## Offen aus dem 25.11.2026 (Gesicht, Speicher, Telegram)
 
 Aus der Sitzung, in der Zustandsvorrang, Idle-Filler, Denkgesicht, die
