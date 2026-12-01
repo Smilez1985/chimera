@@ -126,6 +126,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Die Fälschungsabwehr im DNS-Client war unbewacht** (01.12.2026, Sweep).
+  Zwei Zeilen prüfen, ob eine Antwort überhaupt zu meiner Frage gehört: kommt
+  sie von einer **anderen Adresse**, und trägt sie meine **Kennung**? Beides
+  ist der Anfang einer Fälschung — ohne die Prüfung nimmt der Client die erste
+  Antwort, die ankommt, und wer zuerst schickt, gewinnt.
+  Gemessen: beide Zeilen entfernt, **alle 6 Tests grün**. Jetzt steht die
+  Prüfung in `antwort_pruefen` mit zwei eigenen Tests (fremde Kennung, fremde
+  Quelle), und die Gegenprobe fällt, wenn die Zeile fehlt.
+  Nebenbei gelernt: die Prüfung vergleicht **Adressen, nicht Ports** — ein
+  erster Test mit `127.0.0.1:9999` gegen `127.0.0.1:53` blieb grün, weil die
+  IP dieselbe ist.
+
 - **Die Resolver-Naht war unbewacht** (01.12.2026, beim Mutations-Sweep
   gefunden). Das Gateway fragt einen eingerichteten DNS-Server
   (`CHIMERA_DNS_SERVER`) — aber kein Test fiel, als ich den Zweig aus
