@@ -42,6 +42,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Text zurück (statt nur „ok"). `frage` bleibt unverändert, die Web-Oberfläche
   verlässt sich auf die sofortige Quittung. Beleg: `tests/test_acp_weg.py`
   (3 ok), Gegenprobe gemessen (ohne Text im Aufruf wird der Test rot).
+- **ACP: der Agent fährt Züge** (01.12.2026). `TorAgent` verbindet sich mit
+  `sitzung.sock` (wie SSH mit dem Ausführer, `CHIMERA_SITZUNG_SOCKET` für
+  Tests), `session/new` vergibt einen Namen für die eine Hauptsitzung, und
+  `session/prompt` antwortet mit `end_turn`, sobald der Turn durch ist. Eine
+  fremde Sitzungs-ID wird abgelehnt; ohne erreichbare Sitzung nennt die Tür
+  den Grund statt stumm zu bleiben. Belege: 3 Unit-Tests, 6 Integrationstests
+  am gebauten Binary, Gesamtsuite 629 ok.
 
 - **Eigener CI-Job für die langsamen Gegenproben** (01.12.2026). Gemessen
   unter busybox, einzeln: `source` 491 s, `helfer` 369 s, `service` 701 s,
