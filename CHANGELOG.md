@@ -126,6 +126,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Modul 27 warnte über ein Binary, das erst Modul 55 ablegt** (01.12.2026, am
+  Pi beim ersten Lauf nach der Umbenennung gesehen). Bei einem **neuen** Namen
+  fällt das auf, bei einem alten nicht — dann liegt das Binary schon da. Die
+  Warnung samt ``rc 1`` war deshalb ein Reihenfolge-Artefakt, kein Befund.
+  Jetzt wird unterschieden: liegt im Startbaum eine Rust-Kapsel (``rust/``),
+  kommt das Binary später und Modul 27 wartet still; fehlt sie ganz, bleibt es
+  ein benannter Befund.
+  Beleg: ``test-mojo.sh`` **85 ok**, zwei neue Prüfungen; Gegenprobe gemessen
+  (alte Regel erzwungen → beide rot).
+
 - **Die Zeitgrenze des DNS-Clients war unbewacht** (01.12.2026, Sweep).
   `dns::FRIST` ist die einzige Bremse zwischen dem Gateway und einem Resolver,
   der nicht antwortet — ohne sie hängt jeder Abruf, der über einen Namen geht.

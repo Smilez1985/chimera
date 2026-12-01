@@ -249,3 +249,31 @@ lauf mojo_rueckbau
 
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
+
+# --- Modul 27 laeuft VOR Modul 55: kein Binary ist kein Befund -------------
+# GEMESSEN 01.12. am Pi: beim ersten Lauf nach der Umbenennung warnte Modul 27,
+# das Gateway-Binary fehle -- es kommt erst in Modul 55. Fuer ein NEUES Binary
+# faellt das auf, fuer ein altes nicht (dann liegt es schon da).
+feld reihenfolge
+rm -f "$R/opt/chimera/bin/chimera-gateway"
+# Ein Startbaum MIT rust/ (Binary kommt spaeter) -> kein Befund.
+mkdir -p "$F/start/rust"
+printf '[workspace]\n' >"$F/start/rust/Cargo.toml"
+BINARY_REPO="$F/start"
+export BINARY_REPO
+lauf mojo_einrichten
+unset BINARY_REPO
+[ "$(cat "$F/rc")" = 0 ] && ok "Binary kommt spaeter: rc 0 (kein Befund)" \
+	|| bad "Binary kommt spaeter: rc $(cat "$F/rc") statt 0"
+grep -q "kommt spaeter" "$F/aus-text" \
+	&& ok "Binary kommt spaeter: wird benannt" || bad "Binary kommt spaeter: nicht benannt"
+
+# Und ohne rust/ im Startbaum ist es ein echter Befund.
+feld reihenfolge2
+rm -f "$R/opt/chimera/bin/chimera-gateway"
+BINARY_REPO="$F/nichts"
+export BINARY_REPO
+lauf mojo_einrichten
+unset BINARY_REPO
+[ "$(cat "$F/rc")" = 1 ] && ok "kein rust/ im Startbaum: rc 1 (Befund)" \
+	|| bad "kein rust/ im Startbaum: rc $(cat "$F/rc") statt 1"
