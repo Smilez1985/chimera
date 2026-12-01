@@ -234,6 +234,12 @@ fn agent(global: Duration) -> ureq::Agent {
         // Ein HTTP-Status ist eine Antwort, kein Fehler des Aufrufs --
         // 403 (JSON nicht freigeschaltet) und 429 (Limit) sollen lesbar sein.
         .http_status_as_error(false)
+        // **Keine Umleitung still folgen** (30.11.2026): ohne diese Zeile
+        // folgt ureq bis zu fuenf Spruengen von selbst, ohne dass irgendwo
+        // ein Ziel beurteilt wird. Eine Umleitung ist ein Zielwechsel
+        // (DESIGN, Regel "Die Tore am Gateway", Stufe 5) -- sie wird deshalb
+        // unten einzeln verfolgt und dabei erneut geprueft.
+        .max_redirects(0)
         .build()
         .into()
 }
@@ -251,6 +257,13 @@ fn holen(req: ureq::RequestBuilder<ureq::typestate::WithoutBody>) -> Result<Valu
             403 => "403 -- die Instanz gibt kein JSON heraus (search.formats muss json fuehren)"
                 .to_string(),
             429 => "429 -- Limit erreicht, spaeter erneut versuchen".to_string(),
+            // Eine Umleitung wird NICHT still verfolgt. Der Text nennt den
+            // Grund und den Weg: wer die Quelle umgezogen hat, traegt die neue
+            // Adresse ein, statt dass das Gateway ihr blind folgt.
+            300..=399 => format!(
+                "{status} -- die Quelle leitet um; die neue Adresse bitte in der \
+                 Suchquelle eintragen (Umleitungen werden nicht blind verfolgt)"
+            ),
             _ => format!("Antwort {status}"),
         });
     }
