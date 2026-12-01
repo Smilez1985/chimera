@@ -551,8 +551,11 @@ gateway_rueckbau() {
 	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
 		_gr_up="$(rootpath "/etc/systemd/system/$_gr_e")"
 		[ -e "$_gr_up" ] || continue
+		# BENANNT, aber NICHT als Befund gezaehlt (gemessen 01.12.): die Datei
+		# kann von jemand anderem stammen -- nicht zu loeschen ist dann richtig.
+		# Ein rc != 0 wuerde eine korrekte Deinstallation als gescheitert
+		# melden. Der Hinweis bleibt sichtbar, die Bewertung nicht.
 		warn "steht nicht im Manifest und bleibt: $_gr_e (fremd oder Manifest verloren)"
-		_gr_befund=1
 	done
 
 	# Der Gateway-Nutzer hat keine Daten; nur entfernen, was wir anlegten.

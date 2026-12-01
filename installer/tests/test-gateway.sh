@@ -122,6 +122,18 @@ lauf() {
 SOCK=etc/systemd/system/chimera-gateway.socket
 DIENST=etc/systemd/system/chimera-gateway.service
 
+# --- 0b. Fremde Unit bleibt liegen -> benannt, aber kein Befund -----------
+# GEMESSEN 01.12. (Frage von pi500): die Meldung "steht nicht im Manifest und
+# bleibt" darf die Deinstallation nicht als gescheitert melden -- die Datei
+# kann von jemand anderem stammen, und sie NICHT zu loeschen ist dann richtig.
+feld fremd-unit
+printf 'chimera-gateway\n' >>"$F/nutzer"
+printf '[Unit]\nDescription=fremd\n' >"$R/etc/systemd/system/chimera-gateway.service"
+: >"$F/spur"
+lauf gateway_rueckbau
+check "fremde Unit: rc 0 (Hinweis, kein Befund)" "$(cat "$F/rc")" 0
+hat "fremde Unit: benannt" "$F/aus" "steht nicht im Manifest und bleibt"
+
 # --- 1. Erstlauf ----------------------------------------------------------
 feld erst
 lauf gateway_einrichten
