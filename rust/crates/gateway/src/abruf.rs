@@ -95,23 +95,23 @@ pub fn zerlegen(url: &str) -> Result<Adresse, String> {
 }
 
 /// Steht der Host fuer den eigenen Rechner bzw. das eigene Netz?
+///
+/// **Nur noch ein Verweis auf `ziel`** (30.11.2026): die Einteilung lag hier
+/// und in `suche.rs`, also zweimal. Zwei Wahrheiten ueber "eigene Adresse"
+/// laufen auseinander (Regel 10g) -- jetzt gibt es eine.
 fn eigene_adresse(host: &str) -> bool {
-    let h = host.trim_matches(['[', ']']).to_lowercase();
-    if h == "localhost" || h.ends_with(".local") || h == "::1" || h == "0.0.0.0" {
+    if crate::ziel::eigener_name(host) {
         return true;
     }
-    let Ok(ip) = h.parse::<std::net::Ipv4Addr>() else { return false };
-    let o = ip.octets();
-    o[0] == 127 || o[0] == 10 || (o[0] == 172 && (16..=31).contains(&o[1]))
-        || (o[0] == 192 && o[1] == 168) || (o[0] == 169 && o[1] == 254) || o[0] == 0
-        // 100.64.0.0/10 ist CGNAT -- dort liegen Tailscale-/Headscale-Adressen.
-        // Sie sind **eigene** Adressen: erreichbar, aber nicht "das Internet",
-        // also nur mit ausdruecklichem Eintrag (DESIGN 5r).
-        || (o[0] == 100 && (64..=127).contains(&o[1]))
+    host.trim_matches(['[', ']'])
+        .parse::<std::net::IpAddr>()
+        .map(crate::ziel::eigene_adresse)
+        .unwrap_or(false)
 }
 
-/// Grund, der bei einer eigenen Adresse im Protokoll und in der Antwort steht.
-pub const EIGENE: &str = "eigene Adresse -- nur mit ausdruecklichem Eintrag in der Positivliste";
+/// Grund, der bei einer eigenen Adresse im Protokoll und in der Antwort steht
+/// (DEFINIERT in `ziel`, hier nur benannt -- eine Wahrheit, ein Wortlaut).
+pub use crate::ziel::EIGENE;
 
 /// Steht der Host woertlich in `positiv` des Werkzeugs? Der einzige Weg, auf
 /// dem eine eigene Adresse durchkommt: der Nutzer hat sie hingeschrieben.
