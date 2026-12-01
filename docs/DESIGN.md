@@ -7738,7 +7738,14 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    - **HTTP/WebSocket** nach dem Entwurf der Spezifikation, **sobald er
      beschlossen ist** (er verlangt HTTP/2 und Cookies; heute nicht Standard).
    Ein Transport kennt weder Sitzungen noch Rechte; beides gehört dem Kern.
-3. **Eine eigene Tür, nicht die des MCP.** Beide Protokolle sind JSON-RPC 2.0
+3. **Eine eigene Tür, nicht die des MCP.**
+   **Stand 01.12.2026:** Der erste Transport ist **stdio** (`chimera-gateway
+   --acp-stdio`) — der Standard von ACP und der einzige, der ohne Socket und
+   ohne Rechte auskommt. Er hängt am Riegel der Regel 5j
+   (`CHIMERA_ACP_ERLAUBT`): ohne Liste geht er nicht auf. `initialize`
+   antwortet, die Sitzungsmethoden benennen, dass der Agent noch nicht
+   angebunden ist. Socket und Vermittler folgen; sie ändern am Kern nichts.
+ Beide Protokolle sind JSON-RPC 2.0
    mit Zeilenrahmen, aber **verschieden gemeint**: MCP gibt *Werkzeuge* frei,
    ACP gibt *den Agenten selbst* frei. Beide an einer Tür mit einem Token zu
    mischen, verwischt, wofür das Token gilt. Auch kollidiert `initialize`. Ein
