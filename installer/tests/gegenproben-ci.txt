@@ -45,7 +45,7 @@ counter-check-mojo              447   langsam
 counter-check-mikro             541   langsam
 counter-check-rust              841   langsam
 
-# NICHT in der CI: laeuft auch in 1500 s nicht durch (rc 124, ueber 25 min).
-# Eigener Punkt in der ROADMAP -- erst aufteilen oder beschleunigen, dann
-# einreihen. Ein Job, der die Grenze reisst, ist ein roter Lauf ohne Befund.
-counter-check-gateway           >1500 langsam
+# Geteilt am 01.12.2026: der Test dauert 54 s, 33 Laeufe waren ueber 25 min
+# und fielen aus der CI (rc 124). Jetzt zwei Dateien, beide gemessen:
+counter-check-gateway           1051  langsam
+counter-check-gateway2           711  langsam

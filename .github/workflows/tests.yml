@@ -459,18 +459,18 @@ jobs:
           echo "Fund ohne Manifesteintrag unangetastet — richtig."
 
   gegenproben-langsam:
-    # Sechs Installer-Gegenproben brauchen zusammen rund 57 Minuten (gemessen
+    # Acht Installer-Gegenproben brauchen zusammen rund 80 Minuten (gemessen
     # 01.12.2026, einzeln, unter busybox: 491+369+701+447+541+841 s). Sie
     # laufen deshalb NICHT im normalen Testlauf, sondern hier mit eigenem
     # Zeitbudget -- sonst waeren sie dauerhaft ungeprueft, wie bis heute.
-    # `counter-check-gateway` fehlt: laeuft auch in 1500 s nicht durch
-    # (rc 124) und steht als eigener Punkt in der ROADMAP.
+    # `counter-check-gateway` ist am 01.12. in zwei Dateien geteilt worden
+    # (1051 s + 711 s) -- vorher riss der eine Lauf die Grenze.
     #
     # Absichtlich ohne Pfadfilter: die Auswahl nach Aenderung ist fuer diese
     # sieben nicht belastbar (sie pruefen ganze Module, nicht einzelne Dateien).
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/entwicklung'
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Voraussetzungen
@@ -482,7 +482,7 @@ jobs:
           set -eu
           cd installer
           fehl=0
-          for t in source helfer service mojo mikro rust; do
+          for t in source helfer service mojo mikro rust gateway gateway2; do
             printf '=== %s ===\n' "$t"
             start=$(date +%s)
             if CHIMERA_TESTDIR=/var/tmp timeout 1500 sudo -E busybox sh "tests/counter-check-$t.sh"; then

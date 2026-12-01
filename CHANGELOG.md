@@ -158,6 +158,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
 ### Geändert
+- **`counter-check-gateway` ist geteilt** (01.12.2026): ein Lauf von
+  `test-gateway.sh` dauert 54 s, mit 33 Läufen kam die Gegenprobe auf über
+  25 Minuten und fiel aus der CI (rc 124). Jetzt zwei Dateien —
+  `counter-check-gateway` (19 Verfälschungen, **1051 s**) und
+  `counter-check-gateway2` (13 Verfälschungen, **711 s**), beide grün
+  (20 ok / 14 ok). Beide laufen im Job `gegenproben-langsam`, dessen Budget
+  auf 130 Minuten steigt. Damit sind **alle 23** Installer-Gegenproben
+  entweder im normalen Lauf (16) oder im langsamen Job (7) — keine bleibt
+  ungeprüft.
+
 - **Die „Zielwache" vor `git` ist wieder entfernt — sie war Zierde**
   (01.12.2026). Sie prüfte den gebauten Host gegen den erwarteten — und
   `format!` kann keinen fremden Host erzeugen, weil die Formprüfung nur

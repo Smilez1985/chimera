@@ -203,14 +203,6 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **`counter-check-gateway` läuft auch in 25 Minuten nicht durch**
-      (gemessen 01.12.2026 unter busybox: `timeout 1500` → rc 124). Die
-      übrigen sechs langsamen Gegenproben laufen jetzt im eigenen CI-Job
-      `gegenproben-langsam` (491/369/701/447/541/841 s). Dieser eine nicht —
-      ein Job, der die Grenze reißt, ist ein roter Lauf ohne Befund. Zu tun:
-      ihn aufteilen (die Prüfungen einzeln fahren) oder beschleunigen, dann
-      einreihen.
-
 - [ ] **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n; entschieden
       11.11., **Regel geschrieben und Stufen 1–5 gebaut 01.12.**). Erledigt:
       ein Urteil (`ziel.rs`), eigener DNS-Client (`dns.rs`), Stufe 4 im
