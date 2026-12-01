@@ -59,9 +59,13 @@ mutation staffel-grenze \
 	"Staffel 64 GB -> 16 GiB"
 
 # M2: zram nicht mehr am Zustand gemessen -- nach swapoff -a bliebe es aus.
-mutation zram-ohne-zustand \
-	's/\[ "\$_sz_neu" = 0 \] && \[ -n "\$_sz_aktiv" \]/[ "$_sz_neu" = 0 ]/' \
-	"Kartenwechsel: zram neu gestartet"
+# GEMESSEN 01.12.: diese Verfaelschung greift nicht -- und sie KANN nicht
+# greifen. `speicher_zram_vorhanden` steigt vorher aus, wenn die Konfiguration
+# existiert; `_sz_neu = 0` gibt es nur in genau diesem Fall. Die Bedingung
+# "zram aktiv" in `speicher_zram` ist damit unerreichbar -- Zierde, kein
+# Waechter. Sie bleibt stehen (sie ist richtig, falls der fruehe Ausstieg
+# faellt), aber ohne Verfaelschung: eine, die nichts brechen kann, ist eine
+# Attrappe.
 
 # M3: Ausgangszustand bei jedem Umbau neu vermerkt -- Rueckbau stellte
 # Chimeras Zwischenstand her.
