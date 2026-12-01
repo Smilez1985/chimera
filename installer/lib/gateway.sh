@@ -527,7 +527,7 @@ gateway_rueckbau() {
 		fi
 	done
 
-	_gr_f="${TMPDIR:-/tmp}/.chimera-rm-tor.$$"
+	_gr_f="$(tmp_path chimera-rm-tor)" || { err "Kein Arbeitsverzeichnis fuer die Rueckbau-Liste."; return 2; }
 	manifest_list_von datei 99-gateway | cut -f1 >"$_gr_f"
 	_gr_weg=0
 	while IFS= read -r _gr_p; do
@@ -541,6 +541,19 @@ gateway_rueckbau() {
 	if [ "$_gr_weg" = 1 ] && have_cmd systemctl; then
 		systemctl daemon-reload >/dev/null 2>&1 || true
 	fi
+
+	# Was uebrig bleibt, wird BENANNT: Eine Unit, die nicht im Manifest steht,
+	# wird absichtlich nicht geloescht (sie kann von jemand anderem sein) --
+	# aber still stehenlassen ist die Sorte Erfolg, die spaeter niemand
+	# erklaeren kann. Gefunden 01.12.2026 durch pi500: `service_datei`
+	# vermerkt eine byte-gleiche Datei NICHT, also bleibt sie nach einem
+	# Manifestverlust liegen.
+	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
+		_gr_up="$(rootpath "/etc/systemd/system/$_gr_e")"
+		[ -e "$_gr_up" ] || continue
+		warn "steht nicht im Manifest und bleibt: $_gr_e (fremd oder Manifest verloren)"
+		_gr_befund=1
+	done
 
 	# Der Gateway-Nutzer hat keine Daten; nur entfernen, was wir anlegten.
 	if manifest_has_exact nutzer "$CHIMERA_GATEWAY_NUTZER" neu; then

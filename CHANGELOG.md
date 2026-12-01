@@ -232,6 +232,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Rückbau konnte still nichts tun, wenn `TMPDIR` unbrauchbar war**
+  (gemessen von pi500, 01.12.2026). Die Liste der zu löschenden Dateien ging
+  nach `${TMPDIR:-/tmp}/…`; existierte das Verzeichnis nicht, landete sie
+  nirgends, die Schleife las eine leere Datei und `rm -f` lief nie — bei
+  Rückgabewert 0. Am Gerät hieße das: die Deinstallation räumt nicht auf und
+  sagt nichts. Betroffen waren `gateway`, `sohelper`, `service`, `mojo`,
+  `helfer` und `display`; alle nutzen jetzt `tmp_path()`, das auf `/tmp`
+  ausweicht **und das sagt** (es gab die Funktion, sie wurde nur nicht
+  benutzt). Beleg: `installer/tests/test-tmpfallback.sh` (3 ok) — prüft den
+  Rückfall und dass keine Rückbau-Datei `TMPDIR` mehr ungeprüft nimmt.
+  Nachgestellt mit `TMPDIR=/gibt/es/nicht`: vorher 3 FAIL im Gateway-Test,
+  nachher 133 ok.
+
 - **`counter-check-speicher` beweist wieder etwas** (01.12.2026). Vier seiner
   Verfälschungen griffen nicht, weil **kein Test den Dateischritt je zweimal
   laufen ließ** — jede Prüfung zu `dietpi-set_swapfile` erwartete 0. Neu in

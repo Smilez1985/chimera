@@ -62,7 +62,7 @@ display_python() {
 # "Busse" 32 s -- nur Lesen derselben Datei.
 display_profil_json() {
 	_dpj_typ="$1"
-	_dpj_cache="${CHIMERA_DISPLAY_CACHE:-${TMPDIR:-/tmp}}/.chimera-profil-$$-$_dpj_typ.json"
+	_dpj_cache="${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}/.chimera-profil-$$-$_dpj_typ.json"
 	if [ -s "$_dpj_cache" ]; then
 		cat "$_dpj_cache"; return 0
 	fi
@@ -81,7 +81,7 @@ display_profil_json() {
 # Puffer eines Laufs wegraeumen (die Schritte rufen es am Ende; ein
 # Rest schadet nicht, weil die PID im Namen steht).
 display_cache_leeren() {
-	rm -f "${CHIMERA_DISPLAY_CACHE:-${TMPDIR:-/tmp}}"/.chimera-profil-$$-*.json 	      "${CHIMERA_DISPLAY_CACHE:-${TMPDIR:-/tmp}}"/.chimera-felder-$$-*.tsv 2>/dev/null || true
+	rm -f "${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}"/.chimera-profil-$$-*.json 	      "${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}"/.chimera-felder-$$-*.tsv 2>/dev/null || true
 }
 
 # Gibt es ein Modul dieses Namens? rc 0 ja.
@@ -96,7 +96,7 @@ display_profil_lesbar() {
 # kein Python-Start je Feld (rund 2 s auf dem Pi Zero 2 W).
 display_felder_datei() {
 	_df_typ="$1"
-	_df_f="${CHIMERA_DISPLAY_CACHE:-${TMPDIR:-/tmp}}/.chimera-felder-$$-$_df_typ.tsv"
+	_df_f="${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}/.chimera-felder-$$-$_df_typ.tsv"
 	if [ -s "$_df_f" ]; then printf '%s\n' "$_df_f"; return 0; fi
 	_df_json="$(display_profil_json "$_df_typ")" || return 1
 	_df_py="$(display_python)"

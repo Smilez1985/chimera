@@ -326,7 +326,7 @@ source_commit_festhalten() {
 # vergleicht damit, ob das Binary zu diesem Baum gebaut wurde.
 rust_baum_hash() { # $1 Verzeichnis; Ausgabe: Hash oder nichts
 	[ -d "$1" ] || return 0
-	_rbh_l="$(mktemp "${TMPDIR:-/tmp}/chimera-baum.XXXXXX" 2>/dev/null)" || return 0
+	_rbh_l="$(mktemp "$(tmp_path chimera-baum).XXXXXX" 2>/dev/null)" || return 0
 	(
 		cd "$1" || exit 1
 		find . -path ./target -prune -o -type f -print | LC_ALL=C sort | \
