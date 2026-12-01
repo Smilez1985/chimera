@@ -73,7 +73,7 @@ helfer_env_schreiben() {
 	_hes_d="$(helfer_env_datei)"
 	( umask 077; : >"$_hes_d" ) 2>/dev/null || {
 		# Kein /run (etwa im Test): neben das Protokoll.
-		_hes_d="${TMPDIR:-/tmp}/chimera-installhelfer.$$.env"
+		_hes_d="$(tmp_path chimera-installhelfer)-$$.env"
 		( umask 077; : >"$_hes_d" ) || { err "Umgebungsdatei nicht schreibbar."; return 2; }
 	}
 	[ "$(stat -c %a "$_hes_d" 2>/dev/null)" = 600 ] || chmod 600 "$_hes_d" 2>/dev/null
@@ -118,7 +118,7 @@ helfer_zettel() {
 		return 0
 	fi
 	# Kein /run (etwa im Test oder mit CHIMERA_ROOT): neben das Protokoll.
-	printf '%s/installhelfer.status\n' "${TMPDIR:-/tmp}"
+	printf '%s/installhelfer.status\n' "$(tmp_path installhelfer)"
 }
 
 # $1 zustand (laufend|fertig), $2 pid, $3 rc (nur bei fertig), $4 startzeit
@@ -237,7 +237,7 @@ helfer_abwarten() {
 # Wo der Merker liegt, welcher Dienst vorher lief. Genommen wird der erste
 # Ordner, in den wirklich geschrieben werden kann; sonst TMPDIR.
 _klammer_datei() {
-	for _kd_d in "${CHIMERA_RUNLOG:-}" "${CHIMERA_LOG_DIR:-}" "${TMPDIR:-/tmp}"; do
+	for _kd_d in "${CHIMERA_RUNLOG:-}" "${CHIMERA_LOG_DIR:-}" "$(tmp_path)" ; do
 		[ -n "$_kd_d" ] && [ -d "$_kd_d" ] && [ -w "$_kd_d" ] || continue
 		printf '%s/klammer-lief' "$_kd_d"
 		return 0

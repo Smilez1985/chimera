@@ -18,6 +18,7 @@
 
 counter-check-tls                  5   ci
 counter-check-tmp                 12   ci
+test-tmpfallback                   3   ci
 counter-check-log-sync            13   ci
 counter-check-tailscale-grenze    13   ci
 counter-check-einstieg            17   ci

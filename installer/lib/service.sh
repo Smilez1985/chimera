@@ -821,7 +821,7 @@ service_rueckbau() {
 		fi
 	done
 
-	_sr_f="${TMPDIR:-/tmp}/.chimera-rm-dienst.$$"
+	_sr_f="$(tmp_path chimera-rm-dienst)" || { err "Kein Arbeitsverzeichnis fuer die Rueckbau-Liste."; return 2; }
 	manifest_list_von datei 98-service | cut -f1 >"$_sr_f"
 	_sr_unit_weg=0
 	while IFS= read -r _sr_p; do

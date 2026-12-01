@@ -273,7 +273,7 @@ mojo_rueckbau() {
 			warn "systemctl fehlt -- $_mr_u nicht abschaltbar."; _mr_befund=1
 		fi
 	done
-	_mr_f="${TMPDIR:-/tmp}/.chimera-rm-mojo.$$"
+	_mr_f="$(tmp_path chimera-rm-mojo)" || { err "Kein Arbeitsverzeichnis fuer die Rueckbau-Liste."; return 2; }
 	manifest_list_von datei 27-mojo | cut -f1 >"$_mr_f"
 	_mr_weg=0
 	while IFS= read -r _mr_p; do

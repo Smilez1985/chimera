@@ -410,7 +410,7 @@ sohelper_rueckbau() {
 		fi
 	done
 
-	_so_f="${TMPDIR:-/tmp}/.chimera-rm-sohelper.$$"
+	_so_f="$(tmp_path chimera-rm-sohelper)" || { err "Kein Arbeitsverzeichnis fuer die Rueckbau-Liste."; return 2; }
 	manifest_list_von datei 99-sohelper >"$_so_f"
 	_so_weg=0
 	# Das Manifest nennt Zielpfade; `rootpath` macht daraus den Pfad in der
