@@ -249,6 +249,16 @@ Jahr wie „nichts offen" aus — genau das war am 29.11. der Fall. Wer künftig
 eine Durchsicht macht, trägt ihre Befunde **sofort** hier ein, mit Datum und
 Commit.
 
+- [ ] **Der Neustart-Thread ist unbewacht** (01.12.2026, Mutations-Sweep).
+      `web::neustart_anfordern` startet einen Thread, der nach 1,5 s
+      `process::exit(3)` ruft — systemd startet neu. Wird der Thread nicht
+      gestartet, bleibt **kein Test** rot: die Wirkung ist der Prozess-Tod, und
+      ein Test kann ihn nicht ausloesen, ohne den Runner zu toeten. Das ist
+      kein vergessener Waechter, sondern ein nicht in-process pruefbarer.
+      Zu tun: **Subprozess-Test** — das Gateway als eigenes Programm starten,
+      den Neustart ausloesen, auf den neuen PID warten, Verbindung pruefen.
+      Bis dahin: die Zusage steht im Code benannt, nicht als erledigt.
+
 ## Erledigt aus der 29.11.2026 — Oberfläche (nicht mehr offen)
 
 Die Durchsicht der Reiter durch smilez ist **abgearbeitet**, jeder Punkt mit
