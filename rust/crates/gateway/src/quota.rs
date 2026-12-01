@@ -321,7 +321,26 @@ pub fn eintrag(
 ) -> Value {
     let typ = a["typ"].as_str().unwrap_or("").trim().to_string();
     let basis = match typ.as_str() {
-        "deepseek" => crate::deepseek::basis_aus(a["adresse"].as_str()),
+        // Dieselbe Pruefung wie im Chat-Weg (DESIGN, Regel "Die Tore am
+        // Gateway"): eine Adresse aus der Anbietertabelle ist ein Eintrag des
+        // Nutzers. Unbrauchbar heisst hier: kein Guthaben abrufbar, mit
+        // benanntem Grund statt "nicht erreichbar".
+        "deepseek" => match crate::deepseek::basis_geprueft(a["adresse"].as_str()) {
+            Ok(b) => b,
+            // `e` entsteht erst weiter unten -- der Eintrag wird deshalb hier
+            // schon gebaut, mit dem Grund statt einer Zahl.
+            Err(grund) => {
+                return json!({
+                    "id": id,
+                    "bezeichnung": a["bezeichnung"].as_str().unwrap_or(id),
+                    "typ": typ,
+                    "herkunft": herkunft(&typ, ""),
+                    "pools": [],
+                    "zustand": "unbekannt",
+                    "hinweis": grund,
+                })
+            }
+        },
         _ => a["adresse"].as_str().unwrap_or("").trim_end_matches('/').to_string(),
     };
     let mut e = json!({
@@ -1106,5 +1125,30 @@ mod tests {
         // Nach dem Mindestabstand darf `neu` wieder -- der Stand kommt dann
         // aus dem Netz oder, ohne Netz, bleibt der alte mit Fehlertext.
         assert!(KURS_MINDESTABSTAND_S < KURS_FRISCHE_S);
+    }
+}
+
+#[cfg(test)]
+mod basis_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn eintrag_fuer(adresse: &str) -> Value {
+        let d = std::env::temp_dir().join(format!("chimera-quota-b-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = crate::daten::Pfade::neu(d.join("config"), d.join("state"));
+        let a = json!({"typ": "deepseek", "bezeichnung": "DeepSeek", "adresse": adresse});
+        eintrag(&p, "deepseek", &a, 0, true, &json!({}))
+    }
+
+    /// Eine unbrauchbare Anbieter-Adresse wird **benannt**, nicht als
+    /// "unbekannt" stehen gelassen. Dieselbe Pruefung wie im Chat-Weg.
+    #[test]
+    fn kaputte_adresse_wird_im_eintrag_benannt() {
+        let e = eintrag_fuer("api.deepseek.com");
+        assert_eq!(e["zustand"], "unbekannt");
+        let hinweis = e["hinweis"].as_str().unwrap_or("");
+        assert!(hinweis.contains("http"), "Grund fehlt: {e}");
     }
 }
