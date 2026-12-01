@@ -34,6 +34,15 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **ACP: der Zug-Weg über den vorhandenen Socket** (01.12.2026). Auf
+  Entscheidung von smilez wird die ACP-Tür angebunden **wie die SSH- und die
+  MCP-Tür**: ein blockierender Aufruf über den Sitzungs-Socket, Freigabe davor,
+  kein eigener Dienst und kein zweiter Verlauf. Neu ist der Op `acp_prompt`
+  im Sitzungs-Socket — er fährt den Turn über `Session.ask` und gibt dessen
+  Text zurück (statt nur „ok"). `frage` bleibt unverändert, die Web-Oberfläche
+  verlässt sich auf die sofortige Quittung. Beleg: `tests/test_acp_weg.py`
+  (3 ok), Gegenprobe gemessen (ohne Text im Aufruf wird der Test rot).
+
 - **Eigener CI-Job für die langsamen Gegenproben** (01.12.2026). Gemessen
   unter busybox, einzeln: `source` 491 s, `helfer` 369 s, `service` 701 s,
   `mojo` 447 s, `mikro` 541 s, `rust` 841 s — zusammen rund 57 Minuten. Sie
