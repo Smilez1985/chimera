@@ -543,3 +543,61 @@ mod tests {
         assert!(a["fehler"]["text"].as_str().unwrap().contains("OLLAMA_API_KEY"));
     }
 }
+
+#[cfg(test)]
+mod umleitung_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    /// Ein Server, der **immer** 302 auf sich selbst antwortet und mitzaehlt,
+    /// wie oft er gefragt wurde.
+    fn umleiter() -> (String, std::thread::JoinHandle<usize>) {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let anschluss = l.local_addr().unwrap();
+        let basis = format!("http://{anschluss}");
+        let ziel = basis.clone();
+        let h = std::thread::spawn(move || {
+            l.set_nonblocking(true).unwrap();
+            let mut anzahl = 0;
+            let t0 = std::time::Instant::now();
+            // Eine Sekunde lang zuhoeren: folgt der Client, kommt ein zweiter
+            // Aufruf -- und genau das darf nicht passieren.
+            while t0.elapsed() < std::time::Duration::from_secs(1) {
+                match l.accept() {
+                    Ok((mut s, _)) => {
+                        let mut puf = [0u8; 2048];
+                        let _ = s.read(&mut puf);
+                        anzahl += 1;
+                        let antwort = format!(
+                            "HTTP/1.1 302 Found\r\nLocation: {ziel}/nochmal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                        let _ = s.write_all(antwort.as_bytes());
+                    }
+                    Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                    }
+                    Err(_) => break,
+                }
+            }
+            anzahl
+        });
+        (basis, h)
+    }
+
+    /// **Die Zusage:** eine Umleitung wird nicht still verfolgt. Ohne
+    /// `max_redirects(0)` folgt ureq von selbst -- und niemand hat das Ziel
+    /// beurteilt (DESIGN, Regel „Die Tore am Gateway", Stufe 5).
+    /// GEMESSEN 01.12.: ohne diesen Test blieben alle 29 Suche-Tests gruen,
+    /// als ich die Zeile aus dem Agenten entfernte.
+    #[test]
+    fn eine_umleitung_wird_nicht_verfolgt() {
+        let (basis, h) = umleiter();
+        let wahl = json!({"suche": {"quellen": [format!("searxng:{basis}")]}});
+        let a = op_web_suche(&json!({"frage": "x"}), &wahl, None);
+        assert_eq!(a["ok"], false, "Umleitung wurde als Erfolg gewertet: {a}");
+        let text = a["fehler"]["text"].as_str().unwrap_or("");
+        assert!(text.contains("leitet um"), "Grund fehlt: {text}");
+        let anzahl = h.join().unwrap();
+        assert_eq!(anzahl, 1, "der Client ist der Umleitung gefolgt ({anzahl} Aufrufe)");
+    }
+}
