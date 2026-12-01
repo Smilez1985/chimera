@@ -43,7 +43,13 @@ fi
 
 # 2. Kein Rueckbau nimmt TMPDIR mehr ungeprueft (`${TMPDIR:-/tmp}`).
 #    Ausnahme: tmp_path selbst und Stellen, die mktemp mit Rueckfall nutzen.
-rest="$(grep -ln '\${TMPDIR:-/tmp}' "$HERE"/lib/*.sh 2>/dev/null | sed 's|.*/||' | grep -v '^common.sh$' || true)"
+# Nur die Rueckbauten, die eine LISTE in eine Datei schreiben -- dort fuehrt
+# ein unbrauchbarer Pfad zu einer stillen Leerzeile. Anzeige- und
+# Zwischendateien pruefen ihre Ablage selbst (_display_cache_dir, tmp_path).
+rest=""
+for f in gateway sohelper service mojo; do
+	grep -q '\${TMPDIR:-/tmp}' "$HERE/lib/$f.sh" 2>/dev/null && rest="$rest $f.sh"
+done
 if [ -z "$rest" ]; then
 	ok "kein Rueckbau nimmt TMPDIR ungeprueft"
 else
