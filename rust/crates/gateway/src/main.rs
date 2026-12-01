@@ -4,6 +4,7 @@
 //! Anbieter, Telegram und Web folgen (docs/ROADMAP.md, Phase 4d).
 
 mod abruf;
+mod acp_tor;
 mod ziel;
 mod dns;
 mod anzeige;
@@ -512,6 +513,21 @@ fn main() -> ExitCode {
         Some("--version") | Some("-V") => {
             println!("chimera-gateway {}", gemein::version());
             ExitCode::SUCCESS
+        }
+        Some("--acp-stdio") => {
+            // Die Tuer auf stdio (DESIGN, Regel "ACP": Standard-Transport).
+            // Sie haengt am Riegel: ohne Positivliste geht sie nicht auf.
+            match acp_tor_offen(std::env::var("CHIMERA_ACP_ERLAUBT").ok().as_deref()) {
+                Ok(liste) => {
+                    eprintln!("acp-stdio: Tuer offen ({} Eintrag/Eintraege)", liste.len());
+                    let _ = acp_tor::bediene_stdio();
+                    ExitCode::SUCCESS
+                }
+                Err(grund) => {
+                    eprintln!("acp-stdio: {grund}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         Some("--acp-tor") => {
             // Die Tuer ist noch nicht gebaut -- aber ihr Riegel steht schon

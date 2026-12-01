@@ -313,9 +313,10 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       **Der Riegel steht** (01.12.): `acp_tor_offen()` und
       `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne
       `CHIMERA_ACP_ERLAUBT` bleibt die Tür zu, und das ist messbar (4 Tests,
-      Gegenprobe). **Offen ist die Tür selbst:** Socket-Einheit am Gateway,
-      Anschluss an `Session`/`Kern`, und die stdio-Vermittlung für Editoren
-      auf einem anderen Rechner.
+      Gegenprobe). **Stand 01.12.: stdio-Tür gebaut** (`--acp-stdio`, hängt am
+      Riegel, `initialize` antwortet, Sitzungsmethoden benennen sich als
+      fehlend). **Offen:** Socket-Einheit am Gateway, Anschluss an `Session`
+      (echte Züge), stdio-Vermittlung für Editoren auf anderen Rechnern.
       ohne Positivliste zu bleibt.
 - [ ] **In einer echten IDE belegen** (Zed, JetBrains oder Android Studio) und
       klären, wie ein eigener Agent dort ohne Registry eingetragen wird (in den

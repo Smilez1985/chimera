@@ -61,3 +61,46 @@ fn mit_eintraegen_geht_die_tuer_auf() {
     // Der Inhalt gehoert nicht nach draussen -- nur die Zahl.
     assert!(!text.contains("zed"), "Eintrag verraten: {text:?}");
 }
+
+/// **Die Tuer auf stdio, am gebauten Binary gemessen.** `initialize` muss
+/// antworten, `session/new` muss einen benannten Fehler liefern — nicht
+/// schweigen und nicht abstuerzen.
+#[test]
+fn stdio_beantwortet_initialize_und_benennt_den_rest() {
+    use std::io::Write;
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    let mut kind = Command::new(bin)
+        .arg("--acp-stdio")
+        .env("CHIMERA_ACP_ERLAUBT", "zed")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("Binary nicht startbar");
+    {
+        let stdin = kind.stdin.as_mut().expect("kein stdin");
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":1,"method":"initialize"}}"#).unwrap();
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":2,"method":"session/new"}}"#).unwrap();
+    }
+    let aus = kind.wait_with_output().expect("Lauf scheitert");
+    let text = String::from_utf8_lossy(&aus.stdout).to_string();
+    let zeilen: Vec<&str> = text.lines().collect();
+    assert_eq!(zeilen.len(), 2, "erwartet zwei Antworten: {text}");
+    assert!(zeilen[0].contains("agentCapabilities"), "{}", zeilen[0]);
+    assert!(zeilen[1].contains("noch nicht angebunden"), "{}", zeilen[1]);
+}
+
+/// **Ohne Positivliste geht sie nicht auf** — Regel 5j, am Binary gemessen.
+#[test]
+fn stdio_ohne_positivliste_verweigert() {
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    let aus = Command::new(bin)
+        .arg("--acp-stdio")
+        .env("CHIMERA_ACP_ERLAUBT", "")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("Binary nicht startbar");
+    assert!(!aus.status.success(), "Tuer ging ohne Liste auf");
+    let fehler = String::from_utf8_lossy(&aus.stderr).to_string();
+    assert!(fehler.contains("bleibt zu"), "{fehler}");
+}

@@ -34,6 +34,22 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die ACP-Tür ist erreichbar — über stdio** (01.12.2026). `chimera-gateway
+  --acp-stdio` spricht JSON-RPC 2.0 über Ein- und Ausgabe (der Standard-
+  Transport von ACP) und hängt **am Riegel**: ohne `CHIMERA_ACP_ERLAUBT` öffnet
+  sie nicht und endet mit Fehlerstatus.
+  `initialize` antwortet mit den Fähigkeiten des Kerns; `session/new`,
+  `session/prompt` und `session/cancel` antworten mit einem **benannten**
+  Fehler (`-32000`, „noch nicht angebunden") — kein Schweigen, kein Absturz.
+  Damit ist der Kern zum ersten Mal von außen benutzbar und am Gerät mit einer
+  Pipe prüfbar:
+  `printf '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n' | chimera-gateway --acp-stdio`
+  Belege: `tests/acp_aufruf.rs` **6 ok** (initialize antwortet, session/new
+  benennt, ohne Liste verweigert). Gegenprobe gemessen (initialize leer →
+  rot). Gesamtsuite **628 ok**.
+  **Was noch fehlt:** Socket am Gateway, Anbindung des Agenten (Hauptsitzung),
+  Vermittler für Editoren auf anderen Rechnern.
+
 - **Der Riegel der ACP-Tür steht — und er ist messbar** (01.12.2026). Nach
   Architekturregel 5j startet eine Tür von außen **ohne Positivliste nicht**:
   kein Vorgabewert, kein „offen, wenn leer". Die Liste kommt aus der Umgebung
