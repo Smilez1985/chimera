@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`ziel.rs` — ein Urteil für alle Tore am Gateway** (30.11.2026, DESIGN-Regel
+  „Die Tore am Gateway"). Die Prüfung lag in `abruf.rs`, `suche.rs` hatte ihre
+  eigene (oder keine): zwei Wahrheiten über „eigene Adresse" laufen
+  auseinander. Neu an **einer** Stelle: Schema, Zugangsdaten in der Adresse,
+  eigene Adressen (Loopback, RFC 1918, Link-Local, ULA, CGNAT) — und die
+  **aufgelöste** Adresse mit der Bindung an genau diese.
+  `abruf.rs` benutzt sie jetzt, seine eigene Kopie ist weg; `EIGENE` ist ein
+  Wortlaut, kein zweites Literal.
+  **Die Resolver-Naht:** `ziel::aufloesen()` ist der einzige Ort, an dem Namen
+  zu Adressen werden. Ob der Systemauflöser antwortet oder ein eigener
+  (unbound im Gateway), ist damit eine Betriebsentscheidung und keine
+  Verzweigung im Urteil.
+  Für Tests gibt es einen Ersatz-Auflöser (`ersatz_setzen`), damit Stufe 4
+  nicht ins Netz greifen muss.
+  Belege: `cargo test chimera-gateway` 603 ok, davon 7 neue in `ziel::`
+  (eigene Bereiche, öffentliche, Namensform, Name auf eigener Adresse,
+  gemischte Antwort, IP wird nicht aufgelöst, Abschalten sagt es).
+
 - **Die CI fährt nur noch die betroffenen Tests** (30.11.2026, Auftrag
   smilez: *„ein ci test system das die Tests nur einmal laufen lassen muss und
   später nur die nutzt wo sich was geändert"*). `tools/testauswahl.py` leitet
