@@ -219,8 +219,13 @@ zram wird nicht angefasst, wenn es läuft.
       — ureq bietet dafür keinen Resolver-Haken, das Fenster zwischen Prüfung
       und Verbindung bleibt also; (b) eine Suchquelle, die umleitet, wird
       abgewiesen statt verfolgt (bewusst: kein blindes Folgen, aber auch kein
-      Nachziehen der neuen Adresse); (c) `quota.rs` benutzt noch
-      `basis_aus` statt `basis_geprueft`.
+      Nachziehen der neuen Adresse).
+
+      **Erledigt und belegt:** `quota.rs` prüft die Anbieter-Adresse wie der
+      Chat-Weg. Die frühere „Zielwache" vor `git` ist **entfernt** — sie prüfte
+      den gebauten Host gegen sich selbst und war damit tautologisch (gemessen:
+      entfernt, alle Tests grün). Bewacht wird jetzt die Tuer, die aus einer
+      Einstellung kommt (`CHIMERA_GITHUB_API` über `ziel::basis_pruefen`).
 
 ## Phase Review 11.11. — offene Code-Befunde
 

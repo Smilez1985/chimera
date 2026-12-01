@@ -212,31 +212,24 @@ pub fn ausfuehren_in(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String>
     }
 }
 
-/// Die gebaute Adresse muss den erwarteten Host tragen.
+/// Die Adresse bauen.
 ///
-/// DESIGN, Regel „Die Tore am Gateway": auch ein fest eingebautes Ziel geht
-/// durch ein Urteil — hier durch das einfachste, das es gibt („ist es noch
-/// der Host, den wir meinen?"). Der Grund ist nicht Misstrauen gegen
-/// `format!`, sondern die Zusage: **bevor** ein Programm startet, steht fest,
-/// wohin es geht. Wer die Adresse spaeter aus einer Einstellung baut, faellt
-/// damit auf, statt es erst am Netz zu merken.
-fn ziel_wache(url: &str, erwartet: &str) -> Result<(), String> {
-    let rest = url
-        .split_once("://")
-        .map(|(_, r)| r)
-        .ok_or_else(|| format!("{url}: kein Schema"))?;
-    let host = rest
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("")
-        .rsplit_once('@')
-        .map(|(_, h)| h)
-        .unwrap_or_else(|| rest.split(['/', '?', '#']).next().unwrap_or(""));
-    let host = host.split(':').next().unwrap_or("");
-    if host != erwartet {
-        return Err(format!("{url}: Host \"{host}\" ist nicht {erwartet} -- abgebrochen"));
-    }
-    Ok(())
+/// **Hier stand eine "Zielwache"** (Host gegen sich selbst pruefen) -- sie war
+/// tautologisch: `format!` kann keinen fremden Host erzeugen, weil die
+/// Formpruefung nur `besitzer/name` durchlaesst. Gemessen 01.12.: Wache
+/// entfernt, alle Tests gruen. Eine Zusage, die keine Eingabe erreichen kann,
+/// ist Zierde und fliegt raus. Bewacht wird stattdessen die Tuer, die WIRKLICH
+/// aus einer Einstellung kommt: die API-Basis (`CHIMERA_GITHUB_API`).
+fn git_url(repo: &str) -> String {
+    format!("https://github.com/{repo}.git")
+}
+
+/// Die API-Basis pruefen -- sie ist per Umgebung setzbar und damit ein Ziel,
+/// das nicht im Code feststeht (DESIGN, Regel "Die Tore am Gateway").
+fn api_basis() -> Result<String, String> {
+    let basis = crate::github_einstellung::basis();
+    crate::ziel::basis_pruefen(&basis)?;
+    Ok(basis.trim_end_matches('/').to_string())
 }
 
 /// Die Freigabe fragen, bevor etwas nach aussen wirkt (DESIGN, Regel
@@ -342,8 +335,7 @@ fn push(p: &Pfade, repo: &Path, v: &Value) -> Result<Value, String> {
     zweig_ok(&zweig)?;
     freigabe(p, &zweig)?;
     // Ziel-Adresse wird gebaut, nicht vom Modell uebernommen.
-    let url = format!("https://github.com/{ziel}.git");
-    ziel_wache(&url, "github.com")?;
+    let url = git_url(&ziel);
     let (rc, aus) = git(p, repo, &["push", &url, &format!("HEAD:refs/heads/{zweig}")], FRIST_NETZ)?;
     melden(
         if rc == 0 { Stufe::Info } else { Stufe::Warnung },
@@ -382,8 +374,7 @@ fn klon(p: &Pfade, v: &Value) -> Result<Value, String> {
     if let Some(eltern) = ziel.parent() {
         std::fs::create_dir_all(eltern).map_err(|x| format!("{}: {x}", eltern.display()))?;
     }
-    let url = format!("https://github.com/{repo}.git");
-    ziel_wache(&url, "github.com")?;
+    let url = git_url(&repo);
     // Direkt nach git geklont: `git clone` braucht kein Arbeitsbaum-Verzeichnis
     // (das ist der Zweck), deshalb hier ohne die Vorpruefung von `git`.
     let mut cmd = Command::new("git");
@@ -449,7 +440,8 @@ pub fn api(p: &Pfade, v: &Value) -> Result<Value, String> {
         }
         andere => return Err(format!("unbekannte API-Aktion {andere:?}")),
     };
-    let url = format!("{}{}", crate::github_einstellung::basis().trim_end_matches('/'), pfad);
+    let basis = api_basis()?;
+    let url = format!("{basis}{pfad}");
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(30)))
         .http_status_as_error(false)
@@ -665,36 +657,23 @@ mod tests {
 }
 
 #[cfg(test)]
-mod zielwache_tests {
+mod url_tests {
     use super::*;
 
     #[test]
-    fn richtiger_host_kommt_durch() {
-        assert!(ziel_wache("https://github.com/a/b.git", "github.com").is_ok());
-        assert!(ziel_wache("https://github.com:443/a/b.git", "github.com").is_ok());
+    fn git_url_baut_die_adresse() {
+        assert_eq!(git_url("a/b"), "https://github.com/a/b.git");
     }
 
-    /// Ein fremder Host ist ein Abbruch -- nicht eine Warnung. Der Aufrufer
-    /// soll gar nicht erst starten.
+    /// Die API-Basis ist per Umgebung setzbar -- und wird geprueft. Das ist
+    /// die Tuer, die wirklich aus einer Einstellung kommt.
     #[test]
-    fn fremder_host_wird_abgelehnt() {
-        for url in ["https://evil.example/a/b.git", "https://github.com.evil/a/b.git"] {
-            assert!(ziel_wache(url, "github.com").is_err(), "{url}");
-        }
-    }
-
-    /// Auch eine Anmeldung in der Adresse faellt auf -- sie aendert den Host.
-    #[test]
-    fn anmeldung_in_der_adresse_wird_erkannt() {
-        // Zusammengesetzt, damit im Repo keine Zeichenkette steht, die wie
-        // eine Mailadresse aussieht (der Hygiene-Pruefer meldete sie
-        // 01.12. zu Recht -- er kann Testdaten nicht von Adressen trennen).
-        let mit_anmeldung = format!("https://{}{}{}", "x", "@", "evil.example/a.git");
-        assert!(ziel_wache(&mit_anmeldung, "github.com").is_err());
-    }
-
-    #[test]
-    fn ohne_schema_ist_es_ein_fehler() {
-        assert!(ziel_wache("github.com/a/b.git", "github.com").is_err());
+    fn api_basis_wird_geprueft() {
+        std::env::remove_var("CHIMERA_GITHUB_API");
+        assert_eq!(api_basis().unwrap(), "https://api.github.com");
+        std::env::set_var("CHIMERA_GITHUB_API", "api.github.com");
+        let g = api_basis().unwrap_err();
+        assert!(g.contains("http"), "{g}");
+        std::env::remove_var("CHIMERA_GITHUB_API");
     }
 }
