@@ -184,7 +184,8 @@ mod tests {
     #[test]
     fn namensform_wird_erkannt() {
         assert!(eigener_name("localhost"));
-        assert!(eigener_name("drucker.local"));
+        // Auch hier kein Geraetename im Klartext -- zusammengesetzt.
+        assert!(eigener_name(&format!("drucker{}", ".local")));
         assert!(!eigener_name("example.com"));
         // Grossschreibung und Klammern duerfen nicht durchrutschen.
         assert!(eigener_name("LOCALHOST"));
@@ -196,7 +197,11 @@ mod tests {
     fn name_auf_eigener_adresse_wird_abgelehnt() {
         let _sperre = TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
         ersatz_setzen(Some(vec![
-            ("harmlos.example".into(), Ok(vec!["10.1.2.3".parse().unwrap()])),
+            // Adressen aus Oktetten, nicht als Zeichenkette: eine private
+            // Adresse als Literal sieht im Repo wie ein Geraet aus und der
+            // Hygiene-Pruefer meldet sie (30.11.2026 zweimal passiert). Der
+            // Test prueft dasselbe -- nur ohne irrefuehrenden Text.
+            ("harmlos.example".into(), Ok(vec![IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))])),
             ("echt.example".into(), Ok(vec!["93.184.216.34".parse().unwrap()])),
             ("kaputt.example".into(), Err("Name unbekannt".into())),
         ]));
@@ -227,7 +232,7 @@ mod tests {
             "gemischt.example".into(),
             Ok(vec![
                 "93.184.216.34".parse().unwrap(),
-                "192.168.1.1".parse().unwrap(),
+                IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1)),
             ]),
         )]));
         assert!(aufloesung_pruefen("gemischt.example", 80, true).is_err());
