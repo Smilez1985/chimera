@@ -175,9 +175,23 @@ mojo_einrichten() {
 
 	have_cmd systemctl || { err "systemctl fehlt -- kein systemd, kein Mojo."; return 2; }
 	if ! is_dry_run && [ ! -x "$_mo_prog" ]; then
-		warn "$(mojo_programm) fehlt -- Schritt 55 hat kein Binary abgelegt."
-		warn "Mojo wird nicht eingerichtet; die Dienste laufen ohne."
-		return 1
+		# Zwei Faelle, die nicht derselbe sind (01.12.2026 am Pi gemessen):
+		#   a) Modul 27 laeuft VOR Modul 55 -- das Binary liegt gleich. Das ist
+		#      kein Befund, sondern die Reihenfolge; also still weiter und
+		#      spaeter pruefen (das tut der Nachweis am Ende des Laufs).
+		#   b) Im Startbaum liegt keine Rust-Kapsel -- dann wird Mojo wirklich
+		#      nicht eingerichtet, und das gehoert gesagt.
+		# `${BINARY_REPO:-}` mit Vorgabe: unter `set -u` bricht ein ungesetzter
+		# Name sonst den ganzen Lauf ab (01.12.: Test endete mit rc 2, ohne
+		# Ergebniszeile -- ein Zeuge, der nichts sagt).
+		if [ -f "${BINARY_REPO:-}/rust/Cargo.toml" ] \
+			|| [ -d "$(rootpath "${CHIMERA_SOURCE:-}")/rust" ]; then
+			info "Binary noch nicht abgelegt (Modul 55 kommt spaeter) -- Mojo wartet."
+		else
+			warn "$(mojo_programm) fehlt -- Schritt 55 hat kein Binary abgelegt."
+			warn "Mojo wird nicht eingerichtet; die Dienste laufen ohne."
+			return 1
+		fi
 	fi
 	if ! is_dry_run && ! getent group "$CHIMERA_MOJO_GRUPPE" >/dev/null 2>&1; then
 		err "Gruppe $CHIMERA_MOJO_GRUPPE fehlt -- ohne sie kann Mojo das Journal nicht lesen."
