@@ -32,10 +32,7 @@ counter-check-klammer             57   ci
 counter-check-portability         69   ci
 counter-check-sohelper            80   ci
 
-# Befund 01.12.: fuenf Verfaelschungen brechen nichts — der Test bleibt gruen,
-# obwohl die Stelle veraendert ist. Nicht der Test ist falsch, die
-# Verfaelschung ist es (sie trifft einen Zweig, den der Test nicht sieht).
-counter-check-speicher            57   offen
+counter-check-speicher           69   ci
 
 # Zu langsam fuer jeden Lauf. Gemessen mit `timeout 400`; rc 124 heisst, dass
 # die Grenze griff — die echte Dauer liegt darueber.

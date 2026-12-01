@@ -203,36 +203,18 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **`counter-check-speicher`: fünf Verfälschungen greifen nicht — EINE Ursache**
-      (Stand 01.12.2026, gemessen). Der Lauf endet mit rc 1.
-
-      **Die Ursache ist gefunden und wichtiger als die Liste:** in
-      `test-speicher.sh` gibt es **keinen Fall, der den Dateischritt
-      (`speicher_datei`) je zweimal laufen lässt** — jede Prüfung zu
-      `dietpi-set_swapfile` erwartet die Zahl **0**. Die Zusagen
-      „Ausgangszustand nur einmal", „Zweitlauf baut nicht neu", „Trockenlauf
-      schreibt nicht" und „Rückbau holt die Sicherung" liegen damit hinter
-      einem Zweig, den kein Test betritt.
-
-      | Verfälschung | Befund |
-      |---|---|
-      | `vorher-jedesmal` | Test blieb grün (kein zweiter Lauf) |
-      | `nicht-idempotent` | Test blieb grün (dito) |
-      | `rueckbau-ohne-sicherung` | Test blieb grün (dito) |
-      | `trocken-schreibt` | Test blieb grün (dito) |
-      | `fremd-blind` | rot, aber `rpi-swap: rc 2` wird nicht benannt |
-
-      **Zwei eigene Versuche gescheitert, beide notiert:** (1) Die Prüfung in
-      „Fall 3 Kartenwechsel" einzuhängen — dort wird der Dateischritt gar nicht
-      erreicht, weil zram läuft. (2) Ein neuer Fall mit zwei Läufen und
-      gewechselter Karte — der zweite Lauf rief das Werkzeug trotzdem nicht
-      (`erwartet 1, bekam 0`), die Attrappen-Umgebung von `lauf()` bildet den
-      Fall also noch nicht ab. Zu tun: den zweiten Lauf so aufbauen, dass
-      `speicher_datei` ihn wirklich durchläuft (Ursache des frühen Ausstiegs
-      benennen), **dann** die Zusagen prüfen.
-
-      `zram-ohne-zustand` ist **entfernt** — sie kann nicht greifen
-      (`speicher_zram_vorhanden` steigt vorher aus, Begründung im Skript).
+- [ ] **Die zram-Sicherung im Speicher-Modul ist unerreichbar**
+      (gefunden 01.12.2026 beim Reparieren von `counter-check-speicher`).
+      `backup_file` steht an genau einer Stelle (`installer/lib/speicher.sh`,
+      zramswap) und diese Stelle ist nicht erreichbar:
+      `speicher_zram_vorhanden` steigt vorher aus, wenn die Konfiguration
+      existiert — und die Sicherung setzt `[ -f "$_sz_conf" ]` voraus. Folge:
+      es entsteht **nie** ein Sicherungseintrag, und der Rückbau hat für
+      dieses Modul nichts zurückzuholen. Die Verfälschung
+      `rueckbau-ohne-sicherung` ist deshalb entfallen (Begründung im Skript).
+      Zu tun: entscheiden, ob die Sicherung gebraucht wird (dann den Zweig
+      erreichbar machen, etwa bei abweichender Konfiguration) oder ob sie weg
+      kann.
 
 - [ ] **Sieben Installer-Gegenproben sind zu langsam für jeden Lauf**
       (gemessen 01.12.: `counter-check-source` 122 s, `-helfer` 363 s,

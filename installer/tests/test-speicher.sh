@@ -268,6 +268,73 @@ check "ohne zram-tools: enable" "$(zaehle 'enable zramswap')" 0
 check "ohne zram-tools: als neu vermerkt" \
 	"$(awk -F'\t' '$3=="paket" && $4=="zram-tools"{print $5}' "$R/opt/chimera/state/manifest.tsv")" neu
 
+# --- Fall 7b: zweiter Umbau darf den Ausgangszustand nicht ueberschreiben --
+# GEMESSEN 01.12.: `counter-check-speicher` verfaelschte die Bedingung
+# "Ausgangszustand nur EINMAL" (if [ -z ... ] -> if true), und der Test blieb
+# gruen. Ursache (im Log des Laufs nachgelesen): KEIN Fall dieser Datei laesst
+# `speicher_datei` zweimal laufen -- jeder prueft nur, dass
+# dietpi-set_swapfile NICHT gerufen wird. Hier laeuft er zweimal; dazwischen
+# ist zram wieder weg, wie nach einem Neustart. Dafuer reicht es NICHT, die
+# Konfiguration zu loeschen: `speicher_zram_vorhanden` sieht auch den Eintrag
+# in /proc/swaps ("zram laeuft (in /proc/swaps aktiv)"). Beides muss weg.
+feld_ohne_zram umbau 128177930240 115811320
+lauf speicher_einrichten
+check "Zweitumbau: 1. Lauf ruft das Werkzeug" "$(zaehle dietpi-set_swapfile)" 1
+# zram wieder weg (Konfiguration UND /proc/swaps), Werkzeug hat umgeschrieben.
+rm -f "$R/etc/default/zramswap" "$R/sys/block/zram0/disksize"
+printf 'Filename\tType\tSize\tUsed\tPriority\n' >"$R/proc/swaps"
+printf '/var/swap file 8388604 0 -2\n' >>"$R/proc/swaps"
+printf 'AUTO_SETUP_SWAPFILE_SIZE=8192\nAUTO_SETUP_SWAPFILE_LOCATION=/var/swap\n' \
+	>"$R/boot/dietpi.txt"
+# 32 GB ergibt 8 GiB Soll -- eine ANDERE Groesse als die 16 GiB des ersten
+# Laufs. Mit 64 GB waere das Soll gleich geblieben ("hat schon 16384 MiB")
+# und der Dateischritt haette wieder nicht getestet.
+printf '%s\n' $((32000000000 / 512)) >"$R/sys/class/block/mmcblk0/size"
+: >"$F/spur"
+lauf speicher_einrichten
+check "Zweitumbau: 2. Lauf rc 0" "$RC" 0
+check "Zweitumbau: 2. Lauf ruft das Werkzeug" "$(zaehle dietpi-set_swapfile)" 1
+check "Zweitumbau: nur EIN Ausgangszustand" \
+	"$(awk -F'\t' '$3=="swapdatei"' "$R/opt/chimera/state/manifest.tsv" 2>/dev/null | grep -c .)" 1
+check "Zweitumbau: der Eintrag traegt den ALTEN Wert (32, nicht 8192)" \
+	"$(awk -F'\t' '$3=="swapdatei" && $5 ~ /vorher:32:/' "$R/opt/chimera/state/manifest.tsv" 2>/dev/null | grep -c .)" 1
+
+# GEMESSEN 01.12.: `nicht-idempotent` (Groessenvergleich weg) brach nichts --
+# auch hier fehlte der Fall "zwei Laeufe, gleiche Groesse": der zweite muss
+# das Werkzeug in Ruhe lassen.
+rm -f "$R/etc/default/zramswap" "$R/sys/block/zram0/disksize"
+printf 'Filename\tType\tSize\tUsed\tPriority\n' >"$R/proc/swaps"
+printf '/var/swap file 8388604 0 -2\n' >>"$R/proc/swaps"
+: >"$F/spur"
+lauf speicher_einrichten
+check "Gleiche Groesse: rc 0" "$RC" 0
+check "Gleiche Groesse: Werkzeug nicht aufgerufen" "$(zaehle dietpi-set_swapfile)" 0
+
+# --- Fall 7c: fremde zram-Verwaltung -> Befund, nicht umbauen --------------
+# GEMESSEN 01.12.: `fremd-blind` (rpi-swap faellt aus der Liste) brach nichts,
+# weil kein Fall einen fremden Verwalter stellte.
+feld fremd 128177930240 115811320
+printf 'rpi-swap\n' >"$F/pakete"
+: >"$F/spur"
+lauf speicher_einrichten
+# Absicht des Codes: ein zram-Verwalter bleibt der Verwalter -- rc 0, aber
+# nichts angefasst. (Die Verfaelschung erwartete einmal rc 2; das war falsch.)
+check "rpi-swap: rc 0" "$RC" 0
+hat "rpi-swap: benannt" "$F/aus" "rpi-swap"
+check "rpi-swap: nichts umgebaut" "$(zaehle dietpi-set_swapfile)" 0
+
+# --- Fall 7d: Trockenlauf schreibt die zram-Konfiguration NICHT -----------
+# GEMESSEN 01.12.: `trocken-schreibt` (is_dry_run-Zweig weg) brach nichts --
+# kein Fall lief im Trockenlauf auf einer Karte ohne zram.
+feld_ohne_zram trocken 128177930240 115811320
+: >"$F/spur"
+lauf speicher_einrichten dry
+check "Trockenlauf: rc 0" "$RC" 0
+check "Trockenlauf: zram-Konfig nicht angelegt" \
+	"$(test -f "$R/etc/default/zramswap" && echo da || echo fehlt)" fehlt
+check "Trockenlauf: Werkzeug nicht gerufen" "$(zaehle dietpi-set_swapfile)" 0
+check "Trockenlauf: kein zram-Neustart" "$(zaehle 'restart zramswap')" 0
+
 # --- Fall 8: Rueckbau stellt den Ausgangszustand her ---------------------
 feld_ohne_zram rueck 128177930240 115811320
 lauf speicher_einrichten

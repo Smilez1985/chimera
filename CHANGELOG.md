@@ -178,6 +178,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **`counter-check-speicher` beweist wieder etwas** (01.12.2026). Vier seiner
+  Verfälschungen griffen nicht, weil **kein Test den Dateischritt je zweimal
+  laufen ließ** — jede Prüfung zu `dietpi-set_swapfile` erwartete 0. Neu in
+  `test-speicher.sh`: ein zweiter Umbau mit gewechselter Karte (der
+  Ausgangszustand bleibt der erste und trägt den alten Wert), ein Lauf mit
+  gleicher Größe (Werkzeug bleibt ungerufen), ein fremder Verwalter
+  (`rpi-swap`, nichts wird umgebaut) und ein Trockenlauf auf einer Karte ohne
+  zram (Konfiguration wird nicht angelegt). Zwei Verfälschungen sind
+  **entfallen**, weil sie nicht greifen können (`zram-ohne-zustand`,
+  `rueckbau-ohne-sicherung` — beide mit Begründung im Skript; die zweite legt
+  eine unerreichbare Sicherung offen, siehe ROADMAP). Die Datei steht jetzt
+  als `ci` in `gegenproben-ci.txt` (69 s, auch unter busybox grün).
+
 - **Modul 27 warnte über ein Binary, das erst Modul 55 ablegt** (01.12.2026, am
   Pi beim ersten Lauf nach der Umbenennung gesehen). Bei einem **neuen** Namen
   fällt das auf, bei einem alten nicht — dann liegt das Binary schon da. Die
