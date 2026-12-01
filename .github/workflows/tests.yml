@@ -264,6 +264,41 @@ jobs:
           done
           [ "$fehl" -eq 0 ] || { printf '\n%d Testdatei(en) rot.\n' "$fehl"; exit 1; }
 
+      - name: Installer-Gegenproben (gemessene Auswahl, nur busybox)
+        # Bis 01.12. liefen nur zwei der 23 Gegenproben in der CI -- die
+        # uebrigen 21 nie. Welche laufen, entscheidet eine GEMESSENE Liste
+        # (installer/tests/gegenproben-ci.txt: 5 s bis ueber 12 Minuten
+        # Unterschied). Ausgewaehlt wird zusaetzlich nach Aenderung, wie bei
+        # den Python-Tests.
+        if: matrix.shell == 'busybox'
+        env:
+          ANZAHL: ${{ steps.geaendert.outputs.anzahl }}
+        run: |
+          set -eu
+          cd installer
+          if [ "${ANZAHL:--1}" = "-1" ]; then
+            betroffen=$(ls tests/counter-check-*.sh | sed 's|tests/||; s|\.sh$||')
+          else
+            betroffen=$(cd .. && python3 tools/testauswahl.py --gruppe counter \
+                          --stdin < /tmp/geaendert.txt 2>/dev/null \
+                          | sed 's|installer/tests/||; s|\.sh$||')
+          fi
+          liste=$(grep -v '^[[:space:]]*#' tests/gegenproben-ci.txt \
+                    | awk '$3 == "ci" { print $1 }')
+          fehl=0
+          gelaufen=0
+          for t in $betroffen; do
+            printf '%s\n' "$liste" | grep -qx "$t" || continue
+            gelaufen=$((gelaufen + 1))
+            printf '=== %s ===\n' "$t"
+            if sudo -E busybox sh "tests/$t.sh"; then :; else
+              fehl=$((fehl + 1))
+              printf 'ROT: %s\n' "$t"
+            fi
+          done
+          echo "--- $gelaufen Gegenprobe(n) aus der gemessenen Auswahl ---"
+          [ "$fehl" -eq 0 ] || { printf '\n%d Gegenprobe(n) rot.\n' "$fehl"; exit 1; }
+
       - name: Gegenproben der Binary-Ablage (nur busybox)
         # Regel 9: eine Zusage ohne Gegenprobe ist eine Behauptung. Diese
         # Skripte liefen bisher NUR lokal -- deshalb blieb unbemerkt, dass

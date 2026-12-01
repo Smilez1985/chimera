@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Fünfzehn Installer-Gegenproben laufen jetzt in der CI** (01.12.2026).
+  Bis dahin waren **zwei von 23** verdrahtet — die übrigen 21 nie. Eine
+  gemessene Auswahl entscheidet, welche laufen: `installer/tests/gegenproben-ci.txt`
+  nennt je Skript die **gemessene Laufzeit** und einen Zustand
+  (`ci` / `langsam` / `offen`). Die Spanne ist der Grund für eine Liste und
+  keine Regel: **5 s bis über 12 Minuten** (counter-check-tls 5 s,
+  counter-check-rust >778 s).
+  Gelaufen wird zusätzlich nur, was betroffen ist (dieselbe Auswahl wie bei den
+  Python-Tests). Beleg: `installer/tests/test-gegenproben-liste.sh` (3 ok) —
+  jede Gegenprobe steht genau einmal in der Liste, jede Zeile nennt Zeit und
+  Zustand, und als `ci` ist nur gelistet, was unter 90 s bleibt.
+
 - **Die ACP-Tür ist erreichbar — über stdio** (01.12.2026). `chimera-gateway
   --acp-stdio` spricht JSON-RPC 2.0 über Ein- und Ausgabe (der Standard-
   Transport von ACP) und hängt **am Riegel**: ohne `CHIMERA_ACP_ERLAUBT` öffnet

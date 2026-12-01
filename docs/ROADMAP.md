@@ -203,12 +203,22 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **Die 21 Installer-Gegenproben laufen nicht in der CI.** Gemessen
-      30.11.: vier von ihnen (`counter-check-gateway`, `-helfer`, `-mikro`,
-      `-mojo`) brauchen lokal über 300 s. Verdrahtet sind nur
-      `counter-check-rust.sh` und `counter-check-sohelper.sh`. Nächster
-      Schritt: je Skript die Laufzeit messen, die schnellen in die Auswahl
-      nehmen, die langsamen als eigener Job mit eigenem Zeitbudget.
+- [ ] **`counter-check-speicher`: fünf Verfälschungen brechen nichts**
+      (01.12.2026, beim Messen der Laufzeiten gefunden). Der Lauf endet mit
+      rc 1: `zram-ohne-zustand`, `vorher-jedesmal`, `nicht-idempotent`,
+      `fremd-blind` und `rueckbau-ohne-sicherung` ändern eine Stelle, ohne
+      dass der Test rot wird — sie treffen Zweige, die der Test nicht sieht.
+      Zu tun: je Verfälschung prüfen, ob die Zusage im Test fehlt (dann Test
+      ergänzen) oder ob die Verfälschung den falschen Zweig trifft (dann
+      ersetzen). Bis dahin steht die Datei in der Liste als `offen`, nicht als
+      `ci`.
+
+- [ ] **Sieben Installer-Gegenproben sind zu langsam für jeden Lauf**
+      (gemessen 01.12.: `counter-check-source` 122 s, `-helfer` 363 s,
+      `-gateway`/`-service`/`-mojo` über 400 s, `-mikro` über 539 s, `-rust`
+      über 778 s). Sie stehen in `gegenproben-ci.txt` als `langsam`. Zu tun:
+      eigener CI-Job mit eigenem Zeitbudget (nächtlich oder auf Anforderung),
+      damit sie nicht dauerhaft ungeprüft bleiben.
 
 - [ ] **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n; entschieden
       11.11., **Regel geschrieben und Stufen 1–5 gebaut 01.12.**). Erledigt:
