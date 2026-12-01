@@ -60,9 +60,23 @@ display_python() {
 # Pi Zero 2 W rund 2 s; Schritt 40 fragt ein Dutzend Felder ab, und beim
 # Boot-Abgleich (gemessen 11.10.2026) lagen zwischen "Erkannt" und
 # "Busse" 32 s -- nur Lesen derselben Datei.
+# Ablage fuer die Profil- und Feld-Caches. STABIL (sonst findet der zweite
+# Aufruf den ersten nicht mehr) und geprueft (ein durchgereichter, aber in
+# dieser Umgebung nicht vorhandener TMPDIR legt sonst alles ins Leere --
+# gemessen 01.12.2026). tmp_path scheidet hier aus: es legt bei jedem Aufruf
+# ein NEUES Verzeichnis an.
+_display_cache_dir() {
+	_dcd="${CHIMERA_DISPLAY_CACHE:-${TMPDIR:-/tmp}}"
+	if [ ! -d "$_dcd" ] || [ ! -w "$_dcd" ]; then
+		warn "Ablage unbrauchbar ($_dcd) -- weiche auf /tmp aus."
+		_dcd=/tmp
+	fi
+	printf '%s' "$_dcd"
+}
+
 display_profil_json() {
 	_dpj_typ="$1"
-	_dpj_cache="${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}/.chimera-profil-$$-$_dpj_typ.json"
+	_dpj_cache="$(_display_cache_dir)/.chimera-profil-$$-$_dpj_typ.json"
 	if [ -s "$_dpj_cache" ]; then
 		cat "$_dpj_cache"; return 0
 	fi
@@ -81,7 +95,7 @@ display_profil_json() {
 # Puffer eines Laufs wegraeumen (die Schritte rufen es am Ende; ein
 # Rest schadet nicht, weil die PID im Namen steht).
 display_cache_leeren() {
-	rm -f "${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}"/.chimera-profil-$$-*.json 	      "${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}"/.chimera-felder-$$-*.tsv 2>/dev/null || true
+	rm -f "$(_display_cache_dir)"/.chimera-profil-$$-*.json 	      "$(_display_cache_dir)"/.chimera-felder-$$-*.tsv 2>/dev/null || true
 }
 
 # Gibt es ein Modul dieses Namens? rc 0 ja.
@@ -96,7 +110,7 @@ display_profil_lesbar() {
 # kein Python-Start je Feld (rund 2 s auf dem Pi Zero 2 W).
 display_felder_datei() {
 	_df_typ="$1"
-	_df_f="${CHIMERA_DISPLAY_CACHE:-$(tmp_path display)}/.chimera-felder-$$-$_df_typ.tsv"
+	_df_f="$(_display_cache_dir)/.chimera-felder-$$-$_df_typ.tsv"
 	if [ -s "$_df_f" ]; then printf '%s\n' "$_df_f"; return 0; fi
 	_df_json="$(display_profil_json "$_df_typ")" || return 1
 	_df_py="$(display_python)"

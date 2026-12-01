@@ -232,6 +232,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **`display.sh`: `tmp_path` war der falsche Griff für einen Cache**
+  (01.12.2026, von der CI gefunden). Beim Umstellen auf geprüfte Pfade hatte
+  ich die Profil- und Feld-Caches über `tmp_path()` laufen lassen — das legt
+  aber bei **jedem Aufruf ein neues Verzeichnis** an, also fand der zweite
+  Aufruf den ersten nie wieder. Folge: `test-display-signatur` rot (2 FAIL),
+  damit auch die Gegenproben. Jetzt eine eigene, **stabile** Ablage mit
+  Prüfung (`_display_cache_dir`: `-d`/`-w`, sonst `/tmp` mit Warnung).
+  `test-display-signatur` 19 ok, `counter-check-helfer` 21 ok,
+  `counter-check-sohelper` 8 ok. Der Wächter prüft jetzt gezielt die vier
+  Rückbau-Listen (gateway, sohelper, service, mojo) statt aller Dateien —
+  Anzeige- und Zwischendateien haben eigene Prüfungen.
+
 - **Der Rückbau konnte still nichts tun, wenn `TMPDIR` unbrauchbar war**
   (gemessen von pi500, 01.12.2026). Die Liste der zu löschenden Dateien ging
   nach `${TMPDIR:-/tmp}/…`; existierte das Verzeichnis nicht, landete sie
