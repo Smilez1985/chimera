@@ -5986,21 +5986,52 @@ die Regel sei fertig, nur weil sie dasteht:
   Kopf der Datei. **Stufe 4 fehlt**: geprüft wird der Name, nicht die
   aufgelöste Adresse.
 - `suche.rs` baut einen **eigenen** `ureq`-Agenten und geht damit **nicht**
-  durch dieses Urteil. Zweiter Weg, zweite Wahrheit — der Punkt, den diese
-  Regel abschafft.
+  durch dieses Urteil. **Dafür gibt es einen Grund, und er steht hier
+  ausdrücklich** (nachgetragen 30.11.2026, weil er nirgends stand): eine
+  Suchquelle darf **lokal** liegen — `searxng:http://127.0.0.1:8888` ist die
+  in `DESIGN` empfohlene Form, und `ollama`/`ddg` sind feste Adressen. Das
+  Urteil dieses Tors („eigene Adressen nur mit Freigabe") hätte die
+  empfohlene Konfiguration abgelehnt. **Die Quellenliste ist die Freigabe**:
+  was der Nutzer in `wahl.json` einträgt, ist damit benannt und geprüft
+  (`daten::suche_wert`). Was fehlt, ist nicht das Urteil, sondern seine
+  **Begründung im Code** — und der gemeinsame Weg für alles, was *nicht*
+  aus der Quellenliste kommt (Umleitungssprünge einer SearXNG).
 - `deepseek.rs` und `quota.rs` sprechen feste, eingebaute Adressen an. Dort
   ist das Urteil trivial, aber es soll **dieselbe** Funktion sein, damit
   „fest eingebaut" nicht heißt „ungeprüft".
 - `github_git.rs` führt ein Programm (`git`) aus; das Ziel kommt aus der
   Eingabe (Regel „GitHub"). Es braucht dasselbe Urteil, bevor `git` startet.
 
-**Was die Regel ausdrücklich nicht verspricht.** Kein DNS-Riegel gegen
-Adresswechsel *zwischen* Auflösung und Verbindung (klassisches Rebinding):
-das verlangt, die Verbindung an die geprüfte Adresse zu binden, statt den
-Namen erneut auflösen zu lassen. Das ist ein eigener Schritt mit eigener
-Messung — „geprüft" heißt bis dahin: **beim Auflösen geprüft**, nicht
-„garantiert". Diese Grenze steht hier, damit sie nicht stillschweigend
-verfällt.
+**Der DNS-Riegel und seine Abschaltbarkeit** (smilez, 30.11.2026: *„DNS
+Rebinding-Schutz ist eine gute Idee, muss aber opt-out sein — einstellbar über
+CLI und WebUI"*).
+
+Die Prüfung der **aufgelösten** Adresse (Stufe 4) wird so gebaut, dass sie die
+Verbindung an genau diese Adresse bindet — sonst ist sie wertlos, weil der
+Name zwischen Prüfung und Verbindung neu aufgelöst würde (Rebinding).
+
+**Sie ist standardmäßig AN und abschaltbar.** Der Schalter liegt bei den
+Netz-Einstellungen (`wahl.json` → `netz.dns_pruefung`, Vorgabe `true`), ist im
+Reiter „Netz" sichtbar und über die CLI setzbar — **eine Wahrheit**, beide
+Wege schreiben denselben Wert (Regel 10g).
+
+**Warum abschaltbar, obwohl es Sicherheit kostet.** Es gibt Lagen, in denen
+der Riegel mehr kaputt macht als er schützt: ein Anbieter, der über ein
+wechselndes CDN liefert, ein eigenes SearXNG hinter einem Namen, der auf
+mehrere Adressen zeigt. Wer ihn abschaltet, entscheidet das **bewusst** —
+deshalb gilt:
+
+- Der Zustand wird beim Start **genannt** (im Protokoll und im Reiter „Netz"),
+  nicht verschwiegen. Ein stilles Aus ist derselbe Fehler wie ein stiller
+  Erfolg.
+- Jede Ablehnung nennt den Grund und den Schalter, der sie aufhebt.
+- Ist er aus, steht in jeder Ablehnung, dass Stufe 4 nicht geprüft wurde —
+  damit niemand später glaubt, es sei geprüft worden.
+
+**Was die Regel weiterhin nicht verspricht:** einen Schutz gegen einen
+Adresswechsel *innerhalb* der Verbindung oder gegen einen Angreifer, der die
+Auflösung selbst kontrolliert (DNS-Server). Das ist eine andere Baustelle
+(DNSSEC, eigener Resolver) und steht nicht in dieser Regel.
 
 ### Regel „Freigabe je Werkzeug auf Zeit“ — die Positivliste lässt sich befristet aussetzen, die Negativliste nie
 
