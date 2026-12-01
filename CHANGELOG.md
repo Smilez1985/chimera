@@ -243,7 +243,10 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   benutzt). Beleg: `installer/tests/test-tmpfallback.sh` (3 ok) — prüft den
   Rückfall und dass keine Rückbau-Datei `TMPDIR` mehr ungeprüft nimmt.
   Nachgestellt mit `TMPDIR=/gibt/es/nicht`: vorher 3 FAIL im Gateway-Test,
-  nachher 133 ok.
+  nachher 133 ok. Bleibt eine Unit liegen, die nicht im Manifest steht, wird
+  sie **benannt**, zählt aber **nicht als Befund** — die Datei kann fremd sein,
+  und ein Rückgabewert ≠ 0 würde eine korrekte Deinstallation als gescheitert
+  melden (Frage von pi500, gemessen und mit Testfall belegt: 135 ok).
 
 - **`counter-check-speicher` beweist wieder etwas** (01.12.2026). Vier seiner
   Verfälschungen griffen nicht, weil **kein Test den Dateischritt je zweimal
