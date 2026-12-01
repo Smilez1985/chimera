@@ -71,7 +71,7 @@ mutation staffel-grenze \
 # Chimeras Zwischenstand her.
 mutation vorher-jedesmal \
 	's/if \[ -z "\$(manifest_list_von swapdatei "\$CHIMERA_STEP")" \]; then/if true; then/' \
-	"Kartenwechsel: nur EIN Ausgangszustand"
+	"Zweitumbau: nur EIN Ausgangszustand"
 
 # M4: Platzmangel wird gekuerzt statt benannt (Pruefung ausgeschaltet).
 mutation platz-ungeprueft \
@@ -81,22 +81,25 @@ mutation platz-ungeprueft \
 # M5: Zweitlauf baut immer neu (Groessenvergleich weg).
 mutation nicht-idempotent \
 	's/if \[ "\$_sd_ist" -eq "\$_sd_soll" \] && \[ -n "\$(speicher_swap_eintrag "\$_sd_loc")" \]; then/if false; then/' \
-	"Zweitlauf: Werkzeug nicht aufgerufen"
+	"Gleiche Groesse: Werkzeug nicht aufgerufen"
 
 # M6: fremde zram-Verwaltung uebersehen.
 mutation fremd-blind \
 	's/^\tfor _sf_p in rpi-swap systemd-zram-generator dphys-swapfile; do$/\tfor _sf_p in nichts; do/' \
-	"rpi-swap: rc 2"
+	"rpi-swap: benannt"
 
 # M7: Rueckbau holt die zram-Sicherung nicht zurueck.
-mutation rueckbau-ohne-sicherung \
-	's/^\tmanifest_list_von sicherung "\$_sr_schritt" >"\$_sr_f"$/\t: >"$_sr_f"/' \
-	"Rueckbau: zram-Konfig weicht ab"
-
+# GEMESSEN 01.12.: diese Verfaelschung greift nicht -- und sie KANN nicht.
+# Die Schleife holt Sicherungen aus dem Manifest; im Speicher-Modul entsteht
+# aber nie eine: `backup_file` steht an genau einer Stelle (zramswap) und die
+# ist unerreichbar -- `speicher_zram_vorhanden` steigt vorher aus, wenn die
+# Konfiguration existiert, und die Sicherung setzt `[ -f "$_sz_conf" ]`
+# voraus. Ohne Sicherungseintraege hat der Rueckbau nichts zurueckzuholen.
+# Steht als offener Punkt in der ROADMAP (Sicherung erreichbar machen).
 # M8: Trockenlauf schreibt die zram-Konfig trotzdem.
 mutation trocken-schreibt \
 	's/^\telif is_dry_run; then$/\telif false; then/' \
-	"Trockenlauf: zram-Konfig geaendert"
+	"Trockenlauf: zram-Konfig nicht angelegt"
 
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
