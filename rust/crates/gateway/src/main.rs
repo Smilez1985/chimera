@@ -89,6 +89,31 @@ fn wahl_befehl(pfad: &str, strom: Option<bool>) -> ExitCode {
     }
 }
 
+/// Darf die ACP-Tuer aufgehen?
+///
+/// DESIGN, Architekturregel 5j: **eine Tuer von aussen ohne Positivliste
+/// startet nicht** -- kein Vorgabewert, kein "offen, wenn leer", keine Warnung,
+/// die man ueberliest. Hinter der Tuer steht ein Agent mit Dateizugriff und
+/// Shell-Werkzeug, und eine Kennung steht frueher oder spaeter in irgendeinem
+/// Verlauf.
+///
+/// Die Liste kommt aus der Umgebung (`CHIMERA_ACP_ERLAUBT`, kommagetrennt),
+/// nicht aus dem Repo -- dieselbe Regel wie bei den Schluesseln. Ein leerer
+/// Eintrag ist **kein** Freibrief: er zaehlt nicht als Eintrag.
+fn acp_tor_offen(liste: Option<&str>) -> Result<Vec<String>, String> {
+    let roh = liste.unwrap_or("").trim();
+    let erlaubt: Vec<String> = roh
+        .split(',')
+        .map(str::trim)
+        .filter(|e| !e.is_empty())
+        .map(str::to_string)
+        .collect();
+    if erlaubt.is_empty() {
+        return Err("ACP-Tuer bleibt zu: CHIMERA_ACP_ERLAUBT ist leer oder nicht gesetzt".into());
+    }
+    Ok(erlaubt)
+}
+
 /// Was der ACP-Kern kann -- als eine Zeile JSON.
 ///
 /// Eigene Funktion, damit sie einen pruefbaren Weg hat: der Aufruf
@@ -487,6 +512,22 @@ fn main() -> ExitCode {
         Some("--version") | Some("-V") => {
             println!("chimera-gateway {}", gemein::version());
             ExitCode::SUCCESS
+        }
+        Some("--acp-tor") => {
+            // Die Tuer ist noch nicht gebaut -- aber ihr Riegel steht schon
+            // und ist hier messbar (Regel 5j).
+            match acp_tor_offen(std::env::var("CHIMERA_ACP_ERLAUBT").ok().as_deref()) {
+                Ok(liste) => {
+                    println!("acp-tor: offen fuer {} Eintrag/Eintraege", liste.len());
+                    ExitCode::SUCCESS
+                }
+                Err(grund) => {
+                    println!("acp-tor: {grund}");
+                    // Nicht als Fehler des Programms: die Tuer ist zu, und
+                    // das ist der vorgesehene Zustand ohne Liste.
+                    ExitCode::SUCCESS
+                }
+            }
         }
         Some("--acp") => {
             // Beweist, dass der ACP-Kern IM Binary liegt -- bis 01.12. war

@@ -310,6 +310,12 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       der Unix-Socket am Gateway und der gemeinsame Kern-Test über **alle**
       Transporte.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
+      **Der Riegel steht** (01.12.): `acp_tor_offen()` und
+      `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne
+      `CHIMERA_ACP_ERLAUBT` bleibt die Tür zu, und das ist messbar (4 Tests,
+      Gegenprobe). **Offen ist die Tür selbst:** Socket-Einheit am Gateway,
+      Anschluss an `Session`/`Kern`, und die stdio-Vermittlung für Editoren
+      auf einem anderen Rechner.
       ohne Positivliste zu bleibt.
 - [ ] **In einer echten IDE belegen** (Zed, JetBrains oder Android Studio) und
       klären, wie ein eigener Agent dort ohne Registry eingetragen wird (in den

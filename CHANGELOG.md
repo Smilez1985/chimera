@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Riegel der ACP-Tür steht — und er ist messbar** (01.12.2026). Nach
+  Architekturregel 5j startet eine Tür von außen **ohne Positivliste nicht**:
+  kein Vorgabewert, kein „offen, wenn leer". Die Liste kommt aus der Umgebung
+  (`CHIMERA_ACP_ERLAUBT`, kommagetrennt), nie aus dem Repo.
+  `chimera-gateway --acp-tor` sagt, ob sie aufgehen darf — **ohne den Inhalt zu
+  verraten**, nur die Zahl der Einträge. Die Tür selbst (Socket, Session-Anschluss)
+  ist der nächste Schritt; der Riegel steht schon davor.
+  Belege: `tests/acp_aufruf.rs` 4 ok (leer, nur Leerzeichen, nur Kommas → zu;
+  zwei Einträge → offen, ohne Namen zu nennen). Gegenprobe gemessen
+  (Prüfung entfernt → rot).
+
 - **Der ACP-Kern liegt jetzt im Gateway** (01.12.2026). `rust/crates/acp` war
   gebaut — aber von **keinem Programm** eingebunden: `strings chimera-gateway |
   grep acp` ergab **0**. Von einer IDE war der Agent damit nicht erreichbar, und
