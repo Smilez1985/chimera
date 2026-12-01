@@ -203,24 +203,36 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **`counter-check-speicher`: sechs Verfälschungen brechen nichts**
-      (Stand 01.12.2026, einzeln gemessen; die erste Zahl war 5 — der Messlauf
-      war mit `head -8` abgeschnitten, also nicht vollständig gelesen). Der
-      Lauf endet mit rc 1:
+- [ ] **`counter-check-speicher`: fünf Verfälschungen greifen nicht — EINE Ursache**
+      (Stand 01.12.2026, gemessen). Der Lauf endet mit rc 1.
+
+      **Die Ursache ist gefunden und wichtiger als die Liste:** in
+      `test-speicher.sh` gibt es **keinen Fall, der den Dateischritt
+      (`speicher_datei`) je zweimal laufen lässt** — jede Prüfung zu
+      `dietpi-set_swapfile` erwartet die Zahl **0**. Die Zusagen
+      „Ausgangszustand nur einmal", „Zweitlauf baut nicht neu", „Trockenlauf
+      schreibt nicht" und „Rückbau holt die Sicherung" liegen damit hinter
+      einem Zweig, den kein Test betritt.
 
       | Verfälschung | Befund |
       |---|---|
-      | `vorher-jedesmal` | Test blieb grün |
-      | `nicht-idempotent` | Test blieb grün |
-      | `fremd-blind` | rot, aber an der falschen Stelle (`rpi-swap: rc 2` wird nicht benannt) |
-      | `rueckbau-ohne-sicherung` | Test blieb grün |
-      | `trocken-schreibt` | Test blieb grün |
-      | `zram-ohne-zustand` | **entfernt** — sie kann nicht greifen (Begründung im Skript) |
+      | `vorher-jedesmal` | Test blieb grün (kein zweiter Lauf) |
+      | `nicht-idempotent` | Test blieb grün (dito) |
+      | `rueckbau-ohne-sicherung` | Test blieb grün (dito) |
+      | `trocken-schreibt` | Test blieb grün (dito) |
+      | `fremd-blind` | rot, aber `rpi-swap: rc 2` wird nicht benannt |
 
-      Je Zeile ist zu entscheiden: fehlt dem Test die Zusage (dann Test
-      ergänzen) oder trifft die Verfälschung den falschen Zweig (dann
-      ersetzen). Bis dahin steht die Datei in `gegenproben-ci.txt` als
-      `offen`, nicht als `ci`.
+      **Zwei eigene Versuche gescheitert, beide notiert:** (1) Die Prüfung in
+      „Fall 3 Kartenwechsel" einzuhängen — dort wird der Dateischritt gar nicht
+      erreicht, weil zram läuft. (2) Ein neuer Fall mit zwei Läufen und
+      gewechselter Karte — der zweite Lauf rief das Werkzeug trotzdem nicht
+      (`erwartet 1, bekam 0`), die Attrappen-Umgebung von `lauf()` bildet den
+      Fall also noch nicht ab. Zu tun: den zweiten Lauf so aufbauen, dass
+      `speicher_datei` ihn wirklich durchläuft (Ursache des frühen Ausstiegs
+      benennen), **dann** die Zusagen prüfen.
+
+      `zram-ohne-zustand` ist **entfernt** — sie kann nicht greifen
+      (`speicher_zram_vorhanden` steigt vorher aus, Begründung im Skript).
 
 - [ ] **Sieben Installer-Gegenproben sind zu langsam für jeden Lauf**
       (gemessen 01.12.: `counter-check-source` 122 s, `-helfer` 363 s,
