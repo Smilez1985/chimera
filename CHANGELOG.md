@@ -34,6 +34,15 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Eigener CI-Job für die langsamen Gegenproben** (01.12.2026). Gemessen
+  unter busybox, einzeln: `source` 491 s, `helfer` 369 s, `service` 701 s,
+  `mojo` 447 s, `mikro` 541 s, `rust` 841 s — zusammen rund 57 Minuten. Sie
+  laufen jetzt in `gegenproben-langsam` (Zeitbudget 100 Minuten, nur auf Push
+  nach `entwicklung` und auf Anforderung), statt nie zu laufen. Die früheren
+  Angaben „>400 s" waren Untergrenzen aus einem Lauf mit `timeout 400`.
+  `counter-check-gateway` bleibt draußen: läuft auch in 1500 s nicht durch
+  (rc 124) und steht als eigener Punkt in der ROADMAP.
+
 - **Fünfzehn Installer-Gegenproben laufen jetzt in der CI** (01.12.2026).
   Bis dahin waren **zwei von 23** verdrahtet — die übrigen 21 nie. Eine
   gemessene Auswahl entscheidet, welche laufen: `installer/tests/gegenproben-ci.txt`

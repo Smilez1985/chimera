@@ -457,3 +457,39 @@ jobs:
             echo "Regel 10o verletzt: /opt/chimera ohne Beleg entfernt."
             exit 1; }
           echo "Fund ohne Manifesteintrag unangetastet — richtig."
+
+  gegenproben-langsam:
+    # Sechs Installer-Gegenproben brauchen zusammen rund 57 Minuten (gemessen
+    # 01.12.2026, einzeln, unter busybox: 491+369+701+447+541+841 s). Sie
+    # laufen deshalb NICHT im normalen Testlauf, sondern hier mit eigenem
+    # Zeitbudget -- sonst waeren sie dauerhaft ungeprueft, wie bis heute.
+    # `counter-check-gateway` fehlt: laeuft auch in 1500 s nicht durch
+    # (rc 124) und steht als eigener Punkt in der ROADMAP.
+    #
+    # Absichtlich ohne Pfadfilter: die Auswahl nach Aenderung ist fuer diese
+    # sieben nicht belastbar (sie pruefen ganze Module, nicht einzelne Dateien).
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/entwicklung'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Voraussetzungen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq busybox
+      - name: Langsame Gegenproben (busybox)
+        run: |
+          set -eu
+          cd installer
+          fehl=0
+          for t in source helfer service mojo mikro rust; do
+            printf '=== %s ===\n' "$t"
+            start=$(date +%s)
+            if CHIMERA_TESTDIR=/var/tmp timeout 1500 sudo -E busybox sh "tests/counter-check-$t.sh"; then
+              :
+            else
+              fehl=$((fehl + 1)); printf 'ROT: %s\n' "$t"
+            fi
+            printf '  Dauer: %s s\n' "$(( $(date +%s) - start ))"
+          done
+          [ "$fehl" -eq 0 ] || { printf '\n%d langsame Gegenprobe(n) rot.\n' "$fehl"; exit 1; }
