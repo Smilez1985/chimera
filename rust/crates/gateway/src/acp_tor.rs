@@ -45,7 +45,11 @@ impl TorAgent {
         TorAgent { sitzung: None, tuer: "acp".into(), socket }
     }
 
-    fn auftrag(&self, text: &str) -> Result<Value, String> {
+    fn auftrag(
+        &self,
+        text: &str,
+        fortschritt: &mut dyn FnMut(Value),
+    ) -> Result<Value, String> {
         use std::io::{BufRead, BufReader, Write};
         let strom = std::os::unix::net::UnixStream::connect(&self.socket).map_err(|e| {
             format!(
@@ -66,11 +70,26 @@ impl TorAgent {
         (&strom).write_all(&zeile).map_err(|e| format!("Auftrag nicht gesendet: {e}"))?;
         let leser = strom.try_clone().map_err(|e| e.to_string())?;
         let mut leser = BufReader::new(leser);
-        let mut antwort = String::new();
-        leser
-            .read_line(&mut antwort)
-            .map_err(|e| format!("keine Antwort von der Sitzung ({e})"))?;
-        serde_json::from_str(&antwort).map_err(|e| format!("Antwort nicht lesbar: {e}"))
+        // Der Dienst schickt waehrend des Turns Zwischenzeilen (art: update)
+        // und am Ende genau eine mit ok/fehler -- ACP will Fortschritt sehen
+        // (session/update), nicht nur die Antwort.
+        loop {
+            let mut zeile = String::new();
+            let n = leser
+                .read_line(&mut zeile)
+                .map_err(|e| format!("keine Antwort von der Sitzung ({e})"))?;
+            if n == 0 {
+                return Err("die Sitzung hat die Verbindung geschlossen".into());
+            }
+            let v: Value = serde_json::from_str(&zeile)
+                .map_err(|e| format!("Antwort nicht lesbar: {e}"))?;
+            if v.get("ok").is_some() || v.get("fehler").is_some() {
+                return Ok(v);
+            }
+            if v.get("art").and_then(Value::as_str) == Some("update") {
+                fortschritt(v["ereignis"].clone());
+            }
+        }
     }
 }
 
@@ -98,7 +117,7 @@ impl Agent for TorAgent {
         &mut self,
         sitzung: &str,
         text: &str,
-        _bericht: &mut dyn FnMut(Value),
+        bericht: &mut dyn FnMut(Value),
     ) -> Result<String, Fehler> {
         if self.sitzung.as_deref() != Some(sitzung) {
             return Err(Fehler::neu(
@@ -106,8 +125,33 @@ impl Agent for TorAgent {
                 format!("unbekannte Sitzung {sitzung:?} - erst session/new"),
             ));
         }
-        match self.auftrag(text) {
-            Ok(a) if a["ok"] == true => Ok("end_turn".to_string()),
+        let mut updates: Vec<Value> = Vec::new();
+        let ergebnis = self.auftrag(text, &mut |ev| updates.push(ev));
+        // Fortschritt als `session/update` weiterreichen, bevor die Antwort
+        // kommt -- so sieht der Editor, dass etwas laeuft.
+        for ev in &updates {
+            let art = ev["art"].as_str().unwrap_or("");
+            let text = ev["text"].as_str().unwrap_or("");
+            if art == "zustand" || art == "antwort" {
+                bericht(serde_json::json!({
+                    "sessionUpdate": "agent_message_chunk",
+                    "content": {"type": "text", "text": if text.is_empty() {
+                        format!("[{art}]") } else { text.to_string() }},
+                }));
+            }
+        }
+        match ergebnis {
+            Ok(a) if a["ok"] == true => {
+                // Den Turn-Text als Chunk schicken, dann die Antwort.
+                let t = a["text"].as_str().unwrap_or("");
+                if !t.is_empty() {
+                    bericht(serde_json::json!({
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": t},
+                    }));
+                }
+                Ok("end_turn".to_string())
+            }
             Ok(a) => Err(Fehler::neu(
                 chimera_acp::rpc::code::NICHT_ERLAUBT,
                 format!(
@@ -157,6 +201,35 @@ mod tests {
             .zusage("fremd", "hallo", &mut |_| {})
             .expect_err("fremde Sitzung muss abgelehnt werden");
         assert_eq!(e.code, chimera_acp::rpc::code::NICHT_ERLAUBT);
+    }
+
+    /// Ein Fortschritt-Ereignis wird als `session/update` weitergereicht,
+    /// BEVOR die Antwort kommt. Ohne diesen Test waere das eine unbewachte
+    /// Zusage: der Op liefert die Zeilen, aber niemand prueft, dass sie beim
+    /// Editor ankommen.
+    #[test]
+    fn fortschritt_wird_als_update_gemeldet() {
+        use std::io::{BufRead, BufReader, Write};
+        let d = std::env::temp_dir().join(format!("acp-fortschritt-{}", std::process::id()));
+        let _ = std::fs::remove_file(&d);
+        let horcher = std::os::unix::net::UnixListener::bind(&d).expect("Socket");
+        std::thread::spawn(move || {
+            if let Ok((strom, _)) = horcher.accept() {
+                let mut w = strom.try_clone().expect("clone");
+                // eine Zwischenzeile und dann die Endzeile
+                writeln!(w, r#"{{"art":"update","ereignis":{{"art":"zustand","text":"denkt"}}}}"#).ok();
+                writeln!(w, r#"{{"ok":true,"text":"fertig","anbieter":"a","modell":"m","auftraege":0}}"#).ok();
+            }
+        });
+        let mut a = TorAgent::neu();
+        a.socket = d.to_string_lossy().to_string();
+        a.sitzung = Some("e1".into());
+        let mut gemeldet: Vec<Value> = Vec::new();
+        let r = a.zusage("e1", "hallo", &mut |v| gemeldet.push(v));
+        assert_eq!(r.unwrap(), "end_turn");
+        assert!(!gemeldet.is_empty(), "kein Fortschritt gemeldet");
+        assert_eq!(gemeldet[0]["sessionUpdate"], "agent_message_chunk");
+        let _ = std::fs::remove_file(&d);
     }
 
     /// Ohne erreichbare Sitzung sagt die Tuer das - statt stumm zu bleiben.

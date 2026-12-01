@@ -58,6 +58,17 @@ class Attrappe:
 
     gesehen: list = []
 
+    def subscribe(self, f, seit=0):
+        return []
+
+    def unsubscribe(self, f):
+        pass
+
+    def emit(self, art, tuer="", text="", ref=""):
+        # Der Op meldet Fortschritt ueber den Strom; hier reicht, dass die
+        # Naht nicht an der fehlenden Methode scheitert.
+        return {"nr": 0, "art": art, "tuer": tuer, "text": text}
+
     def ask(self, text, kanal=None, ref="", **wahl):
         Attrappe.gesehen.append((text, kanal, ref, wahl))
 

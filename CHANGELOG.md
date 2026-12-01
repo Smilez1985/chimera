@@ -48,7 +48,14 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `session/prompt` antwortet mit `end_turn`, sobald der Turn durch ist. Eine
   fremde Sitzungs-ID wird abgelehnt; ohne erreichbare Sitzung nennt die Tür
   den Grund statt stumm zu bleiben. Belege: 3 Unit-Tests, 6 Integrationstests
-  am gebauten Binary, Gesamtsuite 629 ok.
+  am gebauten Binary, Gesamtsuite 630 ok.
+- **ACP: Fortschritt während des Turns** (01.12.2026). Der Sitzungs-Socket
+  schickt während eines `acp_prompt` Zwischenzeilen (die Ereignisse der
+  Sitzung) und am Ende die Antwort; die Tür reicht sie als `session/update`
+  mit `agent_message_chunk` an den Editor weiter, bevor `end_turn` kommt.
+  Der Turn selbst bleibt blockierend — der Editor sieht aber, dass etwas
+  läuft. Beleg: Test mit echtem Unix-Socket in `acp_tor` (4 ok), Gegenprobe
+  gemessen (Fortschritt nicht weitergereicht → rot).
 
 - **Eigener CI-Job für die langsamen Gegenproben** (01.12.2026). Gemessen
   unter busybox, einzeln: `source` 491 s, `helfer` 369 s, `service` 701 s,

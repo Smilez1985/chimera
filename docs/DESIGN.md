@@ -7751,9 +7751,16 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    rot). `frage` bleibt unverändert (sofortige Quittung, Zug im Hintergrund) —
    die Weboberfläche verlässt sich darauf.
 
-   **Was noch fehlt:** die Anbindung im Gateway (`TorAgent` → Socket) und das
-   Weiterreichen von `session/update` während des Turns. Bis dahin antwortet
-   die Tür am Ende des Turns — ACP-konform, nur ohne Zwischenmeldungen.
+   **Stand 1.12.2026, gebaut:** der `TorAgent` fährt über `sitzung.sock`
+   (`session/new` vergibt einen Namen für die eine Hauptsitzung, `session/prompt`
+   antwortet `end_turn`), und der Dienst schickt während des Turns
+   Zwischenzeilen, die die Tür als `session/update` (`agent_message_chunk`)
+   weitergibt. Getestet mit 4 Unit-Tests und 6 Integrationstests am Binary.
+
+   **Bewusste Grenze:** der Turn bleibt blockierend — die Zwischenmeldungen
+   kommen aus dem Ereignisstrom (Zustand, Antwort), nicht aus einem echten
+   Token-Stream des Modells. Ein Editor sieht also „denkt", aber nicht das
+   Wort-für-Wort-Wachstum der Antwort.
 
    **Stand 01.12.2026:** Der erste Transport ist **stdio** (`chimera-gateway
    --acp-stdio`) — der Standard von ACP und der einzige, der ohne Socket und

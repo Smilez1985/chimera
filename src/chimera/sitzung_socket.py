@@ -394,20 +394,52 @@ class SitzungsServer:
                         wahl2 = {k: str(q.get(k)).strip()
                                  for k in ("anbieter", "modell", "denken")
                                  if str(q.get(k) or "").strip()}
-                        try:
-                            turn = self.session.ask(
-                                text, self._kanal(tuer), str(q.get("ref") or ""),
-                                **wahl2)
+                        # Der Turn laeuft in einem Thread, waehrend dessen
+                        # Ereignisse hier als Zwischenzeilen rausgehen: ACP
+                        # will Fortschritt sehen (session/update), nicht nur
+                        # die Antwort am Ende. Die Endzeile ist wie bei jeder
+                        # anderen Op ein Objekt mit ok/fehler -- der Client
+                        # liest bis dahin.
+                        _q: "queue.Queue[dict | None]" = queue.Queue()
+
+                        def _abo(ev: dict) -> bool:
+                            _q.put(ev)
+                            return True
+
+                        self.session.subscribe(_abo)
+                        _ergebnis: dict = {}
+
+                        def _turn() -> None:
+                            try:
+                                _ergebnis["turn"] = self.session.ask(
+                                    text, self._kanal(tuer), str(q.get("ref") or ""),
+                                    **wahl2)
+                            except Exception as exc:      # noqa: BLE001
+                                _ergebnis["fehler"] = exc
+                            finally:
+                                _q.put(None)
+
+                        threading.Thread(target=_turn, daemon=True,
+                                         name="acp-turn").start()
+                        while True:
+                            _ev = _q.get()
+                            if _ev is None:
+                                break
+                            antwort({"art": "update", "ereignis": _ev})
+                        self.session.unsubscribe(_abo)
+                        if "fehler" in _ergebnis:
+                            exc = _ergebnis["fehler"]
+                            log.exception("acp_prompt scheiterte", exc_info=exc)
+                            antwort({"ok": False,
+                                     "fehler": f"acp_prompt scheiterte: "
+                                               f"{type(exc).__name__}: {exc}"})
+                        else:
+                            turn = _ergebnis["turn"]
                             antwort({"ok": True,
                                      "text": turn.text,
                                      "anbieter": turn.provider,
                                      "modell": turn.model,
                                      "auftraege": turn.tool_calls})
-                        except Exception as exc:          # noqa: BLE001
-                            log.exception("acp_prompt scheiterte")
-                            antwort({"ok": False,
-                                     "fehler": f"acp_prompt scheiterte: "
-                                               f"{type(exc).__name__}: {exc}"})
                     elif op == "frage":
                         tuer = str(q.get("tuer") or "").strip()
                         text = str(q.get("text") or "").strip()
