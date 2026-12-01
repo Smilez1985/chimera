@@ -210,13 +210,15 @@ zram wird nicht angefasst, wenn es läuft.
       Schritt: je Skript die Laufzeit messen, die schnellen in die Auswahl
       nehmen, die langsamen als eigener Job mit eigenem Zeitbudget.
 
-- [ ] **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n, entschieden
-      11.11.): `ip_im_lan` (`web.rs`, heute nur für eingehende Web-Anfragen)
-      auch für ausgehende Verbindungen benutzen; geprüft wird die **aufgelöste**
-      Adresse und **jeder Sprung** (auch nach 3xx). Lokal/LAN ohne Rückfrage,
-      Internet nur für eingetragene Anbieter (5t); eine neue Adresse wird
-      **einmal zurückgefragt** (Web-Oberfläche oder Gespräch), ohne Antwort
-      abgelehnt. Kein Verbindungsaufbau ohne Einordnung.
+- [ ] **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n; entschieden
+      11.11., **Regel geschrieben und Stufen 1–5 gebaut 01.12.**). Erledigt:
+      ein Urteil (`ziel.rs`), eigener DNS-Client (`dns.rs`), Stufe 4 im
+      Abruf-Pfad, Umleitungen ohne stilles Folgen (`suche.rs`), Zielwache vor
+      `git` (`github_git.rs`). **Offen:** (a) die Verbindung an die geprüfte
+      Adresse binden — ureq bietet dafür keinen Resolver-Haken, das Fenster
+      zwischen Prüfung und Verbindung bleibt also; (b) `searxng`-Sprünge gehen
+      noch nicht durch das gemeinsame Urteil; (c) `deepseek`/`quota` sprechen
+      feste Adressen ohne das Urteil an.
 
 ## Phase Review 11.11. — offene Code-Befunde
 

@@ -172,11 +172,60 @@ fn agent() -> ureq::Agent {
 }
 
 /// Text holen, Umleitungen einzeln pruefen, kuerzen.
+/// Ist die Pruefung der aufgeloesten Adresse eingeschaltet?
+///
+/// Vorgabe: **an**. Abgeschaltet wird in `wahl.json` unter `netz.dns_pruefung`
+/// (DESIGN, Regel „Die Tore am Gateway"). Ist der Schalter aus, wird Stufe 4
+/// nicht geprueft -- und das wird **gesagt**, nicht verschwiegen.
+fn dns_pruefung_an(p: &Pfade) -> bool {
+    match crate::daten::wahl_laden(p) {
+        Ok(w) => w["netz"]["dns_pruefung"].as_bool().unwrap_or(true),
+        // Eine unlesbare Datei ist kein Grund, die Pruefung abzuschalten:
+        // im Zweifel gilt die sichere Seite.
+        Err(_) => true,
+    }
+}
+
+/// Stufe 4 fuer diesen Sprung: die **aufgeloeste** Adresse beurteilen.
+///
+/// Wird vor **jedem** Verbindungsaufbau gerufen — auch vor jedem
+/// Umleitungssprung, denn eine Umleitung ist ein Zielwechsel.
+fn aufloesung_beurteilen(p: &Pfade, a: &Adresse) -> Result<(), String> {
+    // **Der ausdrueckliche Eintrag hat Vorrang.** Wer einen Host in der
+    // Positivliste hat, hat ihn benannt -- dann ist seine Adresse dessen
+    // Sache, und Stufe 4 haette nichts zu melden. Ohne diese Zeile wurde ein
+    // freigegebenes 127.0.0.1 abgelehnt (gemessen 01.12.: der Testserver
+    // wartete danach ewig auf eine Verbindung, der Testlauf lief in die
+    // Zeitgrenze).
+    if ausdruecklich_erlaubt(p, &a.host) {
+        return Ok(());
+    }
+    let an = dns_pruefung_an(p);
+    let port = a.port.unwrap_or(if a.schema == "https" { 443 } else { 80 });
+    match crate::ziel::aufloesung_pruefen(&a.host, port, an) {
+        Ok(Some(adressen)) => {
+            // Die Pruefung hat stattgefunden. Was sie NICHT leistet: die
+            // Verbindung an genau diese Adressen zu binden — ureq loest den
+            // Namen beim Verbinden erneut auf (siehe Dateikopf, Grenzen).
+            for ip in adressen {
+                if crate::ziel::eigene_adresse(ip) {
+                    return Err(format!("{} zeigt auf {ip} -- {}", a.host, crate::ziel::EIGENE));
+                }
+            }
+            Ok(())
+        }
+        Ok(None) => Ok(()),      // Schalter aus; der Aufrufer nennt DNS_AUS
+        Err(grund) => Err(grund),
+    }
+}
+
 fn holen(p: &Pfade, jetzt: u64, start: &Adresse) -> Result<Value, String> {
     let agent = agent();
     let mut a = start.clone();
     let mut umleitungen = 0;
     loop {
+        // Stufe 4 vor JEDEM Sprung -- nicht nur vor dem ersten.
+        aufloesung_beurteilen(p, &a)?;
         let mut r = agent
             .get(&a.als_text())
             .header("user-agent", "Mozilla/5.0 (X11; Linux aarch64) Chimera")
@@ -482,5 +531,113 @@ mod tests {
         let a = durchgang(&p, "https://beispiel.invalid/x", jetzt());
         assert_eq!(a["fehler"]["code"], "abruf_gesperrt", "{a}");
         assert!(a["fehler"]["text"].as_str().unwrap().contains("abgelaufen"), "{a}");
+    }
+}
+
+#[cfg(test)]
+mod stufe4_tests {
+    fn jetzt_s() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+
+    use super::*;
+    use crate::ziel;
+    use serde_json::json;
+
+    fn p(name: &str) -> Pfade {
+        let d = std::env::temp_dir().join(format!("chimera-s4-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("config/freigaben")).unwrap();
+        std::fs::create_dir_all(d.join("config/wahl")).unwrap();
+        Pfade::neu(d.join("config"), d.join("state"))
+    }
+
+    fn a(host: &str) -> Adresse {
+        Adresse { schema: "http".into(), host: host.into(), port: Some(80), pfad: "/".into() }
+    }
+
+    /// Ein Name, der auf eine eigene Adresse zeigt, wird abgelehnt -- **vor**
+    /// dem Verbinden. Das ist der Rebinding-Verdacht, den Stufe 4 faengt.
+    #[test]
+    fn name_auf_eigener_adresse_wird_vor_dem_verbinden_abgelehnt() {
+        let _sperre = ziel::TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
+        ziel::ersatz_setzen(Some(vec![(
+            "harmlos.example".into(),
+            Ok(vec![std::net::IpAddr::V4(std::net::Ipv4Addr::new(10, 1, 2, 3))]),
+        )]));
+        let pfad = p("rebinding");
+        let g = aufloesung_beurteilen(&pfad, &a("harmlos.example")).unwrap_err();
+        assert!(g.contains("eigene Adresse"), "{g}");
+        ziel::ersatz_setzen(None);
+    }
+
+    /// Ein oeffentlicher Name kommt durch.
+    #[test]
+    fn oeffentlicher_name_kommt_durch() {
+        let _sperre = ziel::TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
+        ziel::ersatz_setzen(Some(vec![(
+            "echt.example".into(),
+            Ok(vec!["93.184.216.34".parse().unwrap()]),
+        )]));
+        let pfad = p("oeffentlich");
+        assert!(aufloesung_beurteilen(&pfad, &a("echt.example")).is_ok());
+        ziel::ersatz_setzen(None);
+    }
+
+    /// Der Schalter in `wahl.json` schaltet die Pruefung AB -- dann loest
+    /// nichts auf, und der Aufrufer muss das nennen (DNS_AUS).
+    #[test]
+    fn schalter_schaltet_die_pruefung_ab() {
+        let _sperre = ziel::TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
+        ziel::ersatz_setzen(Some(vec![(
+            "harmlos.example".into(),
+            Ok(vec![std::net::IpAddr::V4(std::net::Ipv4Addr::new(10, 1, 2, 3))]),
+        )]));
+        let pfad = p("schalter");
+        crate::daten::wahl_speichern(&pfad, &json!({"netz": {"dns_pruefung": false}})).unwrap();
+        assert!(!dns_pruefung_an(&pfad), "Schalter aus muss gelesen werden");
+        assert!(aufloesung_beurteilen(&pfad, &a("harmlos.example")).is_ok(),
+                "abgeschaltet darf nicht pruefen");
+        // Vorgabe ohne Eintrag ist AN.
+        let pfad2 = p("vorgabe");
+        assert!(dns_pruefung_an(&pfad2), "Vorgabe ist an");
+        ziel::ersatz_setzen(None);
+    }
+
+    /// **Die Verdrahtung**: `holen` muss Stufe 4 benutzen, nicht nur die
+    /// Funktion vorhanden sein. GEMESSEN 01.12.: ueber `durchgang` war der Test
+    /// gruen aus dem FALSCHEN Grund (die Freigabe verweigerte schon vorher) --
+    /// und blieb gruen, als ich den Aufruf entfernte. Deshalb hier direkt an
+    /// `holen`: keine Freigabe im Spiel, nur die Adresspruefung.
+    #[test]
+    fn holen_prueft_die_aufgeloeste_adresse_vor_dem_verbinden() {
+        let _sperre = ziel::TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
+        ziel::ersatz_setzen(Some(vec![(
+            "hinterlist.example".into(),
+            Ok(vec![std::net::IpAddr::V4(std::net::Ipv4Addr::new(192, 168, 7, 7))]),
+        )]));
+        let pfad = p("holenwache");
+        let adr = a("hinterlist.example");
+        let g = holen(&pfad, jetzt_s(), &adr).unwrap_err();
+        assert!(g.contains("eigene Adresse"), "Stufe 4 griff nicht: {g}");
+        ziel::ersatz_setzen(None);
+    }
+
+    /// Ein ausdruecklich freigegebener Host hat Vorrang -- auch wenn er eine
+    /// eigene Adresse ist (lokales SearXNG, Testserver).
+    #[test]
+    fn freigabe_hat_vorrang() {
+        let pfad = p("vorrang");
+        crate::freigaben::setzen(
+            &pfad,
+            "web_abruf",
+            &json!({"modus": "positivliste", "positiv": ["127.0.0.1"]}),
+            jetzt_s(),
+        )
+        .unwrap();
+        assert!(aufloesung_beurteilen(&pfad, &a("127.0.0.1")).is_ok());
     }
 }

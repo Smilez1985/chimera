@@ -34,6 +34,31 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Stufe 4 im echten Pfad: die aufgelöste Adresse wird vor dem Verbinden
+  beurteilt** (01.12.2026, DESIGN-Regel „Die Tore am Gateway"). Bisher prüfte
+  `abruf.rs` nur den **Namen** — ein Name, der auf eine private Adresse zeigt,
+  kam durch. Jetzt wird vor **jedem** Verbindungsaufbau aufgelöst und geprüft,
+  auch vor jedem Umleitungssprung (eine Umleitung ist ein Zielwechsel).
+  Schalter: `wahl.json` → `netz.dns_pruefung`, **Vorgabe an**; ist er aus,
+  liefert die Prüfung „nicht geprüft", und das wird gesagt statt verschwiegen.
+  Ein ausdrücklich freigegebener Host hat Vorrang — sonst wäre ein lokales
+  SearXNG unbenutzbar.
+  **Was das nicht leistet, und warum:** ureq löst beim Verbinden erneut auf;
+  die Verbindung an die geprüfte Adresse zu binden bräuchte einen eigenen
+  Resolver-Haken, den die Bibliothek in dieser Fassung nicht anbietet. Das
+  Zeitfenster dazwischen bleibt und steht im Code.
+  Belege: `cargo test chimera-gateway` 618 ok, davon 5 neue in `stufe4_tests`.
+  **Die Gegenprobe war zuerst wertlos und wurde gemessen:** über `durchgang`
+  blieb der Test grün, als ich den Aufruf aus `holen` entfernte — er war grün
+  aus dem falschen Grund (die Freigabe verweigerte schon vorher). Erst der
+  Test direkt an `holen` wird rot, wenn die Zeile fehlt.
+- **`github_git.rs`: Zielwache vor dem `git`-Start.** Die Adresse wird gebaut
+  (`https://github.com/<owner>/<repo>.git`) — vor dem Start wird geprüft, dass
+  der Host wirklich `github.com` ist. Ein fremder Host, eine Anmeldung in der
+  Adresse oder ein fehlendes Schema bricht ab, statt zu starten. Fest
+  eingebaute Ziele gehen damit durch dasselbe Urteil wie alles andere
+  (4 neue Tests).
+
 - **`dns.rs` — das Gateway löst Namen selbst auf** (01.12.2026, Auftrag smilez:
   *„wenn wir in Chimera Gateway einen Resolver integrieren …"*). Ein kleiner
   DNS-Client ohne Fremdbibliothek: A und AAAA über UDP, CNAME-Ketten werden
