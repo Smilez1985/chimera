@@ -6009,6 +6009,17 @@ manipulierten DNS-Server hilft das hier nicht), kein Cache. Wer DNSSEC will,
 entscheidet damit ueber einen eigenen Resolver — das ist offen und steht in der
 ROADMAP.
 
+**Entschieden am 01.12.2026: eine umleitende Suchquelle wird abgewiesen, nicht
+verfolgt.** Die Quellenliste **ist** die Freigabe; leitet eine Quelle um, ist
+die Konfiguration veraltet. Ihr zu folgen hiesse, ein Ziel zu nehmen, das der
+Nutzer nie benannt hat — und das waere genau der Weg, den diese Regel schliesst.
+Der Fehlertext nennt deshalb beides: dass umgeleitet wurde **und** dass die
+neue Adresse eingetragen gehoert. Ein Nachziehen mit erneuter Pruefung waere
+moeglich (Location lesen, durch alle Stufen, hoechstens zwei Spruenge), loest
+aber ein Problem, das der Nutzer in einer Zeile selbst loest — und kostet eine
+Umbau-Stelle in `holen()`, die heute einen fertigen Aufruf bekommt, keine
+Adresse. **Kein Bedarf, solange die Konfiguration die Wahrheit ist.**
+
 **Der Stand davor, ehrlich gemessen (30.11.2026).** Damit niemand glaubt,
 die Regel sei fertig, nur weil sie dasteht:
 

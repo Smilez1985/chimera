@@ -215,17 +215,36 @@ pub fn fragen(server: SocketAddr, name: &str, typ: u16) -> Result<Antwort, Strin
     let (n, herkunft) = sock
         .recv_from(&mut puffer)
         .map_err(|e| format!("keine Antwort von {server}: {e}"))?;
+    antwort_pruefen(id, server, herkunft, &puffer[..n])?;
+    antwort_lesen(&puffer[..n])
+}
+
+/// Passt die Antwort zu meiner Frage?
+///
+/// Zwei Faelle, die **vor** dem Lesen geprueft werden muessen: eine Antwort
+/// von einer anderen Adresse und eine mit fremder Kennung. Beides ist der
+/// Anfang einer Faelschung -- ohne die Pruefung nimmt der Client die erste
+/// Antwort, die ankommt, und wer zuerst schickt, gewinnt.
+///
+/// GEMESSEN 01.12.: beide Pruefungen entfernt, alle 6 Tests gruen -- sie waren
+/// unbewacht. Jetzt hat dieser Teil eigene Tests, und `fragen` ruft ihn.
+fn antwort_pruefen(
+    id: u16,
+    server: SocketAddr,
+    herkunft: SocketAddr,
+    packet: &[u8],
+) -> Result<(), String> {
     if herkunft.ip() != server.ip() {
         return Err(format!("Antwort von {herkunft}, erwartet war {server}"));
     }
-    if n < 2 {
+    if packet.len() < 2 {
         return Err("Antwort zu kurz".into());
     }
-    let r_id = u16::from_be_bytes([puffer[0], puffer[1]]);
+    let r_id = u16::from_be_bytes([packet[0], packet[1]]);
     if r_id != id {
         return Err("Antwort gehoert zu einer anderen Frage".into());
     }
-    antwort_lesen(&puffer[..n])
+    Ok(())
 }
 
 /// Namen zu Adressen — ueber den angegebenen Server, A und AAAA.
@@ -344,6 +363,30 @@ mod tests {
         let mut p = paket_mit_a("a.b", [1, 1, 1, 1]);
         p[7] = 5;
         assert!(antwort_lesen(&p).is_err());
+    }
+
+    /// Eine Antwort mit fremder Kennung wird abgelehnt -- sie koennte von
+    /// einem anderen Frager sein (oder von jemandem, der raet).
+    #[test]
+    fn fremde_kennung_wird_abgelehnt() {
+        let server: SocketAddr = "127.0.0.1:53".parse().unwrap();
+        let mut p = paket_mit_a("example.com", [1, 2, 3, 4]);
+        p[0] = 0xAB; p[1] = 0xCD;
+        let g = antwort_pruefen(0xABCE, server, server, &p).unwrap_err();
+        assert!(g.contains("anderen Frage"), "{g}");
+    }
+
+    /// Eine Antwort von einer anderen Adresse wird abgelehnt, auch wenn die
+    /// Kennung stimmt: der Absender ist der halbe Beweis.
+    #[test]
+    fn fremde_quelle_wird_abgelehnt() {
+        let server: SocketAddr = "127.0.0.1:53".parse().unwrap();
+        // Andere ADRESSE, nicht nur anderer Port: geprueft wird die IP.
+        let fremd: SocketAddr = "127.0.0.2:53".parse().unwrap();
+        let p = paket_mit_a("example.com", [1, 2, 3, 4]);
+        let g = antwort_pruefen(1, server, fremd, &p).unwrap_err();
+        assert!(g.contains("erwartet war"), "{g}");
+        assert!(antwort_pruefen(1, server, server, &p).is_ok());
     }
 
     #[test]
