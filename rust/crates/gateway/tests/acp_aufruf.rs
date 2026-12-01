@@ -66,7 +66,7 @@ fn mit_eintraegen_geht_die_tuer_auf() {
 /// antworten, `session/new` muss einen benannten Fehler liefern — nicht
 /// schweigen und nicht abstuerzen.
 #[test]
-fn stdio_beantwortet_initialize_und_benennt_den_rest() {
+fn stdio_beantwortet_initialize_und_vergibt_eine_sitzung() {
     use std::io::Write;
     let bin = env!("CARGO_BIN_EXE_chimera-gateway");
     let mut kind = Command::new(bin)
@@ -87,7 +87,11 @@ fn stdio_beantwortet_initialize_und_benennt_den_rest() {
     let zeilen: Vec<&str> = text.lines().collect();
     assert_eq!(zeilen.len(), 2, "erwartet zwei Antworten: {text}");
     assert!(zeilen[0].contains("agentCapabilities"), "{}", zeilen[0]);
-    assert!(zeilen[1].contains("noch nicht angebunden"), "{}", zeilen[1]);
+    // Seit 1.12. vergibt session/new eine Sitzung (Name fuer die eine
+    // Hauptsitzung). Bis dahin antwortete die Tuer hier mit "noch nicht
+    // angebunden" -- der Weg ist jetzt der ueber den vorhandenen Socket.
+    assert!(zeilen[1].contains("\"result\""), "{}", zeilen[1]);
+    assert!(zeilen[1].contains("acp"), "Sitzungsname fehlt: {}", zeilen[1]);
 }
 
 /// **Ohne Positivliste geht sie nicht auf** — Regel 5j, am Binary gemessen.
