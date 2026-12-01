@@ -203,15 +203,24 @@ zram wird nicht angefasst, wenn es läuft.
       ist damit keine Entscheidung mehr, sondern nur der Anlass: Tritt ein
       Bruch auf, wird die Grenze gesetzt und der Fall hier vermerkt.
 
-- [ ] **`counter-check-speicher`: fünf Verfälschungen brechen nichts**
-      (01.12.2026, beim Messen der Laufzeiten gefunden). Der Lauf endet mit
-      rc 1: `zram-ohne-zustand`, `vorher-jedesmal`, `nicht-idempotent`,
-      `fremd-blind` und `rueckbau-ohne-sicherung` ändern eine Stelle, ohne
-      dass der Test rot wird — sie treffen Zweige, die der Test nicht sieht.
-      Zu tun: je Verfälschung prüfen, ob die Zusage im Test fehlt (dann Test
-      ergänzen) oder ob die Verfälschung den falschen Zweig trifft (dann
-      ersetzen). Bis dahin steht die Datei in der Liste als `offen`, nicht als
-      `ci`.
+- [ ] **`counter-check-speicher`: sechs Verfälschungen brechen nichts**
+      (Stand 01.12.2026, einzeln gemessen; die erste Zahl war 5 — der Messlauf
+      war mit `head -8` abgeschnitten, also nicht vollständig gelesen). Der
+      Lauf endet mit rc 1:
+
+      | Verfälschung | Befund |
+      |---|---|
+      | `vorher-jedesmal` | Test blieb grün |
+      | `nicht-idempotent` | Test blieb grün |
+      | `fremd-blind` | rot, aber an der falschen Stelle (`rpi-swap: rc 2` wird nicht benannt) |
+      | `rueckbau-ohne-sicherung` | Test blieb grün |
+      | `trocken-schreibt` | Test blieb grün |
+      | `zram-ohne-zustand` | **entfernt** — sie kann nicht greifen (Begründung im Skript) |
+
+      Je Zeile ist zu entscheiden: fehlt dem Test die Zusage (dann Test
+      ergänzen) oder trifft die Verfälschung den falschen Zweig (dann
+      ersetzen). Bis dahin steht die Datei in `gegenproben-ci.txt` als
+      `offen`, nicht als `ci`.
 
 - [ ] **Sieben Installer-Gegenproben sind zu langsam für jeden Lauf**
       (gemessen 01.12.: `counter-check-source` 122 s, `-helfer` 363 s,
