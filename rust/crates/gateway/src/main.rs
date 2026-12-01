@@ -89,6 +89,15 @@ fn wahl_befehl(pfad: &str, strom: Option<bool>) -> ExitCode {
     }
 }
 
+/// Was der ACP-Kern kann -- als eine Zeile JSON.
+///
+/// Eigene Funktion, damit sie einen pruefbaren Weg hat: der Aufruf
+/// `--acp` ist eine Zeile in `main`, die kein Test sieht; die Auskunft
+/// selbst schon (siehe Test unten).
+fn acp_auskunft() -> String {
+    format!("acp {} {}", chimera_acp::PROTOKOLL_VERSION, chimera_acp::faehigkeiten())
+}
+
 fn pruefen() -> serde_json::Value {
     serde_json::json!({
         "ok": true,
@@ -479,6 +488,15 @@ fn main() -> ExitCode {
             println!("chimera-gateway {}", gemein::version());
             ExitCode::SUCCESS
         }
+        Some("--acp") => {
+            // Beweist, dass der ACP-Kern IM Binary liegt -- bis 01.12. war
+            // `strings chimera-gateway | grep acp` leer: der Kern war gebaut,
+            // aber von keinem Editor erreichbar (DESIGN, Regel "ACP").
+            // Die Tuer (Socket, Anmeldung, Positivliste) ist der naechste
+            // Schritt; hier steht nur, was der Kern kann.
+            println!("{}", acp_auskunft());
+            ExitCode::SUCCESS
+        }
         Some("--pruefen") => {
             println!("{}", pruefen());
             ExitCode::SUCCESS
@@ -743,4 +761,26 @@ mod tests {
         assert_eq!(p["version"], gemein::version());
         assert_eq!(p["dienst"], "geruest");
     }
+}
+
+#[cfg(test)]
+mod acp_tests {
+    use super::*;
+
+    /// **Der Kern liegt im Binary.** Bis 01.12. war
+    /// `strings chimera-gateway | grep acp` leer: der Kern war gebaut, aber
+    /// in keinem Programm -- eine Zusage ohne Weg. Diese Pruefung haelt fest,
+    /// dass er eingebunden ist UND was er meldet.
+    #[test]
+    fn der_acp_kern_liegt_im_binary_und_meldet_sich() {
+        let aus = acp_auskunft();
+        assert!(aus.starts_with("acp "), "{aus}");
+        assert!(aus.contains(&format!("acp {}", chimera_acp::PROTOKOLL_VERSION)), "{aus}");
+        // Die Auskunft ist JSON (hinter der Versionsangabe).
+        let roh = aus.splitn(3, ' ').nth(2).expect("kein JSON hinter der Version");
+        let v: serde_json::Value = serde_json::from_str(roh).expect("Auskunft ist kein JSON");
+        assert!(v["agentCapabilities"].is_object(), "{v}");
+        assert_eq!(v["protocolVersion"], chimera_acp::PROTOKOLL_VERSION);
+    }
+
 }

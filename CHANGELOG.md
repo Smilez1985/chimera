@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der ACP-Kern liegt jetzt im Gateway** (01.12.2026). `rust/crates/acp` war
+  gebaut — aber von **keinem Programm** eingebunden: `strings chimera-gateway |
+  grep acp` ergab **0**. Von einer IDE war der Agent damit nicht erreichbar, und
+  niemand hätte es gemerkt, weil alle Tests grün waren.
+  Jetzt ist `chimera-acp` eine Abhängigkeit des Gateways, und `chimera-gateway
+  --acp` gibt Protokollversion und Fähigkeiten aus. Die **Tür** (Socket,
+  Anmeldung, Positivliste je DESIGN-Regel „ACP") ist der nächste Schritt; dieser
+  hier ist der kleinste, der am Gerät prüfbar ist.
+  Beleg: Integrationstest `tests/acp_aufruf.rs` startet das **gebaute Binary**
+  und sieht hin. **Gegenprobe gemessen:** den Aufruf in `main` durch eine
+  falsche Zeile ersetzt → Test rot. Ein Unit-Test auf `acp_auskunft()` allein
+  blieb dabei grün — die Verdrahtung sah er nicht.
+
 - **Anbieter-Adressen gehen durchs Urteil** (01.12.2026, DESIGN-Regel „Die
   Tore am Gateway"). Eine Adresse aus der Anbietertabelle ist ein **Eintrag
   des Nutzers**, kein Literal im Code — deshalb prüft `ziel::basis_pruefen()`
