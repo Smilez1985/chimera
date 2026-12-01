@@ -313,3 +313,72 @@ mod tests {
         assert!(r.is_none(), "aus darf nichts aufloesen");
     }
 }
+
+#[cfg(test)]
+mod resolver_naht_tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::UdpSocket;
+
+    /// Ein winziger DNS-Server: liest eine Frage und antwortet mit **einer**
+    /// A-Adresse. Genau so viel, wie die Naht braucht.
+    fn dns_attrappe(ip: [u8; 4]) -> (String, std::thread::JoinHandle<usize>) {
+        let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+        s.set_read_timeout(Some(std::time::Duration::from_secs(3))).unwrap();
+        let adresse = s.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            // Das Gateway fragt A **und** AAAA -- der Server muss beide
+            // beantworten, sonst wartet die zweite Frage in die Frist.
+            let mut beantwortet = 0;
+            let t0 = std::time::Instant::now();
+            while t0.elapsed() < std::time::Duration::from_secs(3) {
+                let mut puf = [0u8; 512];
+                let (n, von) = match s.recv_from(&mut puf) {
+                    Ok(v) => v,
+                    Err(_) => break,
+                };
+                let frage = &puf[..n];
+                let typ = u16::from_be_bytes([frage[n - 4], frage[n - 3]]);
+                let mut a = Vec::new();
+                a.extend_from_slice(&frage[0..2]);          // ID wie gefragt
+                a.extend_from_slice(&0x8180u16.to_be_bytes()); // Antwort, RD+RA, NOERROR
+                a.extend_from_slice(&1u16.to_be_bytes());   // QD
+                a.extend_from_slice(&u16::from(typ == 1).to_be_bytes()); // AN: 1 nur bei A
+                a.extend_from_slice(&0u16.to_be_bytes());   // NS
+                a.extend_from_slice(&0u16.to_be_bytes());   // AR
+                a.extend_from_slice(&frage[12..]);          // die Frage woertlich
+                if typ == 1 {
+                    a.extend_from_slice(&[0xc0, 12]);       // Zeiger auf den Namen
+                    a.extend_from_slice(&1u16.to_be_bytes()); // Typ A
+                    a.extend_from_slice(&1u16.to_be_bytes()); // Klasse IN
+                    a.extend_from_slice(&60u32.to_be_bytes()); // TTL
+                    a.extend_from_slice(&4u16.to_be_bytes()); // RDLAENGE
+                    a.extend_from_slice(&ip);
+                }
+                let _ = s.send_to(&a, von);
+                beantwortet += 1;
+            }
+            beantwortet
+        });
+        (adresse.to_string(), h)
+    }
+
+    /// **Die Naht**: fragt das Gateway einen eingerichteten Server
+    /// (`CHIMERA_DNS_SERVER`), wenn einer da ist? GEMESSEN 01.12.: ohne
+    /// diesen Test blieben alle 621 Tests gruen, als ich den Zweig aus
+    /// `aufloesen` entfernte -- "das Gateway loest selbst auf" war unbewacht.
+    #[test]
+    fn ein_eingerichteter_server_wird_gefragt() {
+        let _sperre = TESTSPERRE.lock().unwrap_or_else(|e| e.into_inner());
+        ersatz_setzen(None);
+        std::env::remove_var("CHIMERA_DNS_SERVER");
+        let (server, h) = dns_attrappe([93, 184, 216, 34]);
+        std::env::set_var("CHIMERA_DNS_SERVER", &server);
+        let adressen = aufloesen("naht.example", 80).unwrap();
+        let angefragt = h.join().unwrap();
+        std::env::remove_var("CHIMERA_DNS_SERVER");
+        assert!(angefragt >= 1, "der eingerichtete Server wurde nicht gefragt");
+        assert!(adressen.contains(&"93.184.216.34".parse::<IpAddr>().unwrap()),
+                "{adressen:?}");
+    }
+}
