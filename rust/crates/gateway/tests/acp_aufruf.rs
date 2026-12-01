@@ -29,3 +29,35 @@ fn version_und_pruefen_bleiben_erhalten() {
         assert!(text.contains(muss), "{arg} lieferte: {text:?}");
     }
 }
+
+/// **Regel 5j am Binary gemessen:** ohne Positivliste geht die Tür nicht auf.
+/// Kein Vorgabewert, kein „offen, wenn leer" — hinter der Tür steht ein Agent
+/// mit Dateizugriff und Shell-Werkzeug.
+#[test]
+fn ohne_positivliste_bleibt_die_tuer_zu() {
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    for wert in ["", "   ", " , , "] {
+        let aus = Command::new(bin)
+            .arg("--acp-tor")
+            .env("CHIMERA_ACP_ERLAUBT", wert)
+            .output()
+            .expect("Binary nicht startbar");
+        let text = String::from_utf8_lossy(&aus.stdout).to_string();
+        assert!(text.contains("bleibt zu"), "bei {wert:?} stand: {text:?}");
+    }
+}
+
+/// Mit Einträgen geht sie auf — und die Zahl wird genannt, nicht der Inhalt.
+#[test]
+fn mit_eintraegen_geht_die_tuer_auf() {
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    let aus = Command::new(bin)
+        .arg("--acp-tor")
+        .env("CHIMERA_ACP_ERLAUBT", "zed, jetbrains")
+        .output()
+        .expect("Binary nicht startbar");
+    let text = String::from_utf8_lossy(&aus.stdout).to_string();
+    assert!(text.contains("offen fuer 2"), "{text:?}");
+    // Der Inhalt gehoert nicht nach draussen -- nur die Zahl.
+    assert!(!text.contains("zed"), "Eintrag verraten: {text:?}");
+}
