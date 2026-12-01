@@ -157,6 +157,21 @@ case "$_hi_rc" in
 	2) err "$BIN ist kein lesbares Little-Endian-ELF -- nicht ablegbar."; exit 1 ;;
 esac
 
+# Alter pruefen: ein Binary, das aelter ist als der letzte Commit im rust/-Baum,
+# kann den beschriebenen Stand nicht enthalten. Am 01.12.2026 ist genau das
+# passiert: ein zwei Stunden altes Binary wurde abgelegt und bekam den neuen
+# Commit-Stand zugeschrieben -- die Anzeige stimmte, der Inhalt nicht.
+if [ -n "$COMMIT" ] && [ -d "$REPO/.git" ]; then
+	# Ohne `--`: sonst gilt $COMMIT als PFAD, nicht als Commit.
+	_seit="$(git -C "$REPO" log -1 --format=%ct "$COMMIT" 2>/dev/null || echo 0)"
+	_bin_zeit="$(stat -c %Y "$BIN" 2>/dev/null || echo 0)"
+	if [ "${_seit:-0}" -gt 0 ] && [ "${_bin_zeit:-0}" -gt 0 ] && [ "$_bin_zeit" -lt "$_seit" ]; then
+		err "Das Binary ist AELTER als der Commit $COMMIT (Binary $(date -d "@$_bin_zeit" +%H:%M), Commit $(date -d "@$_seit" +%H:%M))."
+		err "  Es kann den Stand nicht enthalten. Erst bauen (mit dem richtigen --target), dann ablegen."
+		exit 1
+	fi
+fi
+
 # Laufprobe: ein Binary, das nie gestartet wurde, ist eine Behauptung (Regel 14).
 if [ "$PROBE" = 1 ]; then	chmod 755 "$BIN" 2>/dev/null || true
 	_ist="$("$BIN" --version 2>/dev/null || true)"
