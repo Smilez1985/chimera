@@ -1116,7 +1116,7 @@ mod tests {
             assert!(ziel_gesperrt(&ip(s), &eigene), "{s} muss gesperrt sein");
         }
         // Erlaubt: fremde Adressen, auch im eigenen Netz.
-        for s in ["192.168.178.100", "10.0.0.5", "203.0.113.5", "2001:db8::99"] {
+        for s in ["192.168.77.10", "10.0.0.5", "203.0.113.5", "2001:db8::99"] {
             assert!(!ziel_gesperrt(&ip(s), &eigene), "{s} darf erlaubt sein");
         }
         // Eine leere Liste sperrt Loopback trotzdem — die Regel hängt nicht

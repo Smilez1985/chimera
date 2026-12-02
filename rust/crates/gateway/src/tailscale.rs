@@ -415,14 +415,14 @@ mod tests {
         let d = ordner("lesen");
         let pfad = d.join("s.sock");
         let l = lauscher(&d);
-        let json = r#"{"BackendState":"Running","Self":{"HostName":"pi","TailscaleIPs":["100.64.0.7"]},
+        let json = r#"{"BackendState":"Running","Self":{"HostName":"pi","TailscaleIPs":["100.64.0.42"]},
                        "Peer":{"a":{"Online":true},"b":{"Online":false}}}"#;
         let h = attrappe(l, antwort(json, false));
         let z = holen(pfad.to_str().unwrap()).unwrap();
         h.join().unwrap();
         assert_eq!(z.backend, "Running");
         assert_eq!(z.hostname, "pi");
-        assert_eq!(z.adressen, vec!["100.64.0.7".to_string()]);
+        assert_eq!(z.adressen, vec!["100.64.0.42".to_string()]);
         assert_eq!((z.peers_online, z.peers_gesamt), (1, 2));
         // Kein ganzes Abbild: was nicht gebraucht wird, steht nicht drin.
         assert!(!format!("{z:?}").contains("Peer"));
@@ -451,15 +451,15 @@ mod tests {
         let d = ordner("zeile");
         let pfad = d.join("s.sock");
         let l = lauscher(&d);
-        let json = r#"{"BackendState":"Running","Self":{"HostName":"pi","TailscaleIPs":["100.64.0.7"]},"Peer":{}}"#;
+        let json = r#"{"BackendState":"Running","Self":{"HostName":"pi","TailscaleIPs":["100.64.0.42"]},"Peer":{}}"#;
         let h = attrappe(l, antwort(json, false));
         let z = zeile(pfad.to_str().unwrap());
         h.join().unwrap();
         assert_eq!(z.stufe, Stufe::Ok);
-        // Klartext seit 30.11.: "Tailnet an (Knoten pi) 100.64.0.7"
+        // Klartext seit 30.11.: "Tailnet an (Knoten pi) 100.64.0.42"
         assert!(z.text.contains("Tailnet an"), "{}", z.text);
         assert!(z.text.contains("Knoten pi"), "{}", z.text);
-        assert!(z.text.contains("100.64.0.7"), "{}", z.text);
+        assert!(z.text.contains("100.64.0.42"), "{}", z.text);
         // Ohne Peers keine Peer-Zahl, und im Zustand "Stopped" erst recht nicht.
         assert!(!z.text.contains("Peers online"), "{}", z.text);
         let _ = std::fs::remove_dir_all(&d);
@@ -473,12 +473,12 @@ mod tests {
         let d = ordner("auszeile");
         let pfad = d.join("s.sock");
         let l = lauscher(&d);
-        let json = r#"{"BackendState":"Stopped","Self":{"HostName":"chimera-pi","TailscaleIPs":["100.64.0.5"]},"Peer":{"a":{"Online":true}}}"#;
+        let json = r#"{"BackendState":"Stopped","Self":{"HostName":"knoten-a","TailscaleIPs":["100.64.0.42"]},"Peer":{"a":{"Online":true}}}"#;
         let h = attrappe(l, antwort(json, false));
         let z = zeile(pfad.to_str().unwrap());
         h.join().unwrap();
         assert!(z.text.starts_with("Tailnet aus"), "{}", z.text);
-        assert!(z.text.contains("Knoten chimera-pi"), "{}", z.text);
+        assert!(z.text.contains("Knoten knoten-a"), "{}", z.text);
         assert!(!z.text.contains("Peers online"), "Peerzahl trotz aus: {}", z.text);
         let _ = std::fs::remove_dir_all(&d);
     }

@@ -292,6 +292,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Echte Netzdaten aus Tests und Doku entfernt** (02.12.2026): In
+  `ssh.rs`, `ziel.rs` und `tailscale.rs` standen Testadressen aus dem
+  Betreibernetz (`192.168.178.x`) sowie eine gültige Gerätezuordnung
+  (`chimera-pi` = Adresse aus `100.64.0.0/10`) — auch im `CHANGELOG`. Kein
+  Secret, aber Netztopologie: sie verrät Aufbau und Gerätenamen des
+  Betreibers. Jetzt neutrale Werte, die die Testaussage erhalten:
+  `192.168.77.x` (weiter ein privates Netz, aber nicht seins) und
+  `100.64.0.42` (weiter CGNAT, aber kein Gerät). **Die Aussagen selbst sind
+  unverändert** — geprüft, weil die Gegenprobe weiter greift: mit entfernter
+  Bereichsprüfung (`is_private()`) wird `eigene_bereiche_werden_erkannt` rot.
+  Belegt: 630 + 6 Unit-Tests grün.
 - **SSH auf das eigene Gerät ist gesperrt (SSRF / Loopback-Bypass)**
   (Security-Befund 15.11.2026): Wer die eigene Adresse eintrug und freigab,
   ließ den Agenten per SSH auf sich selbst zugreifen; die Shell des lokalen
@@ -1185,7 +1196,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 - **Tailnet auf dem Pi: eingerichtet, gelesen und geschaltet** (13.11.,
   chimera-pi, Stand `00ca63e`): `tailscaled` 1.104.7 aus dem Tailscale-Repo
   installiert, Anmeldung am Headscale mit einem Preauth-Key über stdin (nie in
-  der Prozessliste, danach gelöscht). Der Pi ist **`chimera-pi` = 100.64.0.5**.
+  der Prozessliste, danach gelöscht). Der Pi ist **`chimera-pi`** (Adresse hier bewusst nicht genannt).
   Gemessen am laufenden Gateway: `{"op":"tailscale"}` → `Running`, 4 Peers,
   1 online; mit befristeter Freigabe `{"op":"tailscale_steuern","aktion":"aus"}`
   → „Tailnet ausgeschaltet", Zustand danach `Stopped`; `"an"` → wieder
