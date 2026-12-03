@@ -58,6 +58,9 @@ STANDARD_FILLER_MIN = 5
 STANDARD_FILLER_MAX = 15
 #: Sperre je Ausdruck in Minuten (Vorgabe wie in `ambiente.py`).
 STANDARD_FILLER_SPERRE = 20
+
+#: Standzeit eines Fillers ohne eigene Laenge (wie `ambiente.FILLER_SEKUNDEN`).
+STANDARD_FILLER_SEKUNDEN = 20
 FILLER_MIN_GRENZE = 1
 FILLER_MAX_GRENZE = 120
 
@@ -73,7 +76,7 @@ FELDER = ("frisur", "farbe", "kontrast", "helligkeit_tag",
           "filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
           # Sperre je Ausdruck (03.12.2026): wie lange derselbe Filler
           # fruehestens wieder kommen darf.
-          "filler_sperre_minuten")
+          "filler_sperre_minuten", "filler_sekunden")
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _UHRZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -164,6 +167,19 @@ def schalter_pruefen(wert) -> bool | None:
         if text in ("aus", "nein", "false", "0"):
             return False
     return None
+
+
+def sekunden_pruefen(wert) -> int | None:
+    """Standzeit eines Fillers: 1 bis 120 Sekunden.
+
+    Untergrenze 1, nicht 0: ein Filler mit 0 s waere keiner -- er wuerde im
+    naechsten Takt sofort ersetzt, und die Anzeige flackerte.
+    """
+    try:
+        n = int(float(wert))
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= 120 else None
 
 
 def frisur_pruefen(wert) -> str | None:
@@ -272,6 +288,9 @@ class Avatar:
             "filler_sperre_minuten": (
                 minuten_pruefen(v.get("filler_sperre_minuten"))
                 or STANDARD_FILLER_SPERRE),
+            "filler_sekunden": (
+                sekunden_pruefen(v.get("filler_sekunden"))
+                or STANDARD_FILLER_SEKUNDEN),
         }
 
     def laden(self) -> dict:
@@ -330,7 +349,7 @@ class Avatar:
         if feld == "nacht_dimmen":
             return schalter_pruefen(wert)
         if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
-                    "filler_sperre_minuten"):
+                    "filler_sperre_minuten", "filler_sekunden"):
             return minuten_pruefen(wert)
         return None
 
@@ -421,6 +440,10 @@ class Avatar:
         lo = int(self._werte.get("filler_ruhe_min_minuten") or STANDARD_FILLER_MIN)
         hi = int(self._werte.get("filler_ruhe_max_minuten") or STANDARD_FILLER_MAX)
         return (min(lo, hi), max(lo, hi))
+
+    def get_filler_sekunden(self) -> int:
+        """Standzeit eines Fillers ohne eigene Laenge, in Sekunden."""
+        return int(self._werte.get("filler_sekunden") or STANDARD_FILLER_SEKUNDEN)
 
     def get_filler_sperre(self) -> int:
         """Sperre je Ausdruck in Minuten (03.12.2026).
@@ -550,6 +573,11 @@ class Avatar:
             "filler_ruhe_min_minuten": self.get_filler_ruhe()[0],
             "filler_ruhe_max_minuten": self.get_filler_ruhe()[1],
             "filler_ruhe_grenze": [FILLER_MIN_GRENZE, FILLER_MAX_GRENZE],
+            # Sperre je Ausdruck und Standzeit ohne eigene Laenge
+            # (03.12.2026): beides waren Konstanten in agent/ambiente.py und
+            # agent/face.py.
+            "filler_sperre_minuten": self.get_filler_sperre(),
+            "filler_sekunden": self.get_filler_sekunden(),
             "pfad": str(self.pfad),
             "hinweise": list(self._hinweise),
         }

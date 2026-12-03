@@ -106,6 +106,8 @@ class ChimeraEinstellungen extends HTMLElement {
         <input type="number" id="filler_max" min="1" max="120" step="1" value="15">
         <label for="filler_sperre">Sperre je Ausdruck (Minuten)</label>
         <input type="number" id="filler_sperre" min="1" max="600" step="1" value="20">
+        <label for="filler_sekunden">Standzeit ohne eigene Länge (Sekunden)</label>
+        <input type="number" id="filler_sekunden" min="1" max="120" step="1" value="20">
         <button class="knopf" id="filler_setzen">Ruhezeit setzen</button>
         <p class="klein" id="filler_grenze"></p>
       </div>
@@ -398,6 +400,10 @@ class ChimeraEinstellungen extends HTMLElement {
     if (sp && typeof w.filler_sperre_minuten === "number") {
       sp.value = String(w.filler_sperre_minuten);
     }
+    const sek = this.$("filler_sekunden");
+    if (sek && typeof w.filler_sekunden === "number") {
+      sek.value = String(w.filler_sekunden);
+    }
     const ziel = this.$("filler_grenze");
     if (ziel) ziel.textContent = `erlaubt: ${g[0]} bis ${g[1]} Minuten`;
   }
@@ -419,6 +425,10 @@ class ChimeraEinstellungen extends HTMLElement {
     const sp = this.$("filler_sperre");
     if (sp && isFinite(Number(sp.value))) {
       await this.setzenDisplay("filler_sperre_minuten", Number(sp.value));
+    }
+    const sek = this.$("filler_sekunden");
+    if (sek && isFinite(Number(sek.value))) {
+      await this.setzenDisplay("filler_sekunden", Number(sek.value));
     }
     this._melden(`Ruhezeit: ${erst[0]} bis ${erst[1]} Minuten`, "gut");
   }
