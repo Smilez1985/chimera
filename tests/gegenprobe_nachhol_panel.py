@@ -55,10 +55,13 @@ MUTATIONEN = [
      NACHHOL,
      "            if self._licht is not None:\n                echt.backlight(self._licht)",
      "            if False:\n                echt.backlight(self._licht)"),
+    # Seit 03.12.2026 ist `bereit` eine Property (Panel/NullPanel) statt eines
+    # Attributs -- der alte Anker "    bereit = False" fand nichts mehr und die
+    # Gegenprobe lief ins Leere. Die CI hat es gefunden (47219535860).
     ("nullpanel-bereit",
      BASIS,
-     "    bereit = False\n",
-     "    bereit = True\n"),
+     "    def bereit(self) -> bool:\n        return False",
+     "    def bereit(self) -> bool:\n        return True"),
     ("hinweis-bleibt-stehen",
      NACHHOL,
      '        self._echt = echt\n        self.hinweis = ""',
