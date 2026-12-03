@@ -292,6 +292,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 22 → 17 Paare, und ein Fehler in der CI behoben** (03.12.2026).
+  `displays/base.py`: `Panel` führte `bild_bytes` und `bereit` als
+  **Attribute**, die Unterklassen (`nachhol`, `whisplay/panel`, `NullPanel`)
+  als **Properties** — ty meldete „Read-only attribute overrides a writable
+  attribute", und zwar zu Recht, auch wenn niemand schreibt. Jetzt beides als
+  Property. `mood/blend.py` und `mood/validate.py`: `tuple(generator)` ist
+  für ty `tuple[int, ...]`; der dort stehende `# type: ignore[return-value]`
+  ist ein **mypy**-Kommentar, ty liest ihn nicht — deshalb blieb der Befund
+  stehen, obwohl er „behoben" aussah. Jetzt fest ausgepackt.
+  **Der CI-Fehler:** `Registry.call` liest `self.pause`, und die Attrappe
+  `Reg(Registry)` in `test_denktext_rueckweg.py` überschrieb `__init__`
+  **ohne** `super().__init__()` → `AttributeError: 'Reg' object has no
+  attribute 'pause'`. Behoben an beiden Enden: `pause` ist jetzt zusätzlich
+  **Klassenstandard** (trägt auch bei vergessenem `super()`), und die
+  Attrappe ruft `super().__init__()`.
+  Belege: test_displays 46, test_mood 78, test_denktext_rueckweg 8,
+  test_kostenpause 61, test_provider 44, test_gateway_provider 60,
+  test_verdichten 46, test_agent 215.
 - **ty: 28 → 22 Datei-Regel-Paare** (03.12.2026). `agent/loop.py` prüfte
   `hasattr(self.history, "zeilenbereich")` — dynamisch, für ty unbeweisbar.
   Jetzt `isinstance(hist, Verlauf)`, und der Typ steht als Union

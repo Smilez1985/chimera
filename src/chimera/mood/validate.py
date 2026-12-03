@@ -98,7 +98,9 @@ def _as_color(value) -> tuple[int, int, int] | None:
         s = value.strip().lstrip("#")
         if len(s) == 6:
             try:
-                return tuple(int(s[i : i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+                # Fest auspacken: tuple(generator) ist fuer ty
+                # tuple[int, ...], nicht tuple[int, int, int].
+                return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
             except ValueError:
                 return None
         return None
@@ -112,7 +114,7 @@ def _as_color(value) -> tuple[int, int, int] | None:
             if n is None:
                 return None
             out.append(max(0, min(255, int(round(n)))))
-        return tuple(out)  # type: ignore[return-value]
+        return (out[0], out[1], out[2])
     return None
 
 

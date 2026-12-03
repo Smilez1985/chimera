@@ -88,6 +88,12 @@ class NoProvider(LLMError):
 class Registry:
     """Hält Anbieter und Aufgabenzuordnung."""
 
+    #: Klassenstandard **und** Instanzfeld. Grund: Eine Unterklasse, die
+    #: `__init__` ueberschreibt und `super().__init__()` nicht ruft, haette das
+    #: Attribut sonst nicht -- genau das liess am 03.12. einen Test mit
+    #: `AttributeError: 'Reg' object has no attribute 'pause'` stehen.
+    pause: "Kostenpause | None" = None
+
     def __init__(self) -> None:
         self._conns: dict[str, Connector] = {}
         self._tasks: dict[str, Group] = {}

@@ -7,13 +7,8 @@ src/chimera/bot/telegram.py|invalid-assignment
 src/chimera/bot/telegram.py|missing-union-attribute
 src/chimera/bot/telegram.py|not-callable
 src/chimera/display/feld.py|invalid-explicit-return
-src/chimera/displays/base.py|incompatible-property-override
 src/chimera/displays/mikro.py|invalid-argument-type
-src/chimera/displays/nachhol.py|incompatible-property-override
-src/chimera/displays/whisplay/panel.py|incompatible-property-override
-src/chimera/mood/blend.py|invalid-explicit-return
 src/chimera/mood/validate.py|invalid-assignment
-src/chimera/mood/validate.py|invalid-explicit-return
 src/chimera/provider/base.py|invalid-assignment
 src/chimera/render/avatar.py|invalid-assignment
 src/chimera/render/avatar.py|missing-attribute
