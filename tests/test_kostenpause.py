@@ -131,6 +131,40 @@ check("ungueltige Uhrzeit -> Vorgabe", k.von, "01:45")
 check("ungueltige Tage -> Vorgabe", k.tage, (1, 2, 3, 4, 5))
 check("drei Hinweise", len(k.hinweise), 3)
 
+print("== Schreiben: streng, atomar, neu gelesen ==")
+schreib = tmp / "schreib.json"
+k = Kostenpause(schreib)
+ok_, meldung = k.setzen("aktiv", False)
+check("aus schalten erlaubt", ok_, True)
+check("Datei angelegt", schreib.is_file(), True)
+check("nach dem Schreiben aus", k.aktiv, False)
+k2 = Kostenpause(schreib)
+check("frisch gelesen: aus bleibt aus", k2.aktiv, False)
+
+ok_, meldung = k.setzen("von", "23:00")
+check("Uhrzeit setzen", ok_, True)
+check("Uhrzeit steht", k.von, "23:00")
+
+ok_, meldung = k.setzen("von", "25:99")
+check("ungueltige Uhrzeit abgelehnt", ok_, False)
+check("Grund genannt", "keine Uhrzeit" in meldung, True)
+check("Wert unveraendert", k.von, "23:00")
+
+ok_, meldung = k.setzen("bis", "23:00")
+check("gleiche Zeiten abgelehnt", ok_, False)
+check("Grund: kein Fenster", "kein Fenster" in meldung, True)
+
+ok_, meldung = k.setzen("quatsch", 1)
+check("unbekanntes Feld abgelehnt", ok_, False)
+
+ok_, meldung = k.setzen("tage", [6, 7])
+check("Tage setzen", ok_, True)
+check("Tage stehen", k.tage, (6, 7))
+
+ok_, meldung = k.setzen("aktiv", "ja")
+check("Text ist kein Schalter", ok_, False)
+check("aktiv unveraendert", k.aktiv, False)
+
 print("== Registry: die Sperre wirkt ==")
 
 

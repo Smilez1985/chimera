@@ -1077,12 +1077,17 @@ fn einstellungen_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
 /// Rechte, ohne ein Verzeichnis anzulegen).
 fn einstellungen_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
     let post = a.methode == "POST";
-    let nur_post = match was {
-        "stand" => false,
-        "display" | "audio" | "passwort" => true,
+    // Je Endpunkt die erlaubten Methoden. "kostenpause" kann beides: lesen
+    // (GET, fuer die Anzeige) und schalten (POST). Vorher war es ein
+    // Wahrheitswert "nur POST" -- der haette hier zwei Faelle nicht
+    // ausdruecken koennen.
+    let erlaubt: &[&str] = match was {
+        "stand" => &["GET"],
+        "display" | "audio" | "passwort" => &["POST"],
+        "kostenpause" => &["GET", "POST"],
         _ => return fehler(404, "nicht gefunden"),
     };
-    if post != nur_post {
+    if !erlaubt.contains(&a.methode) {
         return fehler(405, "Methode nicht erlaubt");
     }
     if post {
@@ -1165,6 +1170,45 @@ fn einstellungen_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> An
                 })),
                 Ok(r) => fehler(400, r["fehler"].as_str().unwrap_or("abgelehnt")),
                 Err(e) => fehler(502, &format!("Dienst nicht erreichbar: {e}")),
+            }
+        }
+        "kostenpause" => {
+            if !post {
+                match sitzung::anfragen(&z.sitzung_socket,
+                                        &json!({"op": "kostenpause_lesen"})) {
+                    Ok(r) if r["ok"] == true => json_antwort(200, json!({
+                        "ok": true,
+                        "kostenpause": r["kostenpause"],
+                    })),
+                    Ok(r) => fehler(503, r["fehler"].as_str()
+                        .unwrap_or("Kostenpause nicht eingerichtet")),
+                    Err(e) => fehler(502, &format!("Dienst nicht erreichbar: {e}")),
+                }
+            } else {
+                let v: Value = match serde_json::from_slice(a.body) {
+                    Ok(v @ Value::Object(_)) => v,
+                    _ => return fehler(400, "kein JSON-Objekt"),
+                };
+                let feld = match v["feld"].as_str().map(str::trim) {
+                    Some(f) if !f.is_empty() => f.to_string(),
+                    _ => return fehler(400, "Feld \"feld\" fehlt"),
+                };
+                let wert = match v.get("wert") {
+                    Some(w) if w.is_string() || w.is_number() || w.is_boolean() => w.clone(),
+                    _ => return fehler(400, "Feld \"wert\" fehlt (Text, Zahl oder Wahrheitswert)"),
+                };
+                // Geprueft wird beim Dienst (dort steht die Ablage); das
+                // Gateway reicht durch und macht aus einer Ablehnung ein 400.
+                match sitzung::anfragen(&z.sitzung_socket,
+                                        &json!({"op": "kostenpause_setzen", "feld": feld, "wert": wert})) {
+                    Ok(r) if r["ok"] == true => json_antwort(200, json!({
+                        "ok": true,
+                        "meldung": r["meldung"],
+                        "kostenpause": r["kostenpause"],
+                    })),
+                    Ok(r) => fehler(400, r["meldung"].as_str().unwrap_or("abgelehnt")),
+                    Err(e) => fehler(502, &format!("Dienst nicht erreichbar: {e}")),
+                }
             }
         }
         "passwort" => passwort_aendern(z, a),

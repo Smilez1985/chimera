@@ -11,10 +11,6 @@ Stand: 2026-11-10. Pre-Alpha.
 
 ## Offen aus dem 03.12.2026
 
-- **Kostenpause auf der Einstellungsseite** (DESIGN, Etappe 2). Heute ist
-  der Schalter nur die Datei `config/kostenpause.json`; er muss als Schalter
-  samt Zeiten im Reiter Einstellungen stehen (JS + Op im Gateway). Bis dahin
-  ist er wirksam, aber nicht bedienbar.
 - **Zwei Orte für denselben Wert.** Die Zeiten (01:45–11:00, Mo–Fr) stehen
   in der Wächter-Konfiguration der Handys und in Chimeras Ablage. Gemeinsam
   ist die Vereinbarung, nicht die Datei — und niemand prüft, ob sie

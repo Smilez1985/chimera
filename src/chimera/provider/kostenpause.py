@@ -169,6 +169,82 @@ class Kostenpause:
         self._werte = werte
         return werte
 
+    # --- Schreiben -----------------------------------------------------
+
+    #: Was ein Aufrufer setzen darf. ``tage`` nimmt eine Liste oder "1,2,3".
+    SETZBAR = ("aktiv", "von", "bis", "tage")
+
+    def setzen(self, feld: str, wert) -> tuple[bool, str]:
+        """Ein Feld setzen. Rückgabe: ``(ok, Meldung)``.
+
+        Streng: ein ungültiger Wert ändert **nichts** und nennt den Grund.
+        Ein stiller Rückfall auf die Vorgabe wäre die Fehlerklasse „es hat
+        ja funktioniert" — der Nutzer glaubte dann, sein Wert gelte.
+        """
+        feld = str(feld or "").strip()
+        if feld not in self.SETZBAR:
+            return False, f"unbekanntes Feld {feld!r} — erlaubt: {', '.join(self.SETZBAR)}"
+
+        if feld == "aktiv":
+            if not isinstance(wert, bool):
+                return False, f"aktiv muss wahr oder falsch sein, nicht {wert!r}"
+            neu = bool(wert)
+        elif feld in ("von", "bis"):
+            if uhrzeit_minuten(wert) is None:
+                return False, f"{feld}: {wert!r} ist keine Uhrzeit (erwartet HH:MM)"
+            neu = str(wert).strip()
+        else:                                     # tage
+            neu = tage_lesen(wert)
+            if neu is None:
+                return False, f"tage: {wert!r} unbrauchbar (erwartet 1–7)"
+
+        werte = dict(self._werte)
+        werte[feld] = neu
+        # Ein Fenster mit gleichen Zeiten ist keines: das wäre ein Schalter,
+        # der nichts tut. Beide Richtungen prüfen, weil auch die Gegenprobe
+        # (von auf den Wert von bis) den Fehler erzeugt.
+        if werte["von"] == werte["bis"]:
+            return False, ("von und bis sind gleich — das ergäbe kein Fenster")
+
+        if not self._schreiben(werte):
+            return False, f"{self.pfad} ist nicht schreibbar"
+        self._werte = werte
+        return True, f"{feld} gesetzt"
+
+    def _schreiben(self, werte: dict) -> bool:
+        """Atomar schreiben: erst daneben, dann umbenennen.
+
+        Ein halb geschriebenes JSON wäre beim nächsten Start unlesbar — und
+        dann gilt die Vorgabe, also „an", während der Nutzer „aus" wollte.
+        """
+        daten = {
+            "aktiv": bool(werte["aktiv"]),
+            "von": werte["von"],
+            "bis": werte["bis"],
+            "tage": list(werte["tage"]),
+        }
+        try:
+            self.pfad.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.pfad.with_suffix(self.pfad.suffix + ".neu")
+            temp.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n",
+                            encoding="utf-8")
+            temp.replace(self.pfad)
+        except OSError as exc:
+            log.warning("Kostenpause nicht schreibbar: %s", exc)
+            return False
+        return True
+
+    def als_json(self) -> dict:
+        """Was die Oberfläche anzeigt."""
+        return {
+            "aktiv": self.aktiv,
+            "von": self.von,
+            "bis": self.bis,
+            "tage": list(self.tage),
+            "fenster": self.fenster,
+            "hinweise": list(self.hinweise),
+        }
+
     # --- Auskunft ------------------------------------------------------
 
     @property
