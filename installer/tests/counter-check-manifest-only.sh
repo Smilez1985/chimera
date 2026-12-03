@@ -11,8 +11,12 @@ export TMPDIR=/tmp
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 W="/tmp/gp-10o-$$"
 mkdir -p "$W"
-(cd "$SRC" && find installer uninstaller -type f 2>/dev/null |
-	cpio -pdm "$W" 2>/dev/null)
+# tar statt cpio: cpio fehlt in der CI (Ubuntu), und `2>/dev/null` machte
+# den Fehler unsichtbar -- der Test verglich dann null Dateien.
+if ! (cd "$SRC" && tar -cf - installer uninstaller) | tar -xf - -C "$W"; then
+	echo "Kopie gescheitert -- Test nicht aussagekraeftig" >&2
+	exit 2
+fi
 
 T="$W/installer/tests/test-uninstall-roundtrip.sh"
 

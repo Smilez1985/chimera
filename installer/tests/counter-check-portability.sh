@@ -14,7 +14,12 @@ export TMPDIR=/tmp
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 W="/tmp/gp-$$"
 mkdir -p "$W"
-(cd "$SRC" && find installer -type f | cpio -pdm "$W" 2>/dev/null)
+# tar statt cpio: cpio fehlt in der CI (Ubuntu), und `2>/dev/null` machte
+# den Fehler unsichtbar -- der Test verglich dann null Dateien.
+if ! (cd "$SRC" && tar -cf - installer) | tar -xf - -C "$W"; then
+	echo "Kopie gescheitert -- Test nicht aussagekraeftig" >&2
+	exit 2
+fi
 
 T="$W/installer/tests/test-portability.sh"
 
