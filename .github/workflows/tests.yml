@@ -178,6 +178,34 @@ jobs:
         # erst auf, wenn der Zweig betreten wird.
         run: python3 tools/check-globals.py src/ tests/ tools/
 
+  typen:
+    # ty (Astral) prueft Typen statisch. Der Altbestand hat Befunde -- die
+    # stehen eingefroren in tools/ty-befunde.txt. Geprueft wird deshalb
+    # nicht "null Befunde", sondern "keine NEUEN": eine Baseline, die nur
+    # schrumpfen darf. Ohne sie waere die Zahl nach jeder Aenderung ein
+    # Stueck groesser, und niemand merkte es.
+    name: Typen (ty, Baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ty 1.1.0 holen (Pruefsumme geprueft)
+        # Nicht "latest": eine Typregel aendert sich zwischen Fassungen,
+        # dann waere die Baseline ohne Codeaenderung falsch.
+        run: |
+          set -eu
+          basis=https://github.com/astral-sh/ty/releases/download/1.1.0
+          paket=ty-x86_64-unknown-linux-gnu.tar.gz
+          curl -sSLO "$basis/$paket"
+          curl -sSLO "$basis/$paket.sha256"
+          sha256sum -c "$paket.sha256"
+          tar xzf "$paket"
+          install -m 755 ty-x86_64-unknown-linux-gnu/ty /usr/local/bin/ty
+          ty --version
+
+      - name: Keine neuen Typbefunde
+        run: python3 tools/ty_baseline.py
+
   installer:
     name: Installer (${{ matrix.shell }})
     runs-on: ubuntu-latest

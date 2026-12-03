@@ -34,6 +34,23 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **ty 1.1.0 als Typenprüfung, mit Baseline und eigenem CI-Job**
+  (03.12.2026, Auftrag smilez: „Installier dir ty v1.1.0 von Astral und nutze
+  es aktiv"). `ty check src/chimera` findet im Altbestand **107 Befunde in 32
+  Datei-Regel-Kombinationen** — überwiegend fehlende Annotationen (`object`
+  statt echtem Typ), keine Bugs; die zwei `not-callable` mit `~None`
+  (`session.py:178`, `:240`) prüfen `is None` vorher, ty verfolgt das
+  Narrowing durch `self.` nur nicht. **Statt alles auf einmal** ist die
+  Befundmenge in `tools/ty-befunde.txt` eingefroren: `tools/ty_baseline.py`
+  meldet einen **neuen** Befund als Fehler (Rückgabe 1), einen
+  verschwundenen als Hinweis. Der Schlüssel ist **Datei + Regel, nicht die
+  Zeile** — Zeilennummern wandern bei der ersten Einfügung darüber, eine
+  Baseline darauf wäre nach jedem Commit falsch. Fehlt `ty`, ist das Ergebnis
+  „nicht prüfbar" (2), nicht „sauber". CI-Job `typen` holt die Fassung
+  **fest 1.1.0** mit geprüfter Prüfsumme — nicht „latest", sonst wäre die
+  Baseline ohne Codeänderung falsch.
+  Belege: `tests/test_ty_baseline.py` 15 ok; Gegenprobe gemessen (neue
+  Befunde ignoriert → 3 FAIL).
 - **Zwei Befund-Pfade im Rückbau sind jetzt nachgestellt** (03.12.2026).
   `gateway_rueckbau` setzt `_gr_befund=1` an fünf Stellen; drei deckte
   `test-gateway.sh` ab, zwei nicht: „blieb stehen" (ein `rm -f` trägt nicht)
