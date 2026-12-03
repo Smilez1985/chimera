@@ -22,6 +22,9 @@ import json
 import logging
 import threading
 import time
+
+from collections.abc import Mapping
+from typing import Callable
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -132,7 +135,7 @@ class Bot:
     api: TelegramAPI
     session: Session
     allowed: frozenset[int]
-    on_state: object = None
+    on_state: "Callable[[str], None] | None" = None
     poll_pause: float = 1.0
     _offset: int = field(default=0, repr=False)
     _stop: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -241,10 +244,11 @@ class Bot:
 
     def _state(self, what: str) -> None:
         """Den Zustand ans Gesicht melden — eine Anfrage sieht man ihm an."""
-        if self.on_state is None:
+        melden = self.on_state
+        if melden is None:
             return
         try:
-            self.on_state(what)
+            melden(what)
         except Exception as exc:                      # noqa: BLE001
             log.debug("Zustandsmeldung ging nicht: %s", exc)
 
@@ -305,7 +309,8 @@ def _split(text: str, size: int) -> list[str]:
         parts.append(rest)
     return parts
 
-def from_env(session: Session, env: dict | None = None, *, on_state=None) -> Bot:
+def from_env(session: Session, env: "Mapping[str, str] | None" = None,
+             *, on_state=None) -> Bot:
     """Einen Bot aus der Umgebung bauen.
 
     Zugangsdaten stehen nicht im Repo (`docs/DESIGN.md`, Abschnitt „Hardware"): ``CHIMERA_TELEGRAM_TOKEN`` und
@@ -313,6 +318,8 @@ def from_env(session: Session, env: dict | None = None, *, on_state=None) -> Bot
     """
     import os
 
+    # `os.environ` ist keine `dict`, sondern eine Abbildung -- mit `Mapping`
+    # passt beides, und `.get` ist darauf erlaubt.
     env = os.environ if env is None else env
     token = (env.get("CHIMERA_TELEGRAM_TOKEN") or "").strip()
     if not token:

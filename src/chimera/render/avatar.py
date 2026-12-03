@@ -162,6 +162,10 @@ class State:
         self.beat = 0.0
         self.morph_speed = 1.0
         self.personality = None
+        #: Die Avatar-Einstellungen (Frisur, Farbe, Kontrast). Wird von
+        #: aussen gesetzt -- ohne Deklaration hier hielt ty jedes `state.rt`
+        #: fuer ein unbekanntes Attribut.
+        self.rt = None
         self.is_muted = False
         self.is_debug = False
         self.is_social = False

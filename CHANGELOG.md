@@ -292,6 +292,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 32 → 0 Befunde** (03.12.2026). Die letzten sieben Dateien:
+  `app.py` (`led_melden`/`led_stand` an `Session` deklariert, `state.rt` an
+  `State`, `hasattr(panel, "bei_taste")` durch `getattr` + lokale Prüfung
+  ersetzt — **`hasattr` verengt bei ty nicht**), `telegram.py` (`on_state` als
+  `Callable | None` mit lokaler Verengung; `env` als `Mapping[str, str]`, denn
+  `os.environ` ist keine `dict`), `sitzung_socket.py` (Socket und Ablage lokal
+  verengt), `ablage.py` (`extractfile` kann `None` liefern), `provider/base.py`
+  (`letzte_werkzeuge`: Standard ist ein leeres Tupel, gesetzt wird eine Liste).
+  **Der letzte Befund war die Wurzel:** `mood/schema.py` deklarierte
+  `defaults() -> dict[str, dict]` — schlicht falsch. Die Werte sind Text,
+  Zahlen, Wahrheitswerte, und einzelne Felder sind selbst Objekte. `object`
+  war zu eng (sieben neue Fehler bei verschachtelten Zuweisungen);
+  `dict[str, Any]` ist die ehrliche Beschreibung eines JSON-artigen Objekts —
+  geprüft wird beim Einlesen, nicht vom Typsystem.
+  Belege: mood 78, ablage 49, provider 44, sitzung_socket 46, agent 215,
+  displays 46, avatar_socket 18; `ty check` meldet „All checks passed".
 - **Modul-Dienste am echten Gerät geprobt — und ein Fehler gefunden, den die
   Attrappe nicht zeigen konnte** (03.12.2026, Pi). Ablauf: Testmodul
   angelegt, Unit mit `moduldienst_anlegen` eingespielt, `systemctl is-active`

@@ -1,10 +1,1 @@
-src/chimera/ablage.py|missing-union-attribute
-src/chimera/app.py|missing-attribute
-src/chimera/app.py|not-callable
-src/chimera/bot/telegram.py|invalid-assignment
-src/chimera/bot/telegram.py|missing-union-attribute
-src/chimera/bot/telegram.py|not-callable
-src/chimera/mood/validate.py|invalid-assignment
-src/chimera/provider/base.py|invalid-assignment
-src/chimera/sitzung_socket.py|invalid-argument-type
-src/chimera/sitzung_socket.py|missing-union-attribute
+

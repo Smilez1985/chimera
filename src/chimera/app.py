@@ -1030,14 +1030,21 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     session.led_stand = chi._led_stand
     # Die Taste, wenn das Panel eine hat (Whisplay). Ein Panel ohne Taste
     # hat die Methode nicht -- dann gibt es nichts zu verdrahten.
-    if panel is not None and hasattr(panel, "bei_taste"):
+    # `hasattr` verengt bei ty nicht: `Panel` nennt `bei_taste` nicht, also
+    # sieht ty ein `object`, das es nicht aufrufen kann. Einmal auspacken und
+    # die lokale Groesse pruefen -- dann ist es beweisbar.
+    _bei_taste = getattr(panel, "bei_taste", None) if panel is not None else None
+    if _bei_taste is not None:
         from .display.gesten import Gesten, GestenTakt
-        chi.gesten = Gesten()
-        panel.bei_taste(chi._on_taste)
+        # Lokal halten: `chi.gesten` ist "Gesten | None", und ty prueft den
+        # Aufruf unten gegen genau diesen Typ.
+        _gesten = Gesten()
+        chi.gesten = _gesten
+        _bei_taste(chi._on_taste)
         # Der Taktgeber entscheidet faellige Gesten (kurz erst am Ende des
         # Klickfensters, halten waehrend des Drueckens) -- ein Faden, der
         # auf die Frist wartet und sonst schlaeft.
-        chi._gesten_takt = GestenTakt(chi.gesten, chi._geste).start()
+        chi._gesten_takt = GestenTakt(_gesten, chi._geste).start()
         notes.append("Taste: verdrahtet (kurz/lang/halten/doppelt/dreifach)")
     return chi
 

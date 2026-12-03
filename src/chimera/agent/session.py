@@ -175,6 +175,10 @@ class Session:
     #: erst zur Laufzeit aufgefallen.
     audio_bruecke: object = None
     kostenpause_bruecke: object = None
+    #: Die LED (Operation "led"): der Installer meldet damit seinen Ausgang,
+    #: auch wenn er den Dienst nicht angehalten hat.
+    led_melden: object = None
+    led_stand: object = None
 
     def gesicht(self, name: str) -> bool:
         """Einen Ausdruck setzen, etwa aus dem Installer (Update-Anzeige).
