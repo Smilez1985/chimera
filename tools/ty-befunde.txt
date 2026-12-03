@@ -6,7 +6,6 @@ src/chimera/app.py|not-callable
 src/chimera/bot/telegram.py|invalid-assignment
 src/chimera/bot/telegram.py|missing-union-attribute
 src/chimera/bot/telegram.py|not-callable
-src/chimera/display/feld.py|invalid-explicit-return
 src/chimera/displays/mikro.py|invalid-argument-type
 src/chimera/mood/validate.py|invalid-assignment
 src/chimera/provider/base.py|invalid-assignment

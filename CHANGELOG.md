@@ -292,6 +292,14 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 17 → 16 Paare** (03.12.2026). `display/feld.py`: `_breite` gab
+  `rechts - links` zurück, die `textbbox` liefert aber `float` und der
+  Rückgabetyp ist `int`. Jetzt `int(round(...))` — gerundet, nicht
+  abgeschnitten; Abschneiden hätte die Breite systematisch zu klein gemacht
+  und das Kürzen früher anspringen lassen, als es müsste.
+  Bewusst gelassen: `displays/mikro.py` (Parameter sind `object`, werden aber
+  indiziert — sauber nur mit numpy-Typen) und `mood/validate.py`
+  (`defaults()` → `TypedDict` wäre der richtige Umbau).
 - **ty: 22 → 17 Paare, und ein Fehler in der CI behoben** (03.12.2026).
   `displays/base.py`: `Panel` führte `bild_bytes` und `bereit` als
   **Attribute**, die Unterklassen (`nachhol`, `whisplay/panel`, `NullPanel`)
