@@ -292,6 +292,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Modul-Dienste am echten Gerät geprobt — und ein Fehler gefunden, den die
+  Attrappe nicht zeigen konnte** (03.12.2026, Pi). Ablauf: Testmodul
+  angelegt, Unit mit `moduldienst_anlegen` eingespielt, `systemctl is-active`
+  → `active`, Rückbau, Reste gesucht. **Befund:** `systemctl is-enabled`
+  meldete **`static`** — die Unit hatte keinen `[Install]`-Abschnitt, also
+  hätte `enable` nichts getan und der Dienst wäre nach einem **Neustart nicht
+  wiedergekommen**. In der Attrappe war `enable` ein Erfolg; dass „läuft
+  jetzt" und „läuft nach dem Boot" zwei verschiedene Dinge sind, zeigt erst
+  das echte systemd. `unit_bauen` ergänzt den Abschnitt jetzt, wenn die
+  mitgelieferte Unit keinen hat (ein eigener bleibt unangetastet und wird
+  nicht verdoppelt) — mit Test, der genau das prüft.
+  **Restlos sauber:** Unit, Nutzer, Dienst und `/run/chimera/<n>` waren nach
+  dem Rückbau weg; die Gruppe bleibt (sie gehört mehreren Modulen). Der
+  Manifest-Eintrag bleibt ebenfalls — er ist **Historie** („die kennt nur das
+  Manifest", DESIGN), nicht ein Verzeichnis der Gegenwart. Der Test hat den
+  Pi im Ausgangszustand hinterlassen (geprüft).
 - **ty: 13 → 10 Paare, und eine veraltete Pillow-Konstante** (03.12.2026).
   `render/avatar.py`: `defaults()` ohne Rückgabetyp ließ ty jedes Feld als
   `dict[str, dict]` sehen; lokal annotiert. Die Persönlichkeits-Balken lasen

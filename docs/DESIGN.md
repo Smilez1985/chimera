@@ -2721,6 +2721,14 @@ nicht mit einer Ziffer beginnend — er landet in einem Unix-Nutzernamen, einer
 Unit und einem Socket-Pfad; was dort zulässig ist, ist nicht dasselbe wie das,
 was ein Verzeichnis erlaubt.
 
+**Am Gerät geprobt (03.12.2026):** Anlegen, `is-active`, Rückbau, Reste
+suchen — sauber. **Dabei gefunden:** Ohne `[Install]`-Abschnitt ist die Unit
+`static`; `enable` tut dann nichts, und der Dienst startet nach einem Neustart
+nicht. `unit_bauen` ergänzt `[Install] WantedBy=multi-user.target`, wenn die
+mitgelieferte Unit keinen hat. Das konnte keine Attrappe zeigen — sie prüft
+den Aufruf, nicht die Wirkung. Der Manifest-Eintrag bleibt nach dem Rückbau
+stehen: Er ist Historie, kein Verzeichnis der Gegenwart.
+
 **Gebaut:** `moduldienst.rs` (Prüfung, Bau der Unit, Plan), 
 `chimera-gateway --modul-dienst <verzeichnis>` (zeigt die fertige Unit) und
 `--modul-dienst-plan <modulverzeichnis> <ziel>` (schreibt die Units der

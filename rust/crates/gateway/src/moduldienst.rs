@@ -128,6 +128,16 @@ pub fn unit_pruefen(text: &str, name: &str) -> Result<(), String> {
 /// ein zurückgebliebener Socket wäre die Sorte Rest, die niemand erklärt.
 pub fn unit_bauen(text: &str, name: &str) -> String {
     let kern = text.trim_end();
+    // Ohne [Install] ist die Unit "static": `systemctl enable` hat dann nichts
+    // zu tun, und der Dienst startet nach einem Neustart NICHT. Am echten
+    // Geraet gemessen (03.12.2026): is-enabled meldete "static", is-active
+    // "active" -- er lief, aber nur bis zum naechsten Boot. An der Attrappe
+    // war "enable" ein Erfolg; das konnte sie nicht zeigen.
+    let install = if text.contains("[Install]") {
+        ""
+    } else {
+        "[Install]\nWantedBy=multi-user.target\n"
+    };
     format!(
         "{kern}\n\
          # --- vom Gateway ergaenzt (DESIGN 5v, Punkt 4) ---\n\
@@ -135,14 +145,14 @@ pub fn unit_bauen(text: &str, name: &str) -> String {
          Group={g}\n\
          RuntimeDirectory=chimera/{n}\n\
          RuntimeDirectoryMode=0750\n\
-         # Ohne UMask 0007 entstuende der Socket mit 0755 -- jeder koennte
-\
-         # ihn verbinden. 0660 laesst nur den Nutzer und die Gruppe heran.
-\
-         UMask=0007\n",
+         # Ohne UMask 0007 entstuende der Socket mit 0755 -- jeder koennte\n\
+         # ihn verbinden. 0660 laesst nur den Nutzer und die Gruppe heran.\n\
+         UMask=0007\n\
+         {install}",
         u = nutzer(name),
         g = gruppe(),
         n = name,
+        install = install,
     )
 }
 
@@ -215,6 +225,23 @@ mod tests {
         assert!(u.contains("RuntimeDirectoryMode=0750"), "{u}");
         assert!(u.contains("UMask=0007"), "{u}");
         assert!(u.contains("ExecStart=/opt/chimera/web/module/zusatz/dienst"), "{u}");
+    }
+
+    #[test]
+    fn ohne_install_abschnitt_startet_der_dienst_nicht_beim_boot() {
+        // Am Geraet gemessen (03.12.2026): ohne [Install] ist die Unit
+        // "static", `enable` tut nichts, und nach einem Neustart laeuft der
+        // Dienst nicht mehr. Die Attrappe konnte das nicht zeigen -- erst
+        // `systemctl is-enabled` am Pi.
+        let u = unit_bauen(GUT, "zusatz");
+        assert!(u.contains("[Install]"), "ohne [Install] kein Autostart: {u}");
+        assert!(u.contains("WantedBy=multi-user.target"), "{u}");
+        // Eine Unit, die ihren eigenen Abschnitt mitbringt, wird nicht
+        // verdoppelt -- und ihr Ziel bleibt stehen.
+        let mit = format!("{GUT}[Install]\nWantedBy=graphical.target\n");
+        let u2 = unit_bauen(&mit, "zusatz");
+        assert_eq!(u2.matches("[Install]").count(), 1, "{u2}");
+        assert!(u2.contains("graphical.target"), "{u2}");
     }
 
     #[test]
