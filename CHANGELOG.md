@@ -305,6 +305,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Drei Gegenproben kopierten mit `cpio` — in der CI existiert es nicht**
+  (03.12.2026). `counter-check-pairing`, `-portability` und `-manifest-only`
+  bauten ihr Prüfverzeichnis mit
+  `find … | cpio -pdm "$W" 2>/dev/null`. Auf Ubuntu fehlt `cpio`, der Befehl
+  scheiterte, **und `2>/dev/null` verschluckte es**: Die Tests verglichen dann
+  **null Dateien** und meldeten „Ausgangslage ist schon kaputt" — bzw. wurden
+  rot, ohne etwas geprüft zu haben. Aufgefallen ist es erst, als `installer/`
+  sich änderte und die Testauswahl die Gegenproben zum ersten Mal wirklich
+  laufen ließ (`47201484565`). Jetzt `tar`, und ein Fehler beim Kopieren
+  **bricht mit Exitcode 2 ab**, statt still weiterzulaufen.
+  Belege: alle drei lokal rc 0, Gegenprobe im Pairing-Test weiter vollständig.
 - **ty: 32 → 0 Befunde** (03.12.2026). Die letzten sieben Dateien:
   `app.py` (`led_melden`/`led_stand` an `Session` deklariert, `state.rt` an
   `State`, `hasattr(panel, "bei_taste")` durch `getattr` + lokale Prüfung

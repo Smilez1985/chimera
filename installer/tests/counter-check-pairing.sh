@@ -15,8 +15,15 @@ export TMPDIR=/tmp
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
 W="/tmp/gp-pair-$$"
 mkdir -p "$W"
-(cd "$SRC" && find installer uninstaller -type f 2>/dev/null |
-	cpio -pdm "$W" 2>/dev/null)
+# **Nicht cpio:** das ist in der CI (Ubuntu) nicht installiert, und mit
+# `2>/dev/null` war der Fehler unsichtbar -- der Test verglich dann null
+# Dateien und meldete "Ausgangslage ist schon kaputt". Gefunden am 03.12.,
+# als `installer/` sich aenderte und die Auswahl diesen Test zum ersten Mal
+# wirklich laufen liess. tar gibt es ueberall, und ein Fehler bleibt laut.
+if ! (cd "$SRC" && tar -cf - installer uninstaller) | tar -xf - -C "$W"; then
+	echo "Kopie gescheitert -- Test nicht aussagekraeftig" >&2
+	exit 2
+fi
 
 T="$W/installer/tests/test-uninstall-pairing.sh"
 
