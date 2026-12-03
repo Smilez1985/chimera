@@ -32,6 +32,10 @@ import re
 import time as _t
 from dataclasses import dataclass, field
 
+# Der Import muss zur LAUFZEIT da sein: `isinstance(hist, Verlauf)` steht im
+# Code, und `from __future__ import annotations` macht nur Annotationen zu
+# Strings. (Der Test hat genau das gefunden: NameError.)
+from ..ablage import Verlauf
 from .context import Action, estimate_tokens, policy_for
 from .loopguard import Config as GuardConfig
 from .loopguard import Level, LoopGuard
@@ -384,7 +388,11 @@ class Agent:
         #: Werkzeugschemas mitschicken? Aus, wenn das Modell sie nicht kann
         #: (fehlt noch: Entscheidung aus dem gemessenen `tools`, ROADMAP Regel „Aufrufe, nicht Text“).
         self._nativ = True
-        self.history: list[dict] = []
+        # Zwei Formen, eine Absicht: ohne Ablage eine Liste, mit Ablage ein
+        # `Verlauf` (list-Unterklasse mit `zeilenbereich`/`verdichten`).
+        # Die Union macht das sichtbar -- vorher stand hier nur `list[dict]`,
+        # und der Code prueft daneben `hasattr`.
+        self.history: "Verlauf | list[dict]" = []
         #: Rückruf für den Zustand — damit das Gesicht zeigt, was läuft.
         self.on_state = on_state
         self.skills = skills
@@ -934,12 +942,13 @@ class Agent:
         # (Papier OPENMINIS-MUSTER §2.3, Punkt 7).
         schnitt = schnittindex(gesamt)
 
+        hist = self.history
         von = bis = 0
-        if hasattr(self.history, "zeilenbereich"):
+        if isinstance(hist, Verlauf):
             try:
                 # Fundstelle der Nachrichten, die verdichtet werden — der
                 # wörtliche Rest am Ende bekommt keinen Verweis.
-                von, bis = self.history.zeilenbereich(
+                von, bis = hist.zeilenbereich(
                     schnitt, abstand=len(gesamt) - schnitt)
             except Exception as exc:            # Ablage kaputt: kein Abbruch
                 log.warning("Zeilenbereich nicht lesbar: %s", exc)
@@ -949,9 +958,9 @@ class Agent:
             log.warning("Verdichtung unvollständig: %d Abschnitte ausgelassen",
                         bericht.ausgelassen)
 
-        if hasattr(self.history, "verdichten"):
+        if isinstance(hist, Verlauf):
             # Auf der Platte: das Protokoll behält alles (Regel 8d).
-            self.history.verdichten(bericht.text, len(gesamt) - schnitt,
+            hist.verdichten(bericht.text, len(gesamt) - schnitt,
                                     zeilen_von=bericht.zeilen_von,
                                     zeilen_bis=bericht.zeilen_bis)
         else:

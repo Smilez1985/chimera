@@ -292,6 +292,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 28 → 22 Datei-Regel-Paare** (03.12.2026). `agent/loop.py` prüfte
+  `hasattr(self.history, "zeilenbereich")` — dynamisch, für ty unbeweisbar.
+  Jetzt `isinstance(hist, Verlauf)`, und der Typ steht als Union
+  (`Verlauf | list[dict]`): ohne Ablage eine Liste, mit Ablage ein `Verlauf`.
+  `app.py`: `registry: object` → `"Registry"` (vorher konnte ty weder
+  `available()` noch `tasks()` prüfen). **Dabei ein echter Fehler, vom Test
+  gefunden:** `Verlauf` war nur unter `TYPE_CHECKING` importiert, `isinstance`
+  braucht die Klasse aber zur **Laufzeit** — `test_verdichten` brach mit
+  `NameError` ab. `from __future__ import annotations` macht nur Annotationen
+  zu Strings, nicht `isinstance`-Ziele.
+  Belege: test_agent 215, test_verdichten 46; Baseline 22, `ty_baseline.py` grün.
 - **Drei Typbefunde abgearbeitet, einer davon ein echter Randfall**
   (03.12.2026). `render/avatar.py`: `jetzt - self.toke_letzte_zeit` stand mit
   einem optionalen Wert da — der Vorlauf setzt ihn zwar, aber das sieht nur,

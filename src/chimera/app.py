@@ -23,6 +23,10 @@ import os
 import tempfile
 import threading
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .provider.registry import Registry
 from pathlib import Path
 
 from .agent.face import Face
@@ -136,7 +140,9 @@ class Chimera:
 
     home: Path
     session: Session
-    registry: object
+    #: Die Anbieter-Registry. Vorher `object` -- damit konnte ty weder
+    #: `available()` noch `tasks()` pruefen und meldete jede Nutzung.
+    registry: "Registry"
     toolbox: Toolbox
     memory: Memory | None = None
     skills: SkillStore | None = None
