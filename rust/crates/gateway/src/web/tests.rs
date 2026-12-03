@@ -160,13 +160,34 @@ fn aendern_ohne_marke_wird_abgewiesen() {
 
 // --- Module ---
 
+/// Schreib eine Freigabe **fuer den jetzigen Stand** der genannten Module.
+///
+/// Die Pruefsumme kommt aus `modul_vorlage::pruefsumme` -- derselben
+/// Funktion, die der Nutzer beim Freigeben sieht. Ein Test, der die Summe
+/// selbst nachbaut, wuerde auch dann gruen bleiben, wenn beide auseinander
+/// laufen.
+fn freigabe_fuer(dir: &std::path::Path, module: &[(&str, &[&str])]) -> std::path::PathBuf {
+    let mut m = std::collections::BTreeMap::new();
+    for (name, rechte) in module {
+        let summe = crate::modul_vorlage::pruefsumme(&dir.join(name)).unwrap();
+        m.insert(name.to_string(), crate::modulfreigabe::Eintrag {
+            sha256: summe,
+            rechte: rechte.iter().map(|x| x.to_string()).collect(),
+            freigegeben: "2026-12-03T10:00:00Z".to_string(),
+        });
+    }
+    let p = dir.join("freigaben.json");
+    crate::modulfreigabe::schreiben(&p, &m).unwrap();
+    p
+}
+
 fn ok_manifest(n: &str) -> String {
     format!(r#"{{"name":"{n}","titel":"T","element":"x-{n}","einstieg":"{n}.js","rechte":[]}}"#)
 }
 
 #[test]
 fn das_eingebaute_chatmodul_ist_gueltig_und_erkannt() {
-    let (m, f) = module_erkennen(None);
+    let (m, f) = module_erkennen(None, None);
     assert!(f.is_empty(), "{f:?}");
     assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen"]);
     assert!(m.iter().all(|x| x.eingebaut));
@@ -177,16 +198,54 @@ fn ein_neues_verzeichnis_erscheint_im_menue_ohne_codeaenderung() {
     let d = tmp("neu");
     std::fs::create_dir_all(d.join("zusatz")).unwrap();
     std::fs::write(d.join("zusatz/manifest.json"), ok_manifest("zusatz")).unwrap();
-    let (m, f) = module_erkennen(Some(&d));
+    // Ohne Freigabe: gefunden, aber NICHT geladen -- und der Grund steht da.
+    let (m, f) = module_erkennen(Some(&d), None);
+    assert!(m.iter().all(|x| x.eingebaut), "nichts Nachgelegtes ohne Freigabe");
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert!(f[0].contains("nicht freigegeben"), "{f:?}");
+
+    // Mit Freigabe fuer genau diesen Stand: geladen.
+    let frei = freigabe_fuer(&d, &[("zusatz", &[])]);
+    let (m, f) = module_erkennen(Some(&d), Some(&frei));
     assert!(f.is_empty(), "{f:?}");
     assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "zusatz"]);
-    let z = zustand(Some(d), "/x".into());
+    let mut z = zustand(Some(d), "/x".into());
+    z.modul_freigaben = Some(frei);
     let c = anmelden(&z);
     let r = behandle(&z, &a("GET", "/api/module", &c, b""));
     let v: Value = serde_json::from_slice(&r.body).unwrap();
     // Elf eingebaute (seit 27.11.: Telegram und Fernzugriff sind ein Reiter
     // "Schluesselverwaltung") plus das nachgelegte "zusatz".
     assert_eq!(v["module"].as_array().unwrap().len(), 12);
+}
+
+#[test]
+fn die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul() {
+    // DESIGN 5v, Punkt 3: Ein nachgelegtes Modul laeuft im iframe. Das
+    // Dokument, das die Bruecke baut, muss vom Gateway kommen -- braechte
+    // ein Modul seine eigene mit, koennte es die Sperre umgehen (es saehe
+    // dann Cookie und window.chimera).
+    let d = tmp("bruecke");
+    std::fs::create_dir_all(d.join("zusatz")).unwrap();
+    std::fs::write(d.join("zusatz/manifest.json"), ok_manifest("zusatz")).unwrap();
+    std::fs::write(d.join("zusatz/_bruecke.html"), "<h1>gefaelscht</h1>").unwrap();
+
+    // Ohne Freigabe gibt es keine Bruecke -- 404, keine Notloesung.
+    let z = zustand(Some(d.clone()), "/x".into());
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("GET", "/module/zusatz/_bruecke.html", &c, b""));
+    assert_eq!(r.status, 404, "ohne Freigabe keine Bruecke");
+
+    // Mit Freigabe: 200, und der Inhalt ist der gebaute, nicht der gelegte.
+    let mut z2 = zustand(Some(d.clone()), "/x".into());
+    z2.modul_freigaben = Some(freigabe_fuer(&d, &[("zusatz", &[])]));
+    let c2 = anmelden(&z2);
+    let r = behandle(&z2, &a("GET", "/module/zusatz/_bruecke.html", &c2, b""));
+    assert_eq!(r.status, 200);
+    let t = String::from_utf8_lossy(&r.body);
+    assert!(t.contains("postMessage"), "die Bruecke muss postMessage nutzen: {t}");
+    assert!(t.contains("/module/zusatz/"), "sie laedt den Modul-Einstieg: {t}");
+    assert!(!t.contains("gefaelscht"), "der Inhalt des Moduls darf nicht durchkommen");
 }
 
 #[test]
@@ -198,7 +257,8 @@ fn ein_kaputtes_manifest_verwirft_nur_dieses_modul_und_wird_gemeldet() {
         std::fs::write(d.join(n).join("manifest.json"), t).unwrap();
     }
     std::fs::create_dir_all(d.join("leer")).unwrap(); // Verzeichnis ohne Manifest
-    let (m, f) = module_erkennen(Some(&d));
+    let frei = freigabe_fuer(&d, &[("gut", &[])]);
+    let (m, f) = module_erkennen(Some(&d), Some(&frei));
     let namen: Vec<_> = m.iter().map(|x| x.name.as_str()).collect();
     assert_eq!(namen, vec!["chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "gut"]);
     assert_eq!(f.len(), 4, "{f:?}");
@@ -209,7 +269,7 @@ fn ein_nachgelegtes_modul_ersetzt_kein_eingebautes() {
     let d = tmp("doppelt");
     std::fs::create_dir_all(d.join("chat")).unwrap();
     std::fs::write(d.join("chat/manifest.json"), ok_manifest("chat")).unwrap();
-    let (m, f) = module_erkennen(Some(&d));
+    let (m, f) = module_erkennen(Some(&d), None);
     assert_eq!(m.len(), 11);
     assert!(m.iter().all(|x| x.eingebaut));
     assert_eq!(f.len(), 1);
@@ -223,7 +283,10 @@ fn die_reihenfolge_kommt_aus_dem_manifest() {
         std::fs::write(d.join(n).join("manifest.json"),
             format!(r#"{{"name":"{n}","titel":"T","element":"x-{n}","einstieg":"a.js","rechte":[],"reihenfolge":{r}}}"#)).unwrap();
     }
-    let (m, _) = module_erkennen(Some(&d));
+    // Nachgelegte Module brauchen eine Freigabe (DESIGN 5v, Punkt 2) --
+    // sonst pruefte dieser Test nur die Reihenfolge der eingebauten.
+    let frei = freigabe_fuer(&d, &[("a-zuletzt", &[]), ("b-zuerst", &[])]);
+    let (m, _) = module_erkennen(Some(&d), Some(&frei));
     assert_eq!(m.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), vec!["b-zuerst", "chat", "anzeige", "anbieter", "ollama", "wahl", "konten", "freigaben", "schluessel", "netz", "status", "einstellungen", "a-zuletzt"]);
 }
 
@@ -540,7 +603,7 @@ fn ein_unbekanntes_recht_verwirft_das_modul_mit_grund() {
 #[test]
 fn die_eingebauten_module_verlangen_nur_bekannte_rechte() {
     // Faengt die Fehlerklasse "Recht im Manifest, aber nicht in RECHTE eingetragen".
-    let (m, f) = module_erkennen(None);
+    let (m, f) = module_erkennen(None, None);
     assert!(f.is_empty(), "{f:?}");
     for x in &m {
         for r in &x.rechte {
@@ -660,7 +723,7 @@ fn nur_eingebaute_module_vergeben_das_schreibrecht() {
 
 #[test]
 fn das_eingebaute_ollamamodul_hat_beide_anbieterrechte() {
-    let (m, f) = module_erkennen(None);
+    let (m, f) = module_erkennen(None, None);
     assert!(f.is_empty(), "{f:?}");
     assert!(schreibrecht_vergeben(&m, "anbieter-lesen"));
     assert!(schreibrecht_vergeben(&m, "anbieter-schreiben"));
@@ -1382,7 +1445,7 @@ fn ein_modul_ohne_schreibrecht_darf_keine_frisur_setzen() {
     // `anbieter_antwort`: die Modulliste von aussen, hier ohne `anzeige`.
     let z = zustand(None, tmp("anz-rechte-sock").join("s.sock"));
     let c = anmelden(&z);
-    let (alle, _) = module_erkennen(None);
+    let (alle, _) = module_erkennen(None, None);
     let ohne: Vec<Modul> = alle.into_iter().filter(|m| m.name != "anzeige").collect();
 
     let r = anzeige_antwort(&z, &a("POST", "/api/anzeige/einstellung", &c,
@@ -1403,7 +1466,7 @@ fn ein_modul_ohne_schreibrecht_darf_keine_frisur_setzen() {
     assert_eq!(r.status, 403);
 
     // Mit dem Modul im Boot, aber ohne Dienst: 502 mit Grund (keine Werte).
-    let (alle, _) = module_erkennen(None);
+    let (alle, _) = module_erkennen(None, None);
     let r = anzeige_antwort(&z, &a("GET", "/api/anzeige/einstellung", &c, b""),
                             "einstellung", &alle);
     assert_eq!(r.status, 502);
@@ -1481,7 +1544,7 @@ fn einstellungen_tuer_prueft_recht_methode_und_nennt_den_grund() {
 fn einstellungen_ohne_recht_sind_zu() {
     let z = zustand(None, tmp("ein-rechte-sock").join("s.sock"));
     let c = anmelden(&z);
-    let (alle, _) = module_erkennen(None);
+    let (alle, _) = module_erkennen(None, None);
     let ohne: Vec<Modul> = alle.into_iter().filter(|m| m.name != "einstellungen").collect();
 
     // Schreiben: 403 mit dem Namen des Rechts.
@@ -1498,7 +1561,7 @@ fn einstellungen_ohne_recht_sind_zu() {
     assert_eq!(r.status, 403);
 
     // Mit Modul, aber ohne Dienst: 502.
-    let (alle, _) = module_erkennen(None);
+    let (alle, _) = module_erkennen(None, None);
     let r = einstellungen_antwort(&z, &a("GET", "/api/einstellungen/stand", &c, b""),
                                   "stand", &alle);
     assert_eq!(r.status, 502);

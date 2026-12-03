@@ -16,6 +16,7 @@ mod freigaben;
 mod geheim;
 mod dienst;
 mod modul_vorlage;
+mod modulfreigabe;
 mod mojo;
 mod pixel;
 mod speicherwacht;

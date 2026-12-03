@@ -2609,8 +2609,65 @@ Nutzers; der Installer legt ihn unter einem eigenen Nutzer an.
 
 **Stand:** Gebaut sind Punkt 1 (Rechteliste `RECHTE`), Punkt 5 (Vorlage,
 `--module-neu`, `--module-pruefen` mit Prüfsumme über alle Dateien, Dateinamen
-und -grenzen, ohne symbolische Verweise) und Punkt 6 für Sonden (`status.rs`).
-Offen sind Punkt 2 (Freigabe), 3 (Sandbox-iframe) und 4 (Modul-Socket).
+und -grenzen, ohne symbolische Verweise), Punkt 6 für Sonden (`status.rs`) und
+seit **03.12.2026 Punkt 2 — die Freigabe** (`modulfreigabe.rs`).
+
+**Punkt 2 im Einzelnen:** `config/module/freigaben.json` (0600, atomar
+geschrieben, ein Schreiber — Regel 5t) hält je Modul Prüfsumme und
+freigegebene Rechte. `module_erkennen` lädt ein nachgelegtes Modul **nur**
+mit gültiger Freigabe; sonst steht der Grund in der Fehlerliste („nicht
+freigegeben", „Inhalt geändert (freigegeben …, jetzt …)", „Recht nicht mit
+freigegeben: …"). Die Prüfsumme kommt aus `modul_vorlage::pruefsumme` —
+**derselben** Funktion, die `--module-pruefen` dem Menschen zeigt; eine
+Anzeige, die anders rechnet als die Prüfung, wäre eine Lüge. Fehlt die
+Ablage oder ist sie kaputt, ist **nichts** freigegeben (die sichere Seite),
+und der Grund wird gemeldet. Die Rechte werden mitgespeichert und beim Laden
+gegen die verlangten geprüft: ein Modul, das später ein zusätzliches Recht
+verlangt, fällt durch, auch wenn die Dateien gleich blieben.
+
+**Punkt 3, entschieden am 03.12.2026 (smilez):** „So umsetzen." Der Einwand,
+der vorher kam, war wichtig und ist hiermit beantwortet: **der iframe läuft
+nicht auf dem Pi.** Er ist kein Betriebssystem-Sandkasten, sondern eine
+Browser-Regel (opaker Ursprung) im Browser des Geräts, das die Oberfläche
+anschaut. Der Pi liefert weiter nur Bytes aus; die Last ist null. Die
+Bare-Metal-Entscheidung („keine Container") betrifft den **Prozess** Chimera
+und bleibt unberührt — Punkt 4 (eigener Prozess unter eigenem Nutzer) ist die
+System-Ebene, Punkt 3 ist die Browser-Ebene. Sie ersetzen einander nicht.
+
+Warum es Punkt 3 überhaupt braucht, obwohl die Freigabe steht: Eine Freigabe
+gilt für den geprüften Stand — sie sagt **nichts** über das, was das Modul
+zur Laufzeit tut. Im selben Ursprung hätte es Cookie und `window.chimera`;
+ein später nachgeladener Skriptrest wäre nicht aufzuhalten. Die Freigabe ist
+die Schwelle, der iframe ist die Wand dahinter.
+
+**Die Brücke bleibt klein, weil `window.chimera` klein ist:** `{ api, sprache }`.
+Ein nachgelegtes Modul bekommt im iframe ein vom **Gateway** erzeugtes
+Dokument (nicht aus dem Modulordner — sonst könnte das Modul seine eigene
+Brücke fälschen), das `window.chimera` aus `postMessage`-Aufrufen an den
+Rahmen baut. Der Rahmen prüft `event.source === iframe.contentWindow` (der
+Ursprung ist „null", er taugt nicht als Kennzeichen) und ruft die echte `api`
+mit dem Cookie der Seite. Antworten gehen denselben Weg zurück. Eingebaute
+Module laufen unverändert im Rahmen — sie sind Teil des Binarys.
+
+**Punkt 3, gebaut am 03.12.2026.** `zeigeModul` im Rahmen verzweigt: ein
+nachgelegtes Modul landet in `<iframe sandbox="allow-scripts">` (ohne
+`allow-same-origin`, also opaker Ursprung) und lädt `/module/<name>/_bruecke.html`.
+Dieses Dokument erzeugt das **Gateway** (`bruecke_dokument`), nie der
+Modulordner — ein Modul, das eine eigene `_bruecke.html` mitbringt, wird
+ignoriert (und die Route antwortet ohne Freigabe mit 404). Die Brücke baut
+`window.chimera` aus `postMessage`-Aufrufen; der Rahmen prüft
+`event.source === iframe.contentWindow` und ruft die echte `api` mit dem
+Cookie der Seite. Eingebaute Module laufen unverändert im Rahmen.
+
+**Bewusst offen (benannte Grenze):** die CSP der Modulseite (Punkt 3 des
+Regeltexts: `connect-src` und `eval` gesperrt) ist **noch nicht** gesetzt. Der
+opake Ursprung verhindert bereits den Zugriff auf Sitzung und Elternfenster;
+was fehlt, ist die Sperre gegen eigene Netz-Aufrufe aus dem Modul heraus. Sie
+nachzuziehen heißt: einen `Content-Security-Policy`-Header auf der
+Brückenantwort — klein, aber eigenständig zu belegen, deshalb nicht mit
+hineingezogen.
+
+Offen sind die CSP und Punkt 4 (Modul-Socket).
 **Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).

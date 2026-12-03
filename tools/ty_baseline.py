@@ -44,7 +44,14 @@ def ty_aufrufen(pfade: tuple[str, ...]) -> tuple[bool, str]:
     """ty laufen lassen. Rueckgabe: (geklappt, Ausgabe)."""
     try:
         lauf = subprocess.run(
-            ["ty", "check", "--output-format", "concise", *pfade],
+            # `import-not-found` ist UMGEBUNGSABHAENGIG: lokal sind PIL und
+            # die Display-Pakete installiert, in der CI nicht. Eine Baseline,
+            # die davon abhaengt, ist auf dem Entwicklungsrechner gruen und
+            # in der CI rot -- genau das ist am 03.12. passiert. Die Pruefung
+            # soll Codefehler finden, nicht fehlende Pakete; dafuer gibt es
+            # Installer und Install-Tests.
+            ["ty", "check", "--output-format", "concise",
+             "--ignore", "import-not-found", *pfade],
             capture_output=True, text=True, timeout=900, check=False)
     except FileNotFoundError:
         return False, "ty ist nicht installiert"

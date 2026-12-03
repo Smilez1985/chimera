@@ -245,7 +245,7 @@ pub fn manifest_lesen(verzeichnis: &str, text: &str, eingebaut: bool) -> Result<
 /// Alle gueltigen Module: eingebaute, dann Dateien aus `dir`. Gleicher Name:
 /// das eingebaute gewinnt (ein nachgelegtes darf es nicht ersetzen). Ergebnis
 /// sortiert nach Reihenfolge, dann Name; zweiter Teil sind die Meldungen.
-pub fn module_erkennen(dir: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
+pub fn module_erkennen(dir: Option<&Path>, freigaben: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
     let mut ok: BTreeMap<String, Modul> = BTreeMap::new();
     let mut fehler = Vec::new();
     for e in EINGEBAUT {
@@ -255,6 +255,15 @@ pub fn module_erkennen(dir: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
             }
             Err(f) => fehler.push(format!("eingebautes Modul {}: {f}", e.name)),
         }
+    }
+    // Die Freigaben: fehlt die Ablage, ist nichts freigegeben -- dann wird
+    // kein nachgelegtes Modul geladen (die sichere Seite).
+    let (katalog, katalog_hinweis) = match freigaben {
+        Some(p) => crate::modulfreigabe::lesen(p),
+        None => (std::collections::BTreeMap::new(), None),
+    };
+    if let Some(h) = katalog_hinweis {
+        fehler.push(h);
     }
     if let Some(d) = dir {
         if let Ok(rd) = std::fs::read_dir(d) {
@@ -271,7 +280,34 @@ pub fn module_erkennen(dir: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
                             fehler.push(format!("Modul {n}: Name schon vergeben, uebergangen"))
                         }
                         Ok(m) => {
-                            ok.insert(m.name.clone(), m);
+                            // DESIGN 5v, Punkt 2: "Neu gefunden heisst
+                            // nicht aktiv." Ein nachgelegtes Modul laeuft
+                            // heute im selben Ursprung wie der Rahmen --
+                            // bis der Sandkasten steht, ist die Freigabe
+                            // die einzige Schwelle. Ohne gueltige Freigabe
+                            // wird es NICHT geladen, und der Grund steht da.
+                            let summe = match crate::modul_vorlage::pruefsumme(&d.join(&n)) {
+                                Ok(x) => x,
+                                Err(f) => {
+                                    fehler.push(format!("Modul {n}: Pruefsumme nicht bildbar: {f}"));
+                                    continue;
+                                }
+                            };
+                            let frei = katalog.get(&m.name);
+                            let befund = match frei {
+                                None => Some(format!("Modul {n}: nicht freigegeben (wartet auf Freigabe)")),
+                                Some(e) => {
+                                    let mut e2 = std::collections::BTreeMap::new();
+                                    e2.insert(m.name.clone(), e.clone());
+                                    crate::modulfreigabe::pruefen(&e2, &m.name, &summe, &m.rechte).err()
+                                }
+                            };
+                            match befund {
+                                None => {
+                                    ok.insert(m.name.clone(), m);
+                                }
+                                Some(grund) => fehler.push(grund),
+                            }
                         }
                     },
                 }
@@ -281,6 +317,76 @@ pub fn module_erkennen(dir: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
     let mut v: Vec<Modul> = ok.into_values().collect();
     v.sort_by(|a, b| (a.reihenfolge, &a.name).cmp(&(b.reihenfolge, &b.name)));
     (v, fehler)
+}
+
+/// Der feste Name des Brueckendokuments. Er beginnt mit `_`, damit er nicht
+/// mit einem Modul-Einstieg verwechselt wird, und `modul_datei` liefert ihn
+/// **niemals** aus dem Modulordner -- sonst koennte ein Modul seine eigene
+/// Bruecke faelschen und die Sperre waere wirkungslos.
+pub const BRUECKE: &str = "_bruecke.html";
+
+/// Das Dokument, das ein nachgelegtes Modul im `iframe` bekommt
+/// (DESIGN 5v, Punkt 3).
+///
+/// Es wird **hier** erzeugt und nicht vom Modul geliefert. Es baut
+/// `window.chimera` aus `postMessage`-Aufrufen an den Rahmen: `api` schickt
+/// eine Anfrage und wartet auf die Antwort mit derselben Kennung. Der
+/// Rahmen ruft die echte `api` mit dem Cookie der Seite -- das Modul sieht
+/// weder Cookie noch `window.chimera` des Rahmens.
+///
+/// Die Kennungen sind Zufallszahlen aus Zeit und Zaehler: Vorhersagbare
+/// Kennungen liessen sich von aussen beantworten.
+fn bruecke_dokument(name: &str, einsiedlung: &str, element: &str) -> String {
+    let n = name.replace('"', "");
+    let e = einsiedlung.replace('"', "");
+    let el = element.replace('"', "");
+    format!(
+        r#"<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{{margin:0;padding:0;height:100%;font:14px/1.4 system-ui,sans-serif}}</style>
+</head><body>
+<script>
+(function () {{
+  var offen = {{}}, zaehler = 0;
+  window.chimera = {{
+    sprache: "de",
+    api: function (pfad, koerper) {{
+      return new Promise(function (ok, nein) {{
+        var id = String(Date.now()) + "-" + (++zaehler) + "-" + Math.random().toString(36).slice(2);
+        offen[id] = {{ ok: ok, nein: nein }};
+        parent.postMessage({{ art: "api", id: id, pfad: pfad, koerper: koerper || null }}, "*");
+      }});
+    }}
+  }};
+  addEventListener("message", function (ev) {{
+    // Nur der Rahmen. Ein opaker Ursprung hat origin "null", er taugt
+    // nicht als Kennzeichen -- die Quelle ist das einzige Merkmal.
+    if (ev.source !== parent) return;
+    var d = ev.data || {{}};
+    if (d.art === "antwort" && Object.prototype.hasOwnProperty.call(offen, d.id)) {{
+      var w = offen[d.id];
+      delete offen[d.id];
+      if (d.ok) w.ok(d.wert); else w.nein(new Error(d.grund || "abgelehnt"));
+    }} else if (d.art === "sprache" && typeof d.sprache === "string") {{
+      window.chimera.sprache = d.sprache;
+    }}
+  }});
+  var s = document.createElement("script");
+  s.src = "/module/{n}/{e}";
+  s.onload = function () {{
+    var knoten = document.createElement("{el}");
+    document.body.appendChild(knoten);
+  }};
+  s.onerror = function () {{
+    document.body.textContent = "Modul nicht ladbar";
+  }};
+  document.head.appendChild(s);
+}})();
+</script>
+</body></html>"#,
+        n = n, e = e, el = el
+    )
 }
 
 fn modul_datei(dir: Option<&Path>, name: &str, datei: &str) -> Option<(String, Vec<u8>)> {
@@ -350,6 +456,10 @@ pub struct Zustand {
     /// 14.11.), und nur mit dem Einmal-Code aus dem Protokoll.
     hash: Mutex<String>,
     pub modul_dir: Option<PathBuf>,
+    /// Ablage der Modul-Freigaben (`config/module/freigaben.json`).
+    /// ``None`` heisst: keine Freigabe-Ablage -- dann wird **kein**
+    /// nachgelegtes Modul geladen (DESIGN 5v, Punkt 2). Die sichere Seite.
+    pub modul_freigaben: Option<PathBuf>,
     pub sitzung_socket: PathBuf,
     pub strom: Arc<Strom>,
     /// Nur Anfragen aus dem eigenen Netz bedienen (Vorgabe an, `CHIMERA_WEB_LAN_NUR=0` schaltet ab).
@@ -365,6 +475,7 @@ impl Zustand {
         Zustand {
             hash: Mutex::new(hash),
             modul_dir,
+            modul_freigaben: None,
             sitzung_socket,
             strom,
             nur_lan: true,
@@ -566,7 +677,7 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
             json_antwort(200, json!({"ok": true}))
         }
         ("GET", "/api/module") => {
-            let (m, f) = module_erkennen(z.modul_dir.as_deref());
+            let (m, f) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
             for x in &f {
                 melden(Stufe::Warnung, &format!("Web-Modul verworfen: {x}"));
             }
@@ -576,12 +687,32 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
                     "name": m.name, "titel": m.titel, "symbol": m.symbol,
                     "reihenfolge": m.reihenfolge, "einstieg": m.einstieg,
                     "element": m.element, "rechte": m.rechte,
+                    // Der Rahmen braucht die Unterscheidung: eingebaute
+                    // laufen im Rahmen, nachgelegte im Sandkasten
+                    // (DESIGN 5v, Punkt 3).
+                    "eingebaut": m.eingebaut,
                 })).collect::<Vec<_>>(), "verworfen": f}),
             )
         }
         ("GET", p) if p.starts_with("/module/") => {
             let rest = &p["/module/".len()..];
             match rest.split_once('/') {
+                // Das Brueckendokument fuer nachgelegte Module (DESIGN 5v,
+                // Punkt 3). Es kommt aus **diesem** Code, nie aus dem
+                // Modulordner -- und nur fuer Module, die freigegeben sind.
+                Some((n, d)) if d == BRUECKE => {
+                    let (liste, _) = module_erkennen(z.modul_dir.as_deref(),
+                                                     z.modul_freigaben.as_deref());
+                    match liste.iter().find(|m| m.name == n && !m.eingebaut) {
+                        Some(m) => Antwort {
+                            status: 200,
+                            typ: "text/html; charset=utf-8".into(),
+                            body: bruecke_dokument(&m.name, &m.einstieg, &m.element).into_bytes(),
+                            cookie: None,
+                        },
+                        None => fehler(404, "nicht gefunden"),
+                    }
+                }
                 Some((n, d)) => match modul_datei(z.modul_dir.as_deref(), n, d) {
                     Some((typ, body)) => Antwort { status: 200, typ, body, cookie: None },
                     None => fehler(404, "nicht gefunden"),
@@ -687,7 +818,7 @@ fn hat_recht(module: &[Modul], name: &str, recht: &str) -> bool {
 }
 
 fn status_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     if !hat_recht(&m, "status", "status") {
         return fehler(403, "Modul status hat das Recht 'status' nicht");
     }
@@ -783,7 +914,7 @@ pub fn schreibrecht_vergeben(module: &[Modul], recht: &str) -> bool {
 /// `anbieter-schreiben` (DESIGN 5t, 5v). Das Gateway prueft das Recht bei jedem
 /// Aufruf; Schluessel erscheinen in keiner Antwort.
 fn anbieter_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     anbieter_antwort(z, a, was, &m)
 }
 
@@ -846,7 +977,7 @@ fn anbieter_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort
 /// und die Modellreihenfolge zum Ansehen. Geschrieben wird nur ueber
 /// `daten::wahl_feld_setzen` -- ein Feld, ein Ort (siehe `wahl.rs`).
 fn wahl_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     wahl_antwort(z, a, was, &m)
 }
 
@@ -956,7 +1087,7 @@ fn wahl_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
 /// eigenen Kopf und der Browser hat den Zähler genau für das Bild, das er
 /// bekommen hat. Unverändert heißt 204 ohne ein einziges Pixel.
 fn anzeige_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     anzeige_antwort(z, a, was, &m)
 }
 
@@ -1069,7 +1200,7 @@ fn anzeige_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort 
 /// Wettlauf, den niemand bemerkt, bis am Gerät etwas anderes steht als im
 /// Browser.
 fn einstellungen_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     einstellungen_antwort(z, a, was, &m)
 }
 
@@ -1283,7 +1414,7 @@ fn passwort_aendern(z: &Zustand, a: &Anfrage) -> Antwort {
 }
 
 fn netz_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     netz_antwort(z, a, was, &m)
 }
 
@@ -1363,7 +1494,7 @@ fn netz_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
 /// die Arbeit. Der Token geht **nur hinein**: `stand` nennt Konto und Rechte,
 /// nie den Wert.
 fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     let (recht, nur_post) = match was {
         "stand" => ("github-lesen", false),
         "token" | "ziel" | "loeschen" | "sperren" | "repository" | "api" => ("github-schreiben", true),
@@ -1445,7 +1576,7 @@ fn github_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
 }
 
 fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     let (recht, nur_post) = match was {
         "stand" => ("telegram-lesen", false),
         "token" | "erlaubt" | "absender" | "loeschen" => ("telegram-schreiben", true),
@@ -1517,7 +1648,7 @@ fn telegram_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
 }
 
 fn ssh_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     let (recht, nur_post) = match was {
         "lesen" => ("ssh-lesen", false),
         "setzen" => ("ssh-schreiben", true),
@@ -1640,7 +1771,7 @@ fn ssh_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
 /// schreibender Weg (`anbieter-schreiben`) -- ein Abruf beim Anbieter ist
 /// keine Leseoperation an unserem Zustand, er kostet beim Anbieter.
 fn quota_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     quota_antwort(z, a, was, &m)
 }
 
@@ -1675,7 +1806,7 @@ fn quota_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwort {
 /// Der eigene Verbrauch (DESIGN „Verbrauch" 15.11.2026). Lesen genuegt:
 /// geschrieben wird er vom Dienst ueber `op: verbrauch_notieren`.
 fn verbrauch_api(z: &Zustand, a: &Anfrage) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     if !schreibrecht_vergeben(&m, "anbieter-lesen") {
         return fehler(403, "kein Modul hat das Recht 'anbieter-lesen'");
     }
@@ -1691,7 +1822,7 @@ fn verbrauch_api(z: &Zustand, a: &Anfrage) -> Antwort {
 }
 
 fn freigaben_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     freigaben_antwort(z, a, was, &m)
 }
 
@@ -1748,7 +1879,7 @@ fn freigaben_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> Antwor
 }
 
 fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht steht im Manifest; das Gateway reicht nur durch, was eingetragen ist.
-    let (m, _) = module_erkennen(z.modul_dir.as_deref());
+    let (m, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
     if !hat_recht(&m, "chat", "chat") {
         return fehler(403, "Modul chat hat das Recht 'chat' nicht");
     }
