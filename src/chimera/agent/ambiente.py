@@ -69,22 +69,59 @@ FENSTER = (
 )
 
 
-def _fenster(stunde: int):
+def _fenster(stunde: int, tabelle=None):
+    """Die Namens-Gewichte zur Stunde. `tabelle` leer = die Konstante FENSTER."""
     h = int(stunde) % 24
-    for von, bis, namen in FENSTER:
+    for von, bis, namen in (tabelle or FENSTER):
         if von <= h < bis:
             return namen
     return {}
 
 
-def kandidaten(stunde: int) -> tuple[str, ...]:
+def fenster_pruefen(wert):
+    """Eine Zeittabelle pruefen. Rueckgabe: normalisierte Tabelle oder None.
+
+    Erwartet ``[[von, bis, {"NAME": gewicht}], ...]`` mit ``0 <= von < bis <=
+    24`` und Gewichten > 0. Ein Gewicht von 0 waere dasselbe wie "nicht
+    eintragen" -- es still zu erlauben hiesse, eine Tabelle anzunehmen, die
+    etwas anderes bedeutet, als sie sagt.
+    """
+    if not isinstance(wert, (list, tuple)) or not wert:
+        return None
+    out: list[tuple[int, int, dict]] = []
+    for e in wert:
+        if not isinstance(e, (list, tuple)) or len(e) != 3:
+            return None
+        von, bis, namen = e
+        if isinstance(von, bool) or isinstance(bis, bool):
+            return None
+        if not (isinstance(von, int) and isinstance(bis, int)):
+            return None
+        if not (0 <= von < 24 and 0 < bis <= 24 and von < bis):
+            return None
+        if not isinstance(namen, dict):
+            return None
+        gewichte: dict[str, float] = {}
+        for name, g in namen.items():
+            if not isinstance(name, str) or not name:
+                return None
+            if isinstance(g, bool) or not isinstance(g, (int, float)):
+                return None
+            if g <= 0:
+                return None
+            gewichte[name] = float(g)
+        out.append((von, bis, gewichte))
+    return tuple(out)
+
+
+def kandidaten(stunde: int, tabelle=None) -> tuple[str, ...]:
     """Die Ausdruecke, die zu dieser Stunde vorkommen duerfen (leer = Ruhe)."""
-    return tuple(_fenster(stunde))
+    return tuple(_fenster(stunde, tabelle))
 
 
-def gewicht(name: str, stunde: int) -> float:
+def gewicht(name: str, stunde: int, tabelle=None) -> float:
     """Wie gern dieser Ausdruck zu dieser Stunde kommt (0 = nie)."""
-    return float(_fenster(stunde).get(name, 0.0))
+    return float(_fenster(stunde, tabelle).get(name, 0.0))
 
 
 class Ambiente:
@@ -101,6 +138,10 @@ class Ambiente:
         self._zufall = zufall
         self.einstellen(ruhe_min_s, ruhe_max_s)
         self._sperre_s: int = SPERRE_JE_AUSDRUCK_S
+        #: Die Zeittabelle: welche Ausdruecke zu welcher Stunde und mit
+        #: welchem Gewicht. Vorgabe ist die Konstante; der Dienst kann sie
+        #: aus der Ablage ersetzen (03.12.2026).
+        self._fenster = FENSTER
         self._letzter: float | None = None
         self._letzter_name: str | None = None
         self._je: dict[str, float] = {}
@@ -141,6 +182,23 @@ class Ambiente:
     def sperre(self) -> int:
         return self._sperre_s
 
+    def einstellen_fenster(self, tabelle) -> bool:
+        """Die Zeittabelle setzen. Ungueltiges aendert **nichts**.
+
+        Geprueft wird hier, nicht im Aufrufer: eine Tabelle mit Stunde 25
+        oder einem Gewicht von 0 wuerde die Auswahl still verfaelschen --
+        ein Ausdruck kaeme nie oder immer.
+        """
+        geprueft = fenster_pruefen(tabelle)
+        if geprueft is None:
+            return False
+        self._fenster = geprueft
+        return True
+
+    @property
+    def fenster(self):
+        return self._fenster
+
     # --- Entscheidung -----------------------------------------------------
 
     def tick(self, *, stunde: int, frei: bool, haelt: bool,
@@ -160,7 +218,7 @@ class Ambiente:
             return None
         if jetzt < self._faellig:
             return None
-        namen = [n for n in kandidaten(stunde)
+        namen = [n for n in kandidaten(stunde, self._fenster)
                  if n in vorhanden and n not in KEIN_FILLER]
         if not namen:
             # Fenster ohne Kandidaten (Nacht): Frist neu ziehen, nicht jeden
@@ -175,7 +233,7 @@ class Ambiente:
         if not erlaubt:
             # Weiche Sperre: der am laengsten nicht gezeigte darf doch.
             erlaubt = sorted(namen, key=lambda n: alter[n], reverse=True)[:1]
-        gewichte = [gewicht(n, stunde) for n in erlaubt]
+        gewichte = [gewicht(n, stunde, self._fenster) for n in erlaubt]
         rest = self._zufall() * sum(gewichte)
         wahl = erlaubt[-1]
         for name, g in zip(erlaubt, gewichte):

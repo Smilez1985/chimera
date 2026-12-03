@@ -219,5 +219,20 @@ for _ in range(400):
         break
 pruefe(zweiter != erster, True, f"nicht derselbe zweimal hintereinander ({erster} -> {zweiter})")
 
+print("=== Zeittabelle ist einstellbar (03.12.2026) ===")
+# Vorher war FENSTER eine Modulkonstante: welcher Ausdruck zu welcher Stunde
+# kommt, liess sich nirgends aendern.
+from chimera.agent.ambiente import FENSTER as VORGABE, kandidaten
+a3 = Ambiente()
+pruefe(kandidaten(3, a3.fenster), (), "Vorgabe: um 3 Uhr ruht es")
+pruefe(a3.einstellen_fenster([[0, 24, {"COFFEE": 1.0}]]), True, "eigene Tabelle angenommen")
+pruefe(kandidaten(3, a3.fenster), ("COFFEE",), "jetzt kommt Kaffee auch um 3")
+# Ungueltiges aendert nichts -- sonst waere die Tabelle still verfaelscht.
+pruefe(a3.einstellen_fenster([[25, 26, {"A": 1.0}]]), False, "Stunde 25 abgelehnt")
+pruefe(a3.einstellen_fenster([[1, 2, {"A": 0}]]), False, "Gewicht 0 abgelehnt")
+pruefe(a3.einstellen_fenster([[5, 5, {"A": 1.0}]]), False, "leeres Fenster abgelehnt")
+pruefe(kandidaten(3, a3.fenster), ("COFFEE",), "nach den Fehlversuchen gilt weiter die eigene Tabelle")
+pruefe(a3.einstellen_fenster(VORGABE), True, "die Vorgabe ist selbst gueltig")
+
 print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

@@ -216,6 +216,14 @@ mod tests {
         std::thread::spawn(move || {
             if let Ok((strom, _)) = horcher.accept() {
                 let mut w = strom.try_clone().expect("clone");
+                // **Erst den Auftrag lesen.** Ohne das antwortete der Server
+                // sofort und schloss den Socket, waehrend der Client noch
+                // schrieb -- unter Last traf er dann einen geschlossenen
+                // Socket ("Broken pipe, os error 32", CI am 03.12.2026).
+                let mut zeile = String::new();
+                if let Ok(r) = strom.try_clone() {
+                    BufReader::new(r).read_line(&mut zeile).ok();
+                }
                 // eine Zwischenzeile und dann die Endzeile
                 writeln!(w, r#"{{"art":"update","ereignis":{{"art":"zustand","text":"denkt"}}}}"#).ok();
                 writeln!(w, r#"{{"ok":true,"text":"fertig","anbieter":"a","modell":"m","auftraege":0}}"#).ok();

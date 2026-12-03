@@ -19,6 +19,8 @@ import re
 import tempfile
 from pathlib import Path
 
+from ..agent.ambiente import FENSTER as AMBIENTE_FENSTER, fenster_pruefen
+
 #: Die Frisuren, die der Renderer wirklich zeichnen kann — abgeleitet aus
 #: ``draw_hair_<name>`` in ``render/avatar.py`` (neun, eine mehr als Noisy).
 #: Die Liste steht hier, weil sie die **Eingabe** prüft; dass der Renderer
@@ -76,7 +78,8 @@ FELDER = ("frisur", "farbe", "kontrast", "helligkeit_tag",
           "filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
           # Sperre je Ausdruck (03.12.2026): wie lange derselbe Filler
           # fruehestens wieder kommen darf.
-          "filler_sperre_minuten", "filler_sekunden")
+          "filler_sperre_minuten", "filler_sekunden",
+          "filler_fenster")
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _UHRZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -291,6 +294,9 @@ class Avatar:
             "filler_sekunden": (
                 sekunden_pruefen(v.get("filler_sekunden"))
                 or STANDARD_FILLER_SEKUNDEN),
+            "filler_fenster": (
+                fenster_pruefen(v.get("filler_fenster"))
+                or None),
         }
 
     def laden(self) -> dict:
@@ -349,7 +355,8 @@ class Avatar:
         if feld == "nacht_dimmen":
             return schalter_pruefen(wert)
         if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
-                    "filler_sperre_minuten", "filler_sekunden"):
+                    "filler_sperre_minuten", "filler_sekunden",
+          "filler_fenster"):
             return minuten_pruefen(wert)
         return None
 
@@ -440,6 +447,15 @@ class Avatar:
         lo = int(self._werte.get("filler_ruhe_min_minuten") or STANDARD_FILLER_MIN)
         hi = int(self._werte.get("filler_ruhe_max_minuten") or STANDARD_FILLER_MAX)
         return (min(lo, hi), max(lo, hi))
+
+    def get_filler_fenster(self):
+        """Die Zeittabelle (welche Ausdruecke wann und mit welchem Gewicht).
+
+        Ohne eigene Angabe die Konstante aus `ambiente.py` -- dann gibt es
+        keinen zweiten Ort, an dem eine Vorgabe steht.
+        """
+        eig = self._werte.get("filler_fenster")
+        return eig if eig else AMBIENTE_FENSTER
 
     def get_filler_sekunden(self) -> int:
         """Standzeit eines Fillers ohne eigene Laenge, in Sekunden."""
@@ -578,6 +594,10 @@ class Avatar:
             # agent/face.py.
             "filler_sperre_minuten": self.get_filler_sperre(),
             "filler_sekunden": self.get_filler_sekunden(),
+            # Die Tabelle kommt als Liste von [von, bis, {name: gewicht}] --
+            # ohne eigene Angabe die Konstante (kein zweiter Ort fuer eine
+            # Vorgabe).
+            "filler_fenster": [list(e) for e in self.get_filler_fenster()],
             "pfad": str(self.pfad),
             "hinweise": list(self._hinweise),
         }
