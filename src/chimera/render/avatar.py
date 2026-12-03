@@ -680,7 +680,12 @@ class NoisyRenderer:
         # Gedeckelte Bildzeit: haengt die CPU zwei Sekunden, springt der
         # Zug trotzdem nur um einen Bruchteil weiter statt eine Phase zu
         # ueberspringen.
-        dt = min(TOKE_MAX_SCHRITT, max(0.0, jetzt - self.toke_letzte_zeit))
+        # `toke_letzte_zeit` ist optional (None, solange kein Zug lief). Der
+        # Vorlauf oben setzt sie -- aber das sieht nur, wer den Zweig liest.
+        # Lokal und mit Rueckfall ist es fuer ty UND fuer den Leser klar:
+        # ohne vorherigen Stand ist der Schritt 0.
+        _letzte = self.toke_letzte_zeit
+        dt = 0.0 if _letzte is None else min(TOKE_MAX_SCHRITT, max(0.0, jetzt - _letzte))
         self.toke_letzte_zeit = jetzt
         self.toke_phase = (self.toke_phase
                            + dt * max(0.1, speed) / TOKE_PERIOD) % 1.0

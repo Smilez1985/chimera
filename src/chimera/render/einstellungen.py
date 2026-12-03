@@ -478,7 +478,13 @@ class Avatar:
             rest = rest or 24 * 60
             if naechste is None or rest < naechste[0]:
                 naechste = (rest, grenze)
-        return naechste[1] if naechste else bis
+        # Explizit statt truthiness: `(rest, grenze)` ist immer wahr, weil
+        # `rest = rest or 24*60` mindestens 1 ist. Die Pruefung auf None sagt,
+        # was gemeint ist -- und bleibt richtig, falls die Grenzenliste einmal
+        # leer sein sollte.
+        if naechste is None:
+            return bis
+        return naechste[1]
 
     def _ueberlagerung(self, jetzt_zone: str, jetzt_s: float | None = None) -> int | None:
         """Gilt die vorübergehende Helligkeit? Dann ihren Wert, sonst ``None``."""

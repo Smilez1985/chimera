@@ -60,7 +60,10 @@ def build_registry(*, probe_network: bool = True) -> tuple[Registry, list[str]]:
     if gateway.erreichbar():
         notes.append("Gateway: erreichbar ✓")
         try:
-            liste = gateway.anfragen({"op": "anbieter_liste"})
+            # `anfragen` liefert ein Objekt; ohne die Annotation haelt ty
+            # jede Feldlesung fuer beliebig (`object`) und meldet die
+            # Schleife unten als "moeglicherweise nicht iterierbar".
+            liste: dict = gateway.anfragen({"op": "anbieter_liste"})
         except LLMError as exc:
             liste = {"ok": False, "fehler": {"text": str(exc)}}
         for eintrag in (liste.get("anbieter") or []):

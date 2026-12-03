@@ -28,7 +28,11 @@ from __future__ import annotations
 import logging
 import threading
 from dataclasses import dataclass, field, replace
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
+
+if TYPE_CHECKING:                      # nur fuer ty, kein Import zur Laufzeit
+    from ..ablage import Ablage
+    from .loop import Agent
 
 log = logging.getLogger(__name__)
 
@@ -133,7 +137,7 @@ class Session:
     einem Kanal — der Verlauf ist für alle derselbe.
     """
 
-    agent: object
+    agent: "Agent"
     log_size: int = 50
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
     _turns: list[Turn] = field(default_factory=list, repr=False)
@@ -151,15 +155,15 @@ class Session:
     _subs: list = field(default_factory=list, repr=False)
     _strom_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     #: Die Sitzungsablage (Regel 8d); ohne sie lebt der Verlauf nur im RAM.
-    ablage: object = None
+    ablage: "Ablage | None" = None
     #: Wie das Gesicht gesetzt wird (Regel 5s). Der Dienst reicht hier seine
     #: Face-Bruecke ein; ohne sie kann die Anzeige nicht angesprochen werden,
     #: und das wird gemeldet statt verschwiegen (Regel 10h).
-    gesicht_setzen: object = None
+    gesicht_setzen: "Callable[[str], bool] | None" = None
     #: Wohin der Verbrauch eines Umlaufs gemeldet wird (DESIGN „Verbrauch"
     #: 15.11.2026). Der Dienst haengt hier den Weg zum Gateway ein; ohne sie
     #: wird nichts gezaehlt -- und das ist im Protokoll zu sehen, nicht still.
-    verbrauch_melden: object = None
+    verbrauch_melden: "Callable[[Turn], None] | None" = None
     #: Die Avatar-Einstellungen samt Vorschau (DESIGN, Regel
     #: „Avatar-Einstellungen"). Der Dienst haengt hier seine Bruecke ein; sie
     #: ist der **einzige** Schreiber der Ablage. Ohne sie antworten die
@@ -173,9 +177,10 @@ class Session:
         unbekannt ist. Der Aufrufer meldet das -- stilles Nichtstun waere
         die Fehlerklasse "es hat ja funktioniert".
         """
-        if self.gesicht_setzen is None:
+        setzen = self.gesicht_setzen
+        if setzen is None:
             return False
-        return bool(self.gesicht_setzen(name))
+        return bool(setzen(name))
 
     # --- Ereignisstrom (Regel 5s) -----------------------------------------
 
@@ -234,17 +239,19 @@ class Session:
         Protokolleintrag, keine kaputte Antwort. Ohne Verbrauch wird nichts
         gemeldet -- eine Null waere eine erfundene Zahl.
         """
-        if not turn.verbrauch or self.verbrauch_melden is None:
+        melden = self.verbrauch_melden
+        if not turn.verbrauch or melden is None:
             return
         try:
-            self.verbrauch_melden(turn)
+            melden(turn)
         except Exception:                             # noqa: BLE001
             log.exception("Verbrauch nicht gemeldet (%s/%s)",
                           turn.provider, turn.model)
 
     def hauptsitzung(self) -> str:
         """Name der Sitzung hinter ``haupt`` (ohne Ablage: ``haupt``)."""
-        return self.ablage.aktiv() if self.ablage is not None else "haupt"
+        abl = self.ablage
+        return abl.aktiv() if abl is not None else "haupt"
 
     def wechseln(self, uebergabe: str, tuer: str) -> str:
         """Neue Hauptsitzung beginnen (Regel 8d, 5s).
@@ -252,13 +259,14 @@ class Session:
         Die Sperre wird erst frei, wenn der laufende Turn zu Ende ist; danach
         zeigt ``haupt`` atomar auf die neue Sitzung. Die alte bleibt lesbar.
         """
-        if self.ablage is None:
+        abl = self.ablage
+        if abl is None:
             raise RuntimeError("keine Ablage -- kein Wechsel")
         from ..ablage import Verlauf
         with self._lock:
-            alt = self.ablage.aktiv()
-            neu = self.ablage.wechseln(uebergabe)
-            self.agent.history = Verlauf(self.ablage, self.ablage.laden())
+            alt = abl.aktiv()
+            neu = abl.wechseln(uebergabe)
+            self.agent.history = Verlauf(abl, abl.laden())
         self.emit("wechsel", tuer, f"{alt} -> {neu}")
         return neu
 
