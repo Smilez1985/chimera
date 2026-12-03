@@ -87,7 +87,9 @@ class Flaeche:
             from PIL import ImageDraw
             zeichner = ImageDraw.Draw(self.bild)
             links, _, rechts, _ = zeichner.textbbox((0, 0), text, font=schrift)
-            return rechts - links
+            # textbbox liefert Floats, die Breite wird als Pixel gebraucht --
+            # gerundet, nicht abgeschnitten (ein halber Pixel ist keiner).
+            return int(round(rechts - links))
         except Exception:                      # noqa: BLE001 -- ohne Pillow egal
             return len(text) * 6
 
