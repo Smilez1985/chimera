@@ -55,7 +55,12 @@ def mix_color(a: tuple[int, int, int], b: tuple[int, int, int],
 
     s = sa + (sb - sa) * t
     v = va + (vb - va) * t
-    return tuple(int(round(c * 255)) for c in colorsys.hsv_to_rgb(h, s, v))  # type: ignore[return-value]
+    # Fest auspacken statt tuple(generator): der Generator ist fuer ty ein
+    # tuple[int, ...] und passt nicht auf tuple[int, int, int]. Der
+    # frueher hier stehende `# type: ignore[return-value]` war ein
+    # mypy-Kommentar -- ty liest ihn nicht, also blieb der Befund stehen.
+    _rot, _gruen, _blau = (int(round(c * 255)) for c in colorsys.hsv_to_rgb(h, s, v))
+    return _rot, _gruen, _blau
 
 
 # --- Mischen ---------------------------------------------------------------

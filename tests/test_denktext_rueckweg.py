@@ -73,6 +73,7 @@ class Conn:
 
 class Reg(Registry):
     def __init__(self, conn):
+        super().__init__()      # setzt _conns, _tasks und pause
         self._conn = conn
         self._tasks = {}
         self._ziele = {}

@@ -203,12 +203,25 @@ class Panel:
     #: solange kein vollständiges Bild vorliegt. Der Anzeigespiegel
     #: veröffentlicht ihn (DESIGN, Regel „Anzeigespiegel"); er wird dafür
     #: **nicht** neu gerechnet.
-    bild_bytes: bytes | None = None
+    @property
+    def bild_bytes(self) -> bytes | None:
+        """Der zuletzt gezeigte Panelspeicher (RGB565) -- hier keiner.
+
+        **Property statt Attribut**, weil jede Unterklasse, die ein echtes
+        Bild haelt, es berechnet statt speichert. Vorher stand hier ein
+        Attribut und drueben eine Property: ty meldete das als "Read-only
+        attribute overrides a writable attribute" -- zu Recht, denn eine
+        Zuweisung waere hier erlaubt und dort nicht.
+        """
+        return None
     #: Kommt ein Bild auf Glas? ``False`` heißt: der Aufruf wird angenommen,
     #: aber niemand sieht etwas. Danach fragt der Dienst, wenn er die
     #: Statuszeile baut — nicht nach dem Klassennamen (sonst zählt eine
     #: Hülle, die noch auf die Leitung wartet, als „Panel da").
-    bereit: bool = True
+    @property
+    def bereit(self) -> bool:
+        """Kommt ein Bild auf Glas? Hier ja; Hüllen sagen Nein."""
+        return True
 
     def pruefe_groesse(self, image) -> None:
         if image.size != (self.width, self.height):
@@ -235,7 +248,9 @@ class NullPanel(Panel):
 
     #: Ein NullPanel nimmt Bilder an, zeigt sie aber nicht — ein Bild auf
     #: Glas entsteht nicht (Regel 8a).
-    bereit = False
+    @property
+    def bereit(self) -> bool:
+        return False
 
     def __init__(self, width: int = 240, height: int = 280,
                  *, convert: bool = True, fps: int = 15) -> None:
