@@ -867,6 +867,12 @@ class Chimera:
                 # (03.12.2026): vorher stand sie als Konstante im Modul, und
                 # der Nutzer konnte sie nirgends einstellen.
                 # Die Standzeit ohne eigene Laenge kommt aus derselben Ablage.
+                # Die Zeittabelle (welche Ausdruecke wann) kommt ebenfalls aus
+                # der Ablage; ungueltig -> Vorgabe bleibt, mit Protokoll.
+                fenster_holen = getattr(rt, "get_filler_fenster", None)
+                if fenster_holen is not None:
+                    if not self.ambiente.einstellen_fenster(fenster_holen()):
+                        log.warning("Zeittabelle ungueltig — Vorgabe gilt")
                 sek_holen = getattr(rt, "get_filler_sekunden", None)
                 if sek_holen is not None and self.face is not None:
                     self.face.filler_sekunden = float(sek_holen())

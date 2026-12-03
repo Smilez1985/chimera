@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die Zeittabelle ist einstellbar — damit ist der ROADMAP-Punkt
+  „Umgebungsparameter" geschlossen** (03.12.2026). `FENSTER` (welcher Ausdruck
+  zu welcher Stunde und mit welchem Gewicht) war eine Modulkonstante. Jetzt
+  Feld `filler_fenster` in der Ablage; `Ambiente` hält die Tabelle als
+  Instanzfeld, `kandidaten`/`gewicht` nehmen sie als Parameter, und eine
+  ungültige Tabelle **ändert nichts** (Stunde 25, Gewicht 0 oder `von >= bis`
+  werden mit Grund abgelehnt — sonst käme ein Ausdruck nie oder immer).
+  Ohne eigene Angabe gilt die Konstante: **kein zweiter Ort für eine
+  Vorgabe**. **Grenze:** Eingabe nur über die Ablage (JSON), nicht über die
+  Einstellungsseite — eine Tabelle braucht einen eigenen Editor; das ist als
+  eigene Aufgabe benannt, nicht verschwiegen.
+  Belege: test_ambiente 46 (mit Wirkungsprobe: Kaffee kommt nach eigener
+  Tabelle auch um 3 Uhr), test_einstellungen 107.
 - **Standzeit eines Fillers ohne eigene Länge ist einstellbar**
   (03.12.2026, Fortsetzung des ROADMAP-Punkts). `FILLER_SEKUNDEN` (20 s) stand
   als Konstante in `agent/face.py`; jetzt Feld `filler_sekunden` (1–120 s) in
