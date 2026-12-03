@@ -2675,7 +2675,34 @@ zu `<\/script` entschärft (als JavaScript dasselbe Zeichen, für den
 HTML-Parser kein Tag mehr). Das ist getestet — ein Modul mit `</script><script>`
 kommt nicht aus dem Block heraus.
 
-Offen ist nur noch Punkt 4 (Modul-Socket).
+**Punkt 4, entschieden und gebaut am 03.12.2026.** Braucht ein Modul eigene
+Logik (Netz, Datenbank, fremde Bibliothek), läuft sie als **eigener Prozess**
+unter **eigenem Nutzer** und spricht über einen Unix-Socket. Das Gateway
+reicht `/api/<modul>/…` dorthin durch.
+
+Drei Entscheidungen, die den Bau bestimmen:
+
+1. **Der Socket-Pfad ist eine Konvention, kein Manifest-Feld.**
+   `<CHIMERA_MODUL_SOCKET_DIR>/<name>.sock` (Vorgabe `/run/chimera`). Ein
+   Manifest-Feld wäre ein Ziel, das ein Modul selbst wählen dürfte — und der
+   Sitzungs-Socket des Agenten liegt im selben Dateisystem. Ein Modul, das
+   auf `sitzung.sock` zeigt, spräche mit dem Agenten statt mit dem Gateway.
+   Der Name wird mit `name_ok` geprüft; `..` ist damit ausgeschlossen.
+2. **Nur freigegebene, nachgelegte Module.** Eingebaute haben ihre Route
+   fest im Code (`/api/chat/`, `/api/status/` …) und werden **vorher**
+   abgefangen — ein nachgelegtes Modul heisst „chat" nie, weil der Name dann
+   schon vergeben ist (5v Punkt 2).
+3. **Grenzen beim Durchreichen:** Frist (nicht die 10 s der Sitzung — ein
+   Modul, das hängt, darf keinen Aufruf blockieren) und Körpergröße. Was das
+   Modul antwortet, wird durchgereicht, aber nur als JSON mit `ok`.
+
+**Die Grenze, die bleibt (und benannt gehört):** Das Gateway prüft, **dass**
+ein freigegebenes Modul seinen Dienst ruft — nicht, **was** der Dienst tut.
+Der Schutz kommt hier von der Betriebssystem-Ebene: eigener Nutzer, eigener
+Prozess, keine Rechte des Gateways. Das ist die Arbeit des Installers
+(Punkt 4b: Unit anlegen, Nutzer anlegen, Rückbau), nicht des Adapters.
+
+Offen ist Punkt 4b (Unit, Nutzer, Rückbau im Installer).
 **Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).

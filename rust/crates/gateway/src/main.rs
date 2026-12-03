@@ -613,7 +613,9 @@ fn main() -> ExitCode {
                             let sock = std::env::var("CHIMERA_SITZUNG_SOCKET")
                                 .unwrap_or_else(|_| sitzung::SOCKET.to_string());
                             let einrichtung = hash.trim().is_empty();
-                            match web::starten(hash, &adresse, web::modul_verzeichnis(), PathBuf::from(sock)) {
+                            let module = web::modul_verzeichnis();
+                            let freigaben = web::freigabe_datei(module.as_deref());
+                            match web::starten_mit(hash, &adresse, module, freigaben, PathBuf::from(sock)) {
                                 Ok(a) if einrichtung => melden(Stufe::Info, &format!(
                                     "Web-Oberflaeche auf http://{a} -- Einrichtungsbetrieb: noch kein Passwort gesetzt, die Seite fragt beim ersten Aufruf danach."
                                 )),

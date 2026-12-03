@@ -258,6 +258,57 @@ fn die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul() {
 }
 
 #[test]
+fn ein_modul_dienst_wird_durchgereicht_aber_nur_mit_freigabe() {
+    // DESIGN 5v, Punkt 4: Eigene Logik eines Moduls laeuft als eigener
+    // Prozess am Unix-Socket. Das Gateway reicht /api/<modul>/<op> durch --
+    // aber nur fuer ein freigegebenes Modul, und nur an den Socket, den die
+    // Konvention nennt (der Sitzungs-Socket liegt im selben Dateisystem).
+    use std::io::{BufRead, BufReader, Write};
+    let d = tmp("moduldienst");
+    std::fs::create_dir_all(d.join("zusatz")).unwrap();
+    std::fs::write(d.join("zusatz/manifest.json"), ok_manifest("zusatz")).unwrap();
+    std::fs::write(d.join("zusatz/zusatz.js"), "/* modul */").unwrap();
+    let frei = freigabe_fuer(&d, &[("zusatz", &[])]);
+
+    let run = d.join("run");
+    std::fs::create_dir_all(&run).unwrap();
+    let sock = run.join("zusatz.sock");
+    let l = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+
+    let mut z = zustand(Some(d.clone()), "/x".into());
+    z.modul_freigaben = Some(frei.clone());
+    // Ohne Socket-Verzeichnis: 503 mit Grund, nicht 404.
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("POST", "/api/zusatz/tun", &c, br#"{"x":1}"#));
+    assert_eq!(r.status, 503, "ohne Socket-Verzeichnis eine Auskunft, kein 404");
+
+    z.modul_sockets = Some(run.clone());
+    let h = std::thread::spawn(move || {
+        if let Ok((mut s, _)) = l.accept() {
+            let mut zeile = String::new();
+            BufReader::new(s.try_clone().unwrap()).read_line(&mut zeile).unwrap();
+            let v: Value = serde_json::from_str(zeile.trim()).unwrap_or(Value::Null);
+            let antwort = format!("{{\"ok\":true,\"op\":{}}}\n", v["op"]);
+            let _ = s.write_all(antwort.as_bytes());
+        }
+    });
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("POST", "/api/zusatz/tun", &c, br#"{"x":1}"#));
+    h.join().unwrap();
+    assert_eq!(r.status, 200, "der Dienst antwortet: {}", String::from_utf8_lossy(&r.body));
+    let v: Value = serde_json::from_slice(&r.body).unwrap();
+    assert_eq!(v["antwort"]["op"], "tun", "{v}");
+
+    // Ohne Freigabe: 404 -- und zwar ohne Unterschied zu "gibt es nicht",
+    // damit die Antwort nichts ueber vorhandene Module verraet.
+    let mut z2 = zustand(Some(d.clone()), "/x".into());
+    z2.modul_sockets = Some(run.clone());
+    let c2 = anmelden(&z2);
+    let r = behandle(&z2, &a("POST", "/api/zusatz/tun", &c2, b"{}"));
+    assert_eq!(r.status, 404);
+}
+
+#[test]
 fn ein_modul_mit_script_tag_bricht_nicht_aus_dem_brueckendokument_aus() {
     // Der Einstieg steht inline im Dokument. Ein `</script>` im Modulcode
     // wuerde den Block vorzeitig beenden und eigenen Code an die Spitze

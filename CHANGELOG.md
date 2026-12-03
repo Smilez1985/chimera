@@ -363,6 +363,26 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Modul-Dienste: eigene Logik als eigener Prozess** (03.12.2026, DESIGN 5v
+  Punkt 4). Braucht ein Modul mehr als die Oberfläche, spricht es über einen
+  Unix-Socket; das Gateway reicht `/api/<modul>/<op>` dorthin durch. Der
+  Socket-Pfad ist eine **Konvention** (`$CHIMERA_MODUL_SOCKET_DIR/<name>.sock`,
+  Vorgabe `/run/chimera`) und **kein Manifest-Feld** — ein Modul darf sein
+  Ziel nicht selbst wählen, sonst zeigte es auf `sitzung.sock` und spräche mit
+  dem Agenten statt mit dem Gateway. Grenzen beim Durchreichen: **5 s Frist**
+  (kürzer als die 10 s der Sitzung — ein hängendes Modul darf keinen Aufruf
+  blockieren) und **64 KiB** Körper; der Antwortweg ist nur JSON mit `ok`.
+  Ohne Socket-Verzeichnis oder ohne Dienst: **503 mit Grund**, nicht 404 —
+  die Auskunft „kein Dienst" ist etwas anderes als „gibt es nicht". Ein
+  nicht freigegebenes Modul ergibt **404**, ohne Unterschied zu einem
+  unbekannten Namen, damit die Antwort nichts verrät.
+  **Dabei behoben:** Die Freigabe aus Punkt 2 war im Betrieb **gar nicht
+  verdrahtet** — `starten` setzte `modul_freigaben` nie, nur die Tests taten
+  es. Jetzt kommt sie aus `CHIMERA_MODUL_FREIGABEN` oder
+  `<modulverzeichnis>/freigaben.json`. Ohne diesen Fund hätte Punkt 2 auf dem
+  Gerät jedes nachgelegte Modul abgelehnt.
+  Belege: Test reicht an einen echten Socket durch und prüft ohne/mit
+  Freigabe; Gegenprobe gemessen (**Freigabeprüfung aus → rot**).
 - **CSP für Modulseiten, und der Einstieg steht inline** (03.12.2026, DESIGN
   5v Punkt 3, letzter Teil). Das Brückendokument trägt jetzt
   `default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none';
