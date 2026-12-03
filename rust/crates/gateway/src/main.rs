@@ -17,6 +17,7 @@ mod geheim;
 mod dienst;
 mod modul_vorlage;
 mod modulfreigabe;
+mod moduldienst;
 mod mojo;
 mod pixel;
 mod speicherwacht;
@@ -744,6 +745,27 @@ fn main() -> ExitCode {
                 }
                 Err(e) => {
                     melden(Stufe::Fehler, &format!("Modul unzulaessig: {e}"));
+                    ExitCode::from(1)
+                }
+            },
+        },
+        Some("--modul-dienst") => match args.get(1) {
+            None => {
+                melden(Stufe::Fehler, "--modul-dienst braucht das Modulverzeichnis.");
+                ExitCode::from(2)
+            }
+            Some(p) => match moduldienst::aus_verzeichnis(&PathBuf::from(p)) {
+                Ok((name, unit)) => {
+                    // Die Pruefsumme nennt der Aufrufer selbst mit
+                    // --module-pruefen: sie deckt den ganzen Ordner ab, und
+                    // der Modul-Autor soll nicht zwei Zahlen vergleichen.
+                    println!("{unit}");
+                    melden(Stufe::Info, &format!(
+                        "Dienst von {name}: Unit oben. Anlegen: installer/bin/chimera-installer.sh --modul-dienst {name}"));
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    melden(Stufe::Fehler, &format!("Modul-Dienst unzulaessig: {e}"));
                     ExitCode::from(1)
                 }
             },

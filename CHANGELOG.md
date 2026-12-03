@@ -363,6 +363,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Modul-Dienste: das Modul bringt seine Unit mit** (03.12.2026, DESIGN 5v
+  Punkt 4b; Entscheidung smilez). `dienst.service` im Modulordner ist Teil
+  der Prüfsumme — wer das Modul freigibt, gibt auch seine Unit frei. Neu:
+  `moduldienst.rs` (Prüfung und Bau der Unit) und
+  `chimera-gateway --modul-dienst <verzeichnis>`. **Die tragende Regel:** eine
+  mitgelieferte Unit darf **kein `User=`/`Group=`** setzen (außer dem eigenen
+  Modul-Nutzer) — sonst könnte sie `root` verlangen und die Trennung wäre
+  Papier. Das Gateway ergänzt `User=`/`Group=chimera-modul-<name>` und
+  `RuntimeDirectory` (räumt den Socket beim Beenden ab); `..` in
+  `ExecStart`/`WorkingDirectory`/`EnvironmentFile` wird abgelehnt. Der Name
+  ist enger als ein Verzeichnisname (nur `a-z0-9`, max. 24).
+  Belege: 8 Tests; Gegenprobe gemessen (**User-Prüfung aus → rot**).
+  Offen: das Anlegen im Installer (Nutzer, Unit, `systemctl`, Rückbau).
 - **Modul-Dienste: eigene Logik als eigener Prozess** (03.12.2026, DESIGN 5v
   Punkt 4). Braucht ein Modul mehr als die Oberfläche, spricht es über einen
   Unix-Socket; das Gateway reicht `/api/<modul>/<op>` dorthin durch. Der

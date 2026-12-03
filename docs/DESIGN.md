@@ -2702,7 +2702,30 @@ Der Schutz kommt hier von der Betriebssystem-Ebene: eigener Nutzer, eigener
 Prozess, keine Rechte des Gateways. Das ist die Arbeit des Installers
 (Punkt 4b: Unit anlegen, Nutzer anlegen, Rückbau), nicht des Adapters.
 
-Offen ist Punkt 4b (Unit, Nutzer, Rückbau im Installer).
+**Punkt 4b, entschieden am 03.12.2026 (smilez): Das Modul bringt seine
+Unit mit** (`dienst.service` im Modulordner). Sie ist Teil der Prüfsumme —
+wer das Modul freigibt, gibt auch seine Unit frei. Deshalb nennt **kein
+Manifest-Feld** das Kommando: alles, was beim Anlegen ausgeführt wird, muss
+der Mensch beim Freigeben gesehen haben.
+
+**Die tragende Regel:** Eine mitgelieferte Unit darf **kein `User=`/`Group=`**
+setzen (außer dem eigenen Modul-Nutzer). Täte sie es, könnte sie `root`
+verlangen und die Trennung wäre Papier. Das Gateway ergänzt beim Bauen
+`User=`/`Group=chimera-modul-<name>` und `RuntimeDirectory` (legt `/run/…` an
+und räumt es beim Beenden — ein zurückgebliebener Socket wäre die Sorte Rest,
+die niemand erklärt). Ein `..` in `ExecStart`/`WorkingDirectory`/
+`EnvironmentFile` wird abgelehnt.
+
+**Der Name ist enger als ein Verzeichnisname:** nur `a-z0-9`, klein, max. 24,
+nicht mit einer Ziffer beginnend — er landet in einem Unix-Nutzernamen, einer
+Unit und einem Socket-Pfad; was dort zulässig ist, ist nicht dasselbe wie das,
+was ein Verzeichnis erlaubt.
+
+**Gebaut:** `moduldienst.rs` (Prüfung, Bau der Unit, 8 Tests) und
+`chimera-gateway --modul-dienst <verzeichnis>` (gibt die fertige Unit aus
+oder nennt den Grund). **Offen:** das Anlegen im Installer (Nutzer, Unit,
+`systemctl`, Rückbau) — dort gibt es Rückbau und Attrappen schon; ein zweiter
+Weg für dieselbe Sache wäre eine zweite Wahrheit.
 **Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).
