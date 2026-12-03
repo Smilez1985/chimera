@@ -2625,6 +2625,13 @@ und der Grund wird gemeldet. Die Rechte werden mitgespeichert und beim Laden
 gegen die verlangten geprüft: ein Modul, das später ein zusätzliches Recht
 verlangt, fällt durch, auch wenn die Dateien gleich blieben.
 
+**Begriff (Korrektur smilez, 03.12.2026):** Was hier eingesperrt wird, ist
+**keine Betriebssystem-Sandbox**. Es gibt keinen Namespace, kein `seccomp`,
+keine eigene Prozessgrenze — nur eine Regel des Browsers (`sandbox` am
+`iframe`). Richtig heißt es **iframe-Kapselung**. „Sandbox" weckt die
+Erwartung einer Systemgrenze auf dem Pi, und die gibt es dort nicht; die
+System-Ebene ist Punkt 4 (eigener Prozess, eigener Nutzer).
+
 **Punkt 3, entschieden am 03.12.2026 (smilez):** „So umsetzen." Der Einwand,
 der vorher kam, war wichtig und ist hiermit beantwortet: **der iframe läuft
 nicht auf dem Pi.** Er ist kein Betriebssystem-Sandkasten, sondern eine
