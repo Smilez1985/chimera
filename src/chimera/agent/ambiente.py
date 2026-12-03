@@ -100,6 +100,7 @@ class Ambiente:
         self._uhr = uhr
         self._zufall = zufall
         self.einstellen(ruhe_min_s, ruhe_max_s)
+        self._sperre_s: int = SPERRE_JE_AUSDRUCK_S
         self._letzter: float | None = None
         self._letzter_name: str | None = None
         self._je: dict[str, float] = {}
@@ -126,6 +127,19 @@ class Ambiente:
     @property
     def ruhezeit(self) -> tuple[int, int]:
         return self._ruhe_min, self._ruhe_max
+
+    def einstellen_sperre(self, sekunden: float) -> int:
+        """Sperre je Ausdruck setzen. Rueckgabe: was wirklich gilt.
+
+        Untergrenze `RUHE_HART_MIN_S`: eine Sperre von 0 hiesse, dass derselbe
+        Ausdruck sofort wieder kommen darf -- dann waere die Weiche sinnlos.
+        """
+        self._sperre_s = max(RUHE_HART_MIN_S, int(sekunden))
+        return self._sperre_s
+
+    @property
+    def sperre(self) -> int:
+        return self._sperre_s
 
     # --- Entscheidung -----------------------------------------------------
 
@@ -157,7 +171,7 @@ class Ambiente:
         if len(namen) > 1 and self._letzter_name in namen:
             namen = [n for n in namen if n != self._letzter_name]
         alter = {n: jetzt - self._je.get(n, float("-inf")) for n in namen}
-        erlaubt = [n for n in namen if alter[n] >= SPERRE_JE_AUSDRUCK_S]
+        erlaubt = [n for n in namen if alter[n] >= self._sperre_s]
         if not erlaubt:
             # Weiche Sperre: der am laengsten nicht gezeigte darf doch.
             erlaubt = sorted(namen, key=lambda n: alter[n], reverse=True)[:1]

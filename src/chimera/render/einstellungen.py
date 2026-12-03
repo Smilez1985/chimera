@@ -56,6 +56,8 @@ STANDARD_NACHT_DIMMEN = False
 #: der Zufall zieht bei jedem Filler neu in diesem Bereich.
 STANDARD_FILLER_MIN = 5
 STANDARD_FILLER_MAX = 15
+#: Sperre je Ausdruck in Minuten (Vorgabe wie in `ambiente.py`).
+STANDARD_FILLER_SPERRE = 20
 FILLER_MIN_GRENZE = 1
 FILLER_MAX_GRENZE = 120
 
@@ -68,7 +70,10 @@ FELDER = ("frisur", "farbe", "kontrast", "helligkeit_tag",
           # Wechsel und fällt dann auf die eingestellte Dimmstufe zurück.
           "helligkeit_jetzt", "helligkeit_jetzt_bis", "helligkeit_jetzt_zone",
           # Ruhezeit vor einem Idle-Filler (smilez, 25.11.2026).
-          "filler_ruhe_min_minuten", "filler_ruhe_max_minuten")
+          "filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
+          # Sperre je Ausdruck (03.12.2026): wie lange derselbe Filler
+          # fruehestens wieder kommen darf.
+          "filler_sperre_minuten")
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 _UHRZEIT = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -264,6 +269,9 @@ class Avatar:
             "filler_ruhe_max_minuten": (
                 minuten_pruefen(v.get("filler_ruhe_max_minuten"))
                 or STANDARD_FILLER_MAX),
+            "filler_sperre_minuten": (
+                minuten_pruefen(v.get("filler_sperre_minuten"))
+                or STANDARD_FILLER_SPERRE),
         }
 
     def laden(self) -> dict:
@@ -321,7 +329,8 @@ class Avatar:
             return uhrzeit_pruefen(wert)
         if feld == "nacht_dimmen":
             return schalter_pruefen(wert)
-        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten"):
+        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
+                    "filler_sperre_minuten"):
             return minuten_pruefen(wert)
         return None
 
@@ -412,6 +421,15 @@ class Avatar:
         lo = int(self._werte.get("filler_ruhe_min_minuten") or STANDARD_FILLER_MIN)
         hi = int(self._werte.get("filler_ruhe_max_minuten") or STANDARD_FILLER_MAX)
         return (min(lo, hi), max(lo, hi))
+
+    def get_filler_sperre(self) -> int:
+        """Sperre je Ausdruck in Minuten (03.12.2026).
+
+        Steht hier und nicht als Konstante in `ambiente.py`: Der Nutzer soll
+        sie im Reiter einstellen koennen, und die Ablage ist der einzige Ort,
+        den der Dienst bei jedem Takt liest.
+        """
+        return int(self._werte.get("filler_sperre_minuten") or STANDARD_FILLER_SPERRE)
 
     def get_display(self) -> dict:
         """Helligkeit und Nachtfenster in der Form, die der Renderer liest.

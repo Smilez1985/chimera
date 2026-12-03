@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Sperre je Ausdruck ist einstellbar** (03.12.2026, ROADMAP-Punkt
+  „Umgebungsparameter einstellbar" vom 16.11.). `SPERRE_JE_AUSDRUCK_S` stand
+  als Konstante in `agent/ambiente.py` — derselbe Idle-Filler kam fruehestens
+  nach 20 Minuten wieder, und der Nutzer konnte das nirgends aendern. Jetzt
+  ist der Wert ein Feld der Ablage (`filler_sperre_minuten`, Vorgabe 20) mit
+  Eingabe im Reiter Einstellungen; der Dienst liest ihn bei jedem Takt, eine
+  Aenderung wirkt also ohne Neustart. Untergrenze 60 s: eine Sperre von 0
+  hiesse, dass derselbe Ausdruck sofort wieder kommen darf — dann waere die
+  Weiche sinnlos. `FENSTER` und `FILLER_SEKUNDEN` bleiben Konstanten.
+  Belege: test_ambiente 38 (mit Wirkungsprobe: derselbe Filler kommt nicht
+  zweimal hintereinander), test_einstellungen 107, avatar_seite 6;
+  Gegenprobe gemessen (**Untergrenze entfernt → rot**).
 - **ty 1.1.0 als Typenprüfung, mit Baseline und eigenem CI-Job**
   (03.12.2026, Auftrag smilez: „Installier dir ty v1.1.0 von Astral und nutze
   es aktiv"). `ty check src/chimera` findet im Altbestand **107 Befunde in 32

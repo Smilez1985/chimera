@@ -15,11 +15,14 @@ Aus der Sitzung, in der Chatfenster, Reiter „Einstellungen" und die
 SSRF-Sperre gebaut wurden. **Erledigtes steht im CHANGELOG**, hier nur der
 Rest.
 
-- **Umgebungsparameter einstellbar** — `agent/ambiente.py` führt `FENSTER`,
-  `MIN_ABSTAND_S`, `SPERRE_JE_AUSDRUCK_S` und `CHANCE` als Konstanten. Seit es
-  die Einstellungsseite gibt, gehören sie dorthin (Ablage und Weg stehen
-  schon: `render/einstellungen.py`, Op über den Sitzungs-Socket). Bestellt und
-  abgestimmt, aber noch nicht gebaut.
+- **Umgebungsparameter einstellbar** — *teilweise erledigt (03.12.2026):*
+  `SPERRE_JE_AUSDRUCK_S` ist jetzt `filler_sperre_minuten` in der Ablage und
+  im Reiter einstellbar (`MIN_ABSTAND_S` und `CHANCE` gibt es nicht mehr, sie
+  sind in der Ruhezeit aufgegangen). **Offen bleiben** `FENSTER` (welche
+  Ausdrücke zu welcher Stunde und mit welchem Gewicht — eine Tabelle, kein
+  einzelner Wert; sie gehört nur in die Oberfläche, wenn jemand sie wirklich
+  ändern will) und `FILLER_SEKUNDEN` (Standzeit eines Fillers ohne eigene
+  Länge).
 - **Modultexte auf Englisch** — die Hülle (Anmeldung, Abmelden, Warnstreifen)
   und die Reiterbeschriftung sind zweisprachig, die Texte *in* den Modulen
   sind deutsch. Dafür braucht jedes Modul eine Sprachtabelle an
@@ -662,8 +665,6 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
       Module Chat, Status und Ollama, die Rechteliste mit `--module-neu` und
       `--module-pruefen`, das Web-Passwort aus dem Installer und die
       LAN-Begrenzung der Oberfläche. Offen:
-      - **Modul-Registrierung (5v):** Freigabe mit Prüfsumme und Passwort,
-        Sandbox-iframe mit Brücke, Weitergabe an den Modul-Socket.
       - **Datenschicht im Gateway:** Katalog füllen (Abfrage + `fehlt_seit`),
         Neustart des Gateways nach Schlüsseländerung, Umzug von
         Telegram-Token und Passwort-Hash aus der `.env` nach
