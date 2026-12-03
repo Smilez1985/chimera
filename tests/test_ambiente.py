@@ -184,5 +184,40 @@ f2.show_state("denkt")
 pruefe((st2.mood or {}).get("name") in ("THINKING", "CURIOUS"), True,
        "denkt bricht den Bong ab")
 
+print("=== Sperre je Ausdruck ist einstellbar (03.12.2026) ===")
+# Vorher stand sie als Konstante im Modul -- der Nutzer konnte sie nirgends
+# einstellen. Jetzt kommt sie aus der Ablage; geprueft wird hier der Kern:
+# der Wert wirkt, hat eine Untergrenze, und die Sperre greift wirklich.
+from chimera.agent.ambiente import Ambiente, SPERRE_JE_AUSDRUCK_S
+a1 = Ambiente()
+pruefe(a1.sperre, SPERRE_JE_AUSDRUCK_S, "Vorgabe ist die bisherige Konstante")
+pruefe(a1.einstellen_sperre(300), 300, "fuenf Minuten gesetzt")
+pruefe(a1.sperre, 300, "und sie gilt")
+pruefe(a1.einstellen_sperre(0), 60, "0 wird auf die Untergrenze gehoben")
+
+# Wirkung: mit kurzer Sperre darf derselbe Ausdruck frueher wieder kommen.
+import itertools
+uhr = itertools.count()
+zeit = lambda: float(next(uhr))  # noqa: E731
+a2 = Ambiente(uhr=zeit, zufall=lambda: 0.5)
+a2.einstellen(60, 60)
+a2.einstellen_sperre(120)
+vorhanden = {"COFFEE", "JOINT", "BONG", "MUSIC"}
+erster = None
+for _ in range(400):
+    w = a2.tick(stunde=12, frei=True, haelt=False, vorhanden=vorhanden)
+    if w:
+        erster = w
+        break
+pruefe(erster is not None, True, "irgendwann kommt ein Filler")
+# Nach der Sperre muss ein anderer kommen -- nie derselbe sofort.
+zweiter = None
+for _ in range(400):
+    w = a2.tick(stunde=12, frei=True, haelt=False, vorhanden=vorhanden)
+    if w:
+        zweiter = w
+        break
+pruefe(zweiter != erster, True, f"nicht derselbe zweimal hintereinander ({erster} -> {zweiter})")
+
 print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

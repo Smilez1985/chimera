@@ -863,6 +863,14 @@ class Chimera:
                 neu = self.ambiente.einstellen(lo * 60, hi * 60)
                 if neu != self.ambiente.ruhezeit:
                     log.info("Ambiente-Ruhezeit: %d-%d s", *neu)
+                # Die Sperre je Ausdruck kommt aus derselben Ablage
+                # (03.12.2026): vorher stand sie als Konstante im Modul, und
+                # der Nutzer konnte sie nirgends einstellen.
+                sperre_holen = getattr(rt, "get_filler_sperre", None)
+                if sperre_holen is not None:
+                    s_neu = self.ambiente.einstellen_sperre(sperre_holen() * 60)
+                    if s_neu != self.ambiente.sperre:
+                        log.info("Ambiente-Sperre: %d s", s_neu)
         except Exception:                        # noqa: BLE001
             log.debug("Ruhezeit nicht lesbar — Vorgabe gilt", exc_info=True)
         wahl = self.ambiente.tick(
