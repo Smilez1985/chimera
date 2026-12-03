@@ -363,6 +363,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Modul-Dienste anlegen: modular, idempotent, mit Rechte-Matrix**
+  (03.12.2026, DESIGN 5v Punkt 4b). `installer/lib/moduldienst.sh` macht die
+  Systemaufrufe (Nutzer, Unit, `systemctl`, Manifest), `chimera-gateway
+  --modul-dienst-plan` entscheidet, **was** ein Dienst ist — inklusive
+  Freigabeprüfung, damit der Installer keinen Dienst für ein nicht
+  freigegebenes Modul anlegt. **Idempotent:** die Unit wird nur bei
+  Abweichung geschrieben (sonst kein `daemon-reload`), ein laufender Dienst
+  nicht neu gestartet, ein vorhandener Nutzer nicht neu angelegt.
+  **Rechte:** gemeinsame Gruppe `chimera-modul` als Socket-Kanal
+  (`Group=chimera-modul`, `RuntimeDirectoryMode=0750`, `UMask=0007` — ohne
+  das entstünde der Socket mit 0755); das Gateway wird per `usermod -aG`
+  aufgenommen. Bewusst nicht die Gateway-Gruppe: sonst läse jedes Modul
+  alles, was dem Gateway gruppenlesbar gehört.
+  Belege: `test-moduldienst.sh` 27 ok; Gegenprobe gemessen (**Idempotenz
+  aus → 2 FAIL**).
 - **Modul-Dienste: das Modul bringt seine Unit mit** (03.12.2026, DESIGN 5v
   Punkt 4b; Entscheidung smilez). `dienst.service` im Modulordner ist Teil
   der Prüfsumme — wer das Modul freigibt, gibt auch seine Unit frei. Neu:

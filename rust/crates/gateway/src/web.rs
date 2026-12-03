@@ -436,7 +436,7 @@ fn modul_dienst_api(z: &Zustand, pfad: &str, a: &Anfrage) -> Antwort {
     let Some(dir) = z.modul_sockets.as_deref() else {
         return fehler(503, &format!("Modul {name}: kein Socket-Verzeichnis eingerichtet"));
     };
-    let sock = dir.join(format!("{name}.sock"));
+    let sock = dir.join(name).join(format!("{name}.sock"));
     if !sock.exists() {
         return fehler(503, &format!("Modul {name} hat keinen Dienst"));
     }

@@ -272,7 +272,8 @@ fn ein_modul_dienst_wird_durchgereicht_aber_nur_mit_freigabe() {
 
     let run = d.join("run");
     std::fs::create_dir_all(&run).unwrap();
-    let sock = run.join("zusatz.sock");
+    std::fs::create_dir_all(run.join("zusatz")).unwrap();
+    let sock = run.join("zusatz").join("zusatz.sock");
     let l = std::os::unix::net::UnixListener::bind(&sock).unwrap();
 
     let mut z = zustand(Some(d.clone()), "/x".into());

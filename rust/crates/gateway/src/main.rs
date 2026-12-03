@@ -749,6 +749,41 @@ fn main() -> ExitCode {
                 }
             },
         },
+        // Der Weg fuer den Installer: welche Dienste sind zu legen, und wie
+        // sehen ihre Units aus. Die Freigabe wird HIER geprueft (dieselbe
+        // Funktion wie im Betrieb), damit der Installer keinen Dienst
+        // anlegt, den niemand freigegeben hat.
+        Some("--modul-dienst-plan") => match (args.get(1), args.get(2)) {
+            (Some(mdir), Some(ziel)) => {
+                let mdir = PathBuf::from(mdir);
+                let ohne = web::freigabe_datei(Some(&mdir));
+                let (plan, fehler) = moduldienst::plan(&mdir, ohne.as_deref());
+                if std::fs::create_dir_all(ziel).is_err() {
+                    melden(Stufe::Fehler, &format!("Ziel {ziel} nicht anlegbar."));
+                    return ExitCode::from(2);
+                }
+                for (name, unit) in &plan {
+                    let p = PathBuf::from(ziel).join(format!("{name}.service"));
+                    if let Err(e) = std::fs::write(&p, unit) {
+                        melden(Stufe::Fehler, &format!("{}: {e}", p.display()));
+                        return ExitCode::from(2);
+                    }
+                    println!("{name}");
+                }
+                for f in &fehler {
+                    melden(Stufe::Fehler, &format!("Dienst nicht angelegt: {f}"));
+                }
+                if !fehler.is_empty() {
+                    return ExitCode::from(1);
+                }
+                ExitCode::SUCCESS
+            }
+            _ => {
+                melden(Stufe::Fehler,
+                       "--modul-dienst-plan braucht <modulverzeichnis> <zielverzeichnis>.");
+                ExitCode::from(2)
+            }
+        },
         Some("--modul-dienst") => match args.get(1) {
             None => {
                 melden(Stufe::Fehler, "--modul-dienst braucht das Modulverzeichnis.");

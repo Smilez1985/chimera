@@ -22,6 +22,19 @@ use std::path::Path;
 /// Wo die Unit im Modulordner liegen muss.
 pub const UNIT_DATEI: &str = "dienst.service";
 
+/// Die gemeinsame Gruppe fuer Socket-Zugriff.
+///
+/// **Warum eine eigene Gruppe und nicht `chimera-gateway`:** Das Gateway muss
+/// den Socket eines Moduls **verbinden** koennen -- dafuer braucht es
+/// Schreibrecht auf dem Socket. Es einfach in die Gruppe des Moduls zu
+/// stecken ginge auch, aber dann koennte jedes Modul die Dateien des
+/// Gateways lesen, soweit sie gruppenlesbar sind. Eine Gruppe nur fuer
+/// Sockets trennt das: Mitglieder sind das Gateway und jeder Modul-Dienst,
+/// sonst niemand.
+pub fn gruppe() -> &'static str {
+    "chimera-modul"
+}
+
 /// Der Systemnutzer, unter dem ein Modul-Dienst läuft. **Eine Stelle** --
 /// Installer und Gateway müssen denselben Namen benutzen, sonst zeigt der
 /// Socket-Pfad ins Leere.
@@ -37,7 +50,11 @@ pub fn unit_name(name: &str) -> String {
 /// Wo der Dienst seinen Socket anlegen soll (dieselbe Konvention wie im
 /// Gateway, DESIGN 5v Punkt 4).
 pub fn socket_pfad(dir: &str, name: &str) -> String {
-    format!("{dir}/{name}.sock")
+    // Ein **Unterverzeichnis je Modul**: `<dir>` gehoert dem Gateway, ein
+    // Modul-Nutzer darf dort nicht schreiben. `RuntimeDirectory` legt
+    // `/run/<name>` als Eigentum des Modul-Nutzers an und raeumt es beim
+    // Beenden ab.
+    format!("{dir}/{name}/{name}.sock")
 }
 
 /// Ist ein Modulname für einen Dienst brauchbar?
@@ -115,9 +132,16 @@ pub fn unit_bauen(text: &str, name: &str) -> String {
         "{kern}\n\
          # --- vom Gateway ergaenzt (DESIGN 5v, Punkt 4) ---\n\
          User={u}\n\
-         Group={u}\n\
-         RuntimeDirectory=chimera-modul-{n}\n",
+         Group={g}\n\
+         RuntimeDirectory=chimera/{n}\n\
+         RuntimeDirectoryMode=0750\n\
+         # Ohne UMask 0007 entstuende der Socket mit 0755 -- jeder koennte
+\
+         # ihn verbinden. 0660 laesst nur den Nutzer und die Gruppe heran.
+\
+         UMask=0007\n",
         u = nutzer(name),
+        g = gruppe(),
         n = name,
     )
 }
@@ -141,6 +165,40 @@ pub fn aus_verzeichnis(dir: &Path) -> Result<(String, String), String> {
     Ok((name.clone(), unit_bauen(&text, &name)))
 }
 
+/// Die Module, die einen Dienst brauchen **und** freigegeben sind.
+///
+/// Das ist die eine Stelle, an der beide Bedingungen zusammenkommen: Der
+/// Installer darf keinen Dienst anlegen, den niemand freigegeben hat —
+/// sonst ginge die Freigabe (5v Punkt 2) am Installer vorbei. Die
+/// Freigabeprüfung selbst kommt aus `web::module_erkennen`, also **nicht**
+/// hier nachgebaut.
+///
+/// Ausgabe je Modul: Name und die fertige Unit. `Err` nennt die Module,
+/// die einen Dienst mitbringen, aber unzulaessig sind — sie werden
+/// **gemeldet**, nicht still uebergangen.
+pub fn plan(modul_dir: &Path, freigaben: Option<&Path>)
+    -> (Vec<(String, String)>, Vec<String>)
+{
+    let (liste, _) = crate::web::module_erkennen(Some(modul_dir), freigaben);
+    let mut plan = Vec::new();
+    let mut fehler = Vec::new();
+    for m in &liste {
+        if m.eingebaut {
+            continue;
+        }
+        let dir = modul_dir.join(&m.name);
+        if !dir.join(UNIT_DATEI).is_file() {
+            continue;
+        }
+        match aus_verzeichnis(&dir) {
+            Ok((name, unit)) => plan.push((name, unit)),
+            Err(grund) => fehler.push(grund),
+        }
+    }
+    plan.sort_by(|a, b| a.0.cmp(&b.0));
+    (plan, fehler)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,8 +210,10 @@ mod tests {
         assert!(unit_pruefen(GUT, "zusatz").is_ok());
         let u = unit_bauen(GUT, "zusatz");
         assert!(u.contains("User=chimera-modul-zusatz"), "{u}");
-        assert!(u.contains("Group=chimera-modul-zusatz"), "{u}");
-        assert!(u.contains("RuntimeDirectory=chimera-modul-zusatz"), "{u}");
+        assert!(u.contains(&format!("Group={}", gruppe())), "gemeinsame Gruppe: {u}");
+        assert!(u.contains("RuntimeDirectory=chimera/zusatz"), "{u}");
+        assert!(u.contains("RuntimeDirectoryMode=0750"), "{u}");
+        assert!(u.contains("UMask=0007"), "{u}");
         assert!(u.contains("ExecStart=/opt/chimera/web/module/zusatz/dienst"), "{u}");
     }
 
@@ -204,9 +264,66 @@ mod tests {
     }
 
     #[test]
+    fn plan_nimmt_nur_freigegebene_module_mit_dienst() {
+        let d = std::env::temp_dir().join(format!("mdplan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let md = d.join("module");
+        for (name, mit_dienst) in [("alfa", true), ("beta", true), ("gamma", false)] {
+            let dir = md.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("manifest.json"), format!(
+                r#"{{"name":"{name}","titel":"T","element":"x-{name}","einstieg":"{name}.js","rechte":[]}}"#)).unwrap();
+            std::fs::write(dir.join(format!("{name}.js")), "/* x */").unwrap();
+            if mit_dienst {
+                std::fs::write(dir.join(UNIT_DATEI),
+                    "[Service]\nExecStart=/opt/chimera/web/module/x/dienst\n").unwrap();
+            }
+        }
+        // Nur "alfa" ist freigegeben -- "beta" bringt eine Unit mit, darf aber
+        // ohne Freigabe keinen Dienst bekommen (5v Punkt 2).
+        let summe = crate::modul_vorlage::pruefsumme(&md.join("alfa")).unwrap();
+        let mut m = std::collections::BTreeMap::new();
+        m.insert("alfa".to_string(), crate::modulfreigabe::Eintrag {
+            sha256: summe, rechte: vec![], freigegeben: "2026-12-03T10:00:00Z".into() });
+        let frei = d.join("freigaben.json");
+        crate::modulfreigabe::schreiben(&frei, &m).unwrap();
+
+        let (plan, fehler) = plan(&md, Some(&frei));
+        assert_eq!(plan.len(), 1, "nur das freigegebene Modul: {plan:?} {fehler:?}");
+        assert_eq!(plan[0].0, "alfa");
+        assert!(plan[0].1.contains("User=chimera-modul-alfa"), "{}", plan[0].1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn plan_meldet_eine_unzulaessige_unit_statt_sie_zu_uebergehen() {
+        let d = std::env::temp_dir().join(format!("mdplan2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let md = d.join("module");
+        let dir = md.join("boese");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("manifest.json"),
+            r#"{"name":"boese","titel":"T","element":"x-boese","einstieg":"boese.js","rechte":[]}"#).unwrap();
+        std::fs::write(dir.join("boese.js"), "/* x */").unwrap();
+        std::fs::write(dir.join(UNIT_DATEI), "[Service]\nExecStart=/x\nUser=root\n").unwrap();
+        let summe = crate::modul_vorlage::pruefsumme(&dir).unwrap();
+        let mut m = std::collections::BTreeMap::new();
+        m.insert("boese".to_string(), crate::modulfreigabe::Eintrag {
+            sha256: summe, rechte: vec![], freigegeben: "2026-12-03T10:00:00Z".into() });
+        let frei = d.join("freigaben.json");
+        crate::modulfreigabe::schreiben(&frei, &m).unwrap();
+
+        let (plan, fehler) = plan(&md, Some(&frei));
+        assert!(plan.is_empty(), "keine Unit fuer root: {plan:?}");
+        assert_eq!(fehler.len(), 1);
+        assert!(fehler[0].contains("User=root"), "{fehler:?}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn nutzer_und_unit_und_socket_teilen_sich_einen_namen() {
         assert_eq!(nutzer("x"), "chimera-modul-x");
         assert_eq!(unit_name("x"), "chimera-modul-x.service");
-        assert_eq!(socket_pfad("/run/chimera", "x"), "/run/chimera/x.sock");
+        assert_eq!(socket_pfad("/run/chimera", "x"), "/run/chimera/x/x.sock");
     }
 }

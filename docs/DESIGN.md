@@ -2721,11 +2721,35 @@ nicht mit einer Ziffer beginnend — er landet in einem Unix-Nutzernamen, einer
 Unit und einem Socket-Pfad; was dort zulässig ist, ist nicht dasselbe wie das,
 was ein Verzeichnis erlaubt.
 
-**Gebaut:** `moduldienst.rs` (Prüfung, Bau der Unit, 8 Tests) und
-`chimera-gateway --modul-dienst <verzeichnis>` (gibt die fertige Unit aus
-oder nennt den Grund). **Offen:** das Anlegen im Installer (Nutzer, Unit,
-`systemctl`, Rückbau) — dort gibt es Rückbau und Attrappen schon; ein zweiter
-Weg für dieselbe Sache wäre eine zweite Wahrheit.
+**Gebaut:** `moduldienst.rs` (Prüfung, Bau der Unit, Plan), 
+`chimera-gateway --modul-dienst <verzeichnis>` (zeigt die fertige Unit) und
+`--modul-dienst-plan <modulverzeichnis> <ziel>` (schreibt die Units der
+**freigegebenen** Module — die Freigabeprüfung ist dieselbe Funktion wie im
+Betrieb). Das Anlegen macht `installer/lib/moduldienst.sh`, **modular**
+(eigene Datei, nur Systemaufrufe; *was* ein Dienst ist, entscheidet das
+Gateway) und **idempotent** (Unit wird nur bei Abweichung geschrieben, ein
+laufender Dienst nicht neu gestartet, ein vorhandener Nutzer nicht neu
+angelegt).
+
+**Rechte je Ordner und Konto** — die Matrix, ohne die die Trennung nur auf
+dem Papier steht:
+
+| Pfad | Besitzer | Modus | Wer braucht was |
+|---|---|---|---|
+| `/opt/chimera/web/module/<n>/` | `root:root` | 0755 | Dienst **liest** seinen Code, Gateway liest |
+| `…/<n>/dienst.service` | `root:root` | 0644 | Installer kopiert, Gateway rechnet die Prüfsumme |
+| `/opt/chimera/config/module/freigaben.json` | `root:root` | 0600 | **nur** das Gateway |
+| `/run/chimera/` | `chimera-gateway` | 0755 | Gateway legt seinen eigenen Socket |
+| `/run/chimera/<n>/` | `chimera-modul-<n>:chimera-modul` | 0750 | Dienst schreibt, Gateway verbindet |
+| `/run/chimera/<n>/<n>.sock` | `chimera-modul-<n>:chimera-modul` | 0660 | Dienst hört, Gateway verbindet |
+
+Die **Gruppe `chimera-modul`** ist der gemeinsame Kanal: Mitglieder sind das
+Gateway und jeder Modul-Dienst, sonst niemand. Bewusst **nicht** die Gruppe
+des Gateways — sonst könnte jedes Modul alles lesen, was dem Gateway
+gruppenlesbar gehört. Die Unit setzt dafür `Group=chimera-modul`,
+`RuntimeDirectoryMode=0750` und **`UMask=0007`** (ohne das entstünde der
+Socket mit 0755 und jeder könnte ihn verbinden). Der Installer legt die
+Gruppe an und nimmt das Gateway auf (`usermod -aG`, idempotent).
 **Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).
