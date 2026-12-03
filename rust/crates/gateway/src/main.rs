@@ -62,6 +62,9 @@ chimera-gateway -- Gateway von Chimera
   chimera-gateway --module-neu NAME --titel-de TEXT [--titel-en TEXT] [--symbol Z] [--reihenfolge N]
                           [--recht R]... [--ziel VERZ]   Web-Modul aus der Vorlage anlegen (Regel 5v)
   chimera-gateway --module-pruefen VERZ   Web-Modul pruefen, Pruefsumme nennen (JSON)
+  chimera-gateway --modul-dienst VERZ   Unit pruefen und fertig ausgeben (Regel 5v, Punkt 4b)
+  chimera-gateway --modul-dienst-plan MODULVERZ ZIELVERZ
+                          Units der freigegebenen Module schreiben und ihre Namen ausgeben
   chimera-gateway --module-vorlage   die Variablen der Vorlage (VARIABLEN.md) ausgeben
   chimera-gateway --mojo [--miracle] [--json] [--datei PFAD]   Dienste und Sockets pruefen, Ursache nennen;
                           mit --miracle die sanften Reparaturen, danach Nachpruefung (Regel Mojo).
