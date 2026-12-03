@@ -292,6 +292,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty-Baseline war umgebungsabhängig — in der CI rot** (03.12.2026). Der
+  neue Job `typen` meldete `import-not-found` für `displays/*` und
+  `render/avatar.py`: In der CI sind PIL und die Display-Pakete **nicht**
+  installiert, auf dem Entwicklungsrechner schon. Die eingefrorene Liste war
+  damit auf einem Rechner grün und auf dem anderen rot — eine Baseline, die
+  vom Zustand des Systems abhängt, ist keine. Jetzt schließt die Prüfung
+  `import-not-found` aus (mit Begründung im Code: sie soll **Codefehler**
+  finden, nicht fehlende Pakete — dafür gibt es Installer und
+  Install-Tests). **Riegel:** Der Test prüft, dass `--ignore
+  import-not-found` wirklich übergeben wird (die Attrappe schreibt ihre
+  Argumente); Gegenprobe gemessen (**Ausschluss entfernt → 2 FAIL**).
 - **`display.sh`: `tmp_path` war der falsche Griff für einen Cache**
   (01.12.2026, von der CI gefunden). Beim Umstellen auf geprüfte Pfade hatte
   ich die Profil- und Feld-Caches über `tmp_path()` laufen lassen — das legt
