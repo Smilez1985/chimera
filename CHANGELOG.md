@@ -34,6 +34,13 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Standzeit eines Fillers ohne eigene Länge ist einstellbar**
+  (03.12.2026, Fortsetzung des ROADMAP-Punkts). `FILLER_SEKUNDEN` (20 s) stand
+  als Konstante in `agent/face.py`; jetzt Feld `filler_sekunden` (1–120 s) in
+  der Ablage mit Eingabe im Reiter. `Face` liest es aus einem Attribut, das der
+  Dienst bei jedem Takt setzt — wirkt ohne Neustart. Untergrenze **1 s, nicht
+  0**: ein Filler mit 0 s wäre keiner, er würde im nächsten Takt ersetzt und
+  die Anzeige flackerte.
 - **Sperre je Ausdruck ist einstellbar** (03.12.2026, ROADMAP-Punkt
   „Umgebungsparameter einstellbar" vom 16.11.). `SPERRE_JE_AUSDRUCK_S` stand
   als Konstante in `agent/ambiente.py` — derselbe Idle-Filler kam fruehestens
@@ -568,7 +575,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Belege: zwei Tests (`connect-src 'none'` gesetzt; `</script>` kommt nicht
   durch); Gegenproben gemessen (**Direktive entfernt → rot**, **Escape
   entfernt → rot**); 639 + 6 grün.
-- **Nachgelegte Module laufen im Sandkasten** (03.12.2026, DESIGN 5v
+- **Nachgelegte Module laufen in der iframe-Kapselung** (03.12.2026, DESIGN 5v
   Punkt 3; Entscheidung smilez: „So umsetzen"). `zeigeModul` verzweigt nach
   `eingebaut`: ein nachgelegtes Modul landet in `<iframe sandbox="allow-scripts">`
   ohne `allow-same-origin` — opaker Ursprung, also **kein Cookie, kein

@@ -866,6 +866,10 @@ class Chimera:
                 # Die Sperre je Ausdruck kommt aus derselben Ablage
                 # (03.12.2026): vorher stand sie als Konstante im Modul, und
                 # der Nutzer konnte sie nirgends einstellen.
+                # Die Standzeit ohne eigene Laenge kommt aus derselben Ablage.
+                sek_holen = getattr(rt, "get_filler_sekunden", None)
+                if sek_holen is not None and self.face is not None:
+                    self.face.filler_sekunden = float(sek_holen())
                 sperre_holen = getattr(rt, "get_filler_sperre", None)
                 if sperre_holen is not None:
                     s_neu = self.ambiente.einstellen_sperre(sperre_holen() * 60)

@@ -101,6 +101,10 @@ class Face:
         self.moods = registry
         self.state = state
         self.ablage = ablage
+        #: Standzeit eines Fillers ohne eigene Laenge. Ein Feld der Instanz,
+        #: nicht der Konstante: der Dienst setzt sie bei jedem Takt aus der
+        #: Ablage (03.12.2026), eine Aenderung wirkt also ohne Neustart.
+        self.filler_sekunden: float = FILLER_SEKUNDEN
         self._last_state: str | None = None
         #: Ein Zustand, der waehrend eines laufenden Ausdrucks aquiess und
         #: nach dessen Ende nachgeholt wird. Ohne ihn ginge er verloren: der
@@ -167,7 +171,7 @@ class Face:
         vorher = self.state.mood
         sekunden = self._dauer_von(mood, dauer)
         if sekunden <= 0:
-            sekunden = FILLER_SEKUNDEN
+            sekunden = self.filler_sekunden
         self.state.set_mood(mood, hard=False)
         self._filler = True
         self._last_state = ""
