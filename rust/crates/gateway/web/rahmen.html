@@ -156,6 +156,26 @@ const api = async (pfad, opt = {}) => {
 };
 window.chimera = { api, sprache };
 
+// Der Rahmen ist die **einzige** Stelle mit Cookie und window.chimera.
+// Ein Modul im Sandkasten fragt hier an; geprueft wird, dass die Nachricht
+// wirklich aus dem gerade gezeigten iframe kommt -- sein Ursprung ist
+// "null" und taugt nicht als Kennzeichen (DESIGN 5v, Punkt 3).
+let iframeAktiv = null;
+addEventListener("message", async (ev) => {
+  const f = iframeAktiv;
+  if (!f || ev.source !== f.contentWindow) return;
+  const d = ev.data || {};
+  if (d.art !== "api") return;
+  const id = d.id;
+  try {
+    const wert = await api(String(d.pfad || ""), d.koerper === null ? undefined : d.koerper);
+    f.contentWindow.postMessage({ art: "antwort", id, ok: true, wert }, "*");
+  } catch (e) {
+    f.contentWindow.postMessage(
+      { art: "antwort", id, ok: false, grund: String((e && e.message) || e) }, "*");
+  }
+});
+
 /// Eine Maske zeigen und die Modulfläche leeren. `art` ist "anmeldung" oder
 /// "einrichtung"; ein leerer `art` zeigt das Modul wieder (nach dem Anmelden).
 function maskeZeigen(art, grund) {
@@ -242,6 +262,29 @@ async function zeigeModul(m) {
   const buehne = $("buehne");
   buehne.replaceChildren();
   maskeZeigen("");
+  iframeAktiv = null;
+
+  // Nachgelegte Module laufen im Sandkasten (DESIGN 5v, Punkt 3): ein
+  // iframe ohne allow-same-origin hat einen opaken Ursprung -- kein
+  // Cookie, kein window.chimera, kein Zugriff auf dieses Fenster. Der
+  // Verkehr geht nur ueber postMessage; das Dokument kommt vom Gateway,
+  // damit kein Modul seine eigene Bruecke faelschen kann.
+  if (m.eingebaut === false) {
+    const f = document.createElement("iframe");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.setAttribute("title", titel(m));
+    f.src = `/module/${encodeURIComponent(m.name)}/_bruecke.html`;
+    f.style.cssText = "border:0;width:100%;height:100%;display:block";
+    buehne.appendChild(f);
+    iframeAktiv = f;
+    f.onload = () => {
+      try {
+        f.contentWindow.postMessage({ art: "sprache", sprache: window.chimera.sprache }, "*");
+      } catch (_) {}
+    };
+    return;
+  }
+
   if (!customElements.get(m.element)) {
     await new Promise((ok, nein) => {
       const s = document.createElement("script");

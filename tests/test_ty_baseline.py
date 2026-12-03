@@ -136,6 +136,33 @@ try:
 finally:
     tb.BASIS = alt
 
+print("== Umgebungsabhaengige Regeln sind ausgeschlossen ==")
+# GEMESSEN 03.12.: In der CI fehlen PIL und die Display-Pakete, lokal sind
+# sie da. Ohne den Ausschluss war die Baseline auf dem Entwicklungsrechner
+# gruen und in der CI rot -- eine Pruefung, die von installierten Paketen
+# abhaengt, prueft die Umgebung, nicht den Code.
+dargs = Path(tempfile.mkdtemp(prefix="tyargs."))
+skript = dargs / "ty"
+skript.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_DATEI\"\n", encoding="utf-8")
+skript.chmod(skript.stat().st_mode | stat.S_IEXEC)
+argdatei = dargs / "args.txt"
+os.environ["ARGS_DATEI"] = str(argdatei)
+try:
+    alt = tb.BASIS
+    tmpb = Path(tempfile.mkdtemp(prefix="tybasis.")) / "b.txt"
+    tmpb.write_text("", encoding="utf-8")
+    tb.BASIS = tmpb
+    try:
+        mit_path(dargs, lambda: tb.main([]))
+    finally:
+        tb.BASIS = alt
+finally:
+    os.environ.pop("ARGS_DATEI", None)
+argumente = argdatei.read_text(encoding="utf-8").split() if argdatei.is_file() else []
+check("--ignore wird uebergeben", "--ignore" in argumente, True)
+check("import-not-found ausgeschlossen",
+      "import-not-found" in argumente, True)
+
 print("== ty fehlt ==")
 os.environ["PATH"] = "/nonexistent"
 rc = tb.main([])

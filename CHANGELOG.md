@@ -352,6 +352,37 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Nachgelegte Module laufen im Sandkasten** (03.12.2026, DESIGN 5v
+  Punkt 3; Entscheidung smilez: „So umsetzen"). `zeigeModul` verzweigt nach
+  `eingebaut`: ein nachgelegtes Modul landet in `<iframe sandbox="allow-scripts">`
+  ohne `allow-same-origin` — opaker Ursprung, also **kein Cookie, kein
+  `window.chimera`, kein Zugriff aufs Elternfenster**. Es lädt
+  `/module/<name>/_bruecke.html`, ein Dokument, das das **Gateway** erzeugt;
+  ein Modul, das eine eigene `_bruecke.html` mitbringt, wird ignoriert (und
+  ohne Freigabe antwortet die Route mit 404). Die Brücke baut
+  `window.chimera` aus `postMessage`; der Rahmen prüft
+  `event.source === iframe.contentWindow` — der Ursprung ist „null" und taugt
+  nicht als Kennzeichen. Eingebaute Module laufen unverändert im Rahmen.
+  **Der iframe läuft im Browser des Clients, nicht auf dem Pi** — die
+  Bare-Metal-Entscheidung (keine Container) bleibt unberührt.
+  **Benannte Grenze:** die CSP (`connect-src`, `eval`) ist noch nicht gesetzt.
+  Belege: Rust-Test `die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul`
+  (ohne Freigabe 404, mit Freigabe 200, Modul-Inhalt kommt nicht durch);
+  Gegenprobe gemessen (**Brückenroute aus → Test rot**).
+- **Nachgelegte Module laufen nicht mehr ohne Freigabe** (03.12.2026,
+  DESIGN 5v Punkt 2). Vorher prüfte nur das Manifest — ein Modul unter
+  `/opt/chimera/web/module/` wurde gefunden und **geladen**, im selben
+  Ursprung wie der Rahmen, mit dem Cookie des Nutzers und `window.chimera`.
+  Genau dieser Befund steht seit 31.10. in Regel 5v; gebaut war er nicht.
+  Jetzt gilt: `config/module/freigaben.json` (0600, atomar) hält je Modul
+  Prüfsumme **und** freigegebene Rechte; ohne gültigen Eintrag wird das
+  Modul nicht geladen und der Grund genannt („nicht freigegeben",
+  „Inhalt geändert (freigegeben …, jetzt …)", „Recht nicht mit freigegeben").
+  Die Summe kommt aus `modul_vorlage::pruefsumme` — derselben Funktion, die
+  `--module-pruefen` anzeigt. Fehlt die Ablage, ist nichts freigegeben.
+  Belege: `modulfreigabe` 7 Unit-Tests; `ein_neues_verzeichnis_…` prüft
+  jetzt **beides** (ohne Freigabe nicht geladen, mit Freigabe schon);
+  Gegenprobe gemessen (**Freigabe wirkungslos → Test rot**); 637 + 6 grün.
 - **Echte Netzdaten aus Tests und Doku entfernt** (02.12.2026): In
   `ssh.rs`, `ziel.rs` und `tailscale.rs` standen Testadressen aus dem
   Betreibernetz (`192.168.178.x`) sowie eine gültige Gerätezuordnung
