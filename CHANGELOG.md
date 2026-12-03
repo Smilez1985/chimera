@@ -292,6 +292,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 16 → 13 Paare, und der Apparat deckt jetzt echte Lücken auf**
+  (03.12.2026). `displays/mikro.py`: Parameter waren `object`, wurden aber
+  indiziert — jetzt `numpy.typing.NDArray` über `TYPE_CHECKING` (numpy wird in
+  den Funktionen lokal geladen, das Modul bleibt ohne numpy importierbar —
+  geprüft). `app.py`: **acht** Attribute von `object` auf echte Typen
+  (`renderer`, `panel`, `statusline`, `led`, `gesten`, `erinnerung`,
+  `ambiente`, `audio`), dazu `_try_face` mit echtem Rückgabetyp. Der Wert ist
+  nicht die Zahl: ty sieht jetzt **fehlende None-Prüfungen**, die unter
+  `object` verborgen waren — `getattr(x, "p", None) is not None` gilt für ty
+  nicht als Verengung, lokal auspacken hilft. `session.py`:
+  `audio_bruecke`/`kostenpause_bruecke` deklariert (waren dynamisch gesetzt).
+  **Eigener Fehler dabei:** Ein kurzer Ersetzungsanker traf **zwei** Stellen —
+  auch den lokalen Import in einem `try`-Block — und erzeugte `invalid-syntax`.
+  Gefunden vom nächsten ty-Lauf, repariert, mit `ast.parse` und vier
+  Testläufen bestätigt. Lehre: bei kurzen Ankern die Trefferzahl prüfen.
+  Belege: statuszeile 33, agent 215, displays 46, kostenpause 61; Baseline 13.
 - **ty: 17 → 16 Paare** (03.12.2026). `display/feld.py`: `_breite` gab
   `rechts - links` zurück, die `textbbox` liefert aber `float` und der
   Rückgabetyp ist `int`. Jetzt `int(round(...))` — gerundet, nicht

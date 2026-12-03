@@ -39,6 +39,12 @@ import sys
 import tempfile
 import time
 import wave
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:                      # nur fuer ty: numpy wird in den
+    import numpy as np                 # Funktionen lokal geladen, damit das
+    from numpy.typing import NDArray   # Modul ohne numpy importierbar bleibt
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -97,7 +103,7 @@ class Befund:
 def _db(a: float) -> float:
     return 20 * math.log10(max(a, 1e-9) / 32768.0)
 
-def _amp(seg, f: float) -> float:
+def _amp(seg: "NDArray", f: float) -> float:
     """Amplitude der Frequenz f im Segment (Hann-gefensterte Einzel-DFT)."""
     import numpy as np
     seg = seg - seg.mean()
@@ -105,7 +111,7 @@ def _amp(seg, f: float) -> float:
     z = np.sum(seg * w * np.exp(-2j * np.pi * f * np.arange(len(seg)) / ABTASTRATE))
     return float(2 * abs(z) / np.sum(w))
 
-def kanal_werte(stille, toene: dict[int, object]) -> list[KanalWert]:
+def kanal_werte(stille: "NDArray", toene: "dict[int, NDArray]") -> list[KanalWert]:
     """Messwerte EINES Kanals: ``stille`` = Segment ohne Ton, ``toene`` =
     {Frequenz: Segment}. Liefert je Ton einen :class:`KanalWert`."""
     werte = []

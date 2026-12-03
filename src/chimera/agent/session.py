@@ -169,6 +169,12 @@ class Session:
     #: ist der **einzige** Schreiber der Ablage. Ohne sie antworten die
     #: Operationen `avatar_*` mit einem benannten Grund, nicht mit Vorgaben.
     avatar_bruecke: object = None
+    #: Die Bruecken zu den Einstellungs-Seiten (Audio, Kostenpause). Sie
+    #: werden beim Aufbau gesetzt -- ohne Deklaration hier haette ty sie in
+    #: app.py als "unbekanntes Attribut" gemeldet, und ein Tippfehler waere
+    #: erst zur Laufzeit aufgefallen.
+    audio_bruecke: object = None
+    kostenpause_bruecke: object = None
 
     def gesicht(self, name: str) -> bool:
         """Einen Ausdruck setzen, etwa aus dem Installer (Update-Anzeige).
