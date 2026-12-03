@@ -2659,15 +2659,23 @@ ignoriert (und die Route antwortet ohne Freigabe mit 404). Die Brücke baut
 `event.source === iframe.contentWindow` und ruft die echte `api` mit dem
 Cookie der Seite. Eingebaute Module laufen unverändert im Rahmen.
 
-**Bewusst offen (benannte Grenze):** die CSP der Modulseite (Punkt 3 des
-Regeltexts: `connect-src` und `eval` gesperrt) ist **noch nicht** gesetzt. Der
-opake Ursprung verhindert bereits den Zugriff auf Sitzung und Elternfenster;
-was fehlt, ist die Sperre gegen eigene Netz-Aufrufe aus dem Modul heraus. Sie
-nachzuziehen heißt: einen `Content-Security-Policy`-Header auf der
-Brückenantwort — klein, aber eigenständig zu belegen, deshalb nicht mit
-hineingezogen.
+**Die CSP ist gesetzt (03.12.2026).** Das Brückendokument trägt
+`Content-Security-Policy`: `default-src 'none'`, `connect-src 'none'` (ein
+Modul kann **nicht** selbst ins Netz — der eigentliche Datenabfluss), `eval`
+gesperrt (`script-src` ohne `unsafe-eval`), `base-uri 'none'`,
+`form-action 'none'`, `frame-ancestors 'none'`.
 
-Offen sind die CSP und Punkt 4 (Modul-Socket).
+Dafür wird der Modul-Einstieg **inline** eingebettet statt per `<script src>`:
+Bei einem opaken Ursprung ist `'self'` wertlos, eine Host-Quelle müsste also
+explizit genannt werden — und der Adapter kennt den Host der Anfrage nicht.
+Inline braucht keine Quelle, und ein Modul kann **kein weiteres Skript
+nachladen**. Der Preis ist ein Escape: `</script` im Modulcode würde den
+Inline-Block vorzeitig beenden und eigenen Code an die Spitze stellen; es wird
+zu `<\/script` entschärft (als JavaScript dasselbe Zeichen, für den
+HTML-Parser kein Tag mehr). Das ist getestet — ein Modul mit `</script><script>`
+kommt nicht aus dem Block heraus.
+
+Offen ist nur noch Punkt 4 (Modul-Socket).
 **Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
 `chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
 `netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).

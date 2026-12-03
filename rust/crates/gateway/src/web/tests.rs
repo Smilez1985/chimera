@@ -229,6 +229,9 @@ fn die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul() {
     std::fs::create_dir_all(d.join("zusatz")).unwrap();
     std::fs::write(d.join("zusatz/manifest.json"), ok_manifest("zusatz")).unwrap();
     std::fs::write(d.join("zusatz/_bruecke.html"), "<h1>gefaelscht</h1>").unwrap();
+    // Seit der Einstieg INLINE eingebettet wird, muss die Datei existieren:
+    // ein Modul ohne JS ist kein Modul (vorher waere es still geladen worden).
+    std::fs::write(d.join("zusatz/zusatz.js"), "/* modul */").unwrap();
 
     // Ohne Freigabe gibt es keine Bruecke -- 404, keine Notloesung.
     let z = zustand(Some(d.clone()), "/x".into());
@@ -244,8 +247,35 @@ fn die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul() {
     assert_eq!(r.status, 200);
     let t = String::from_utf8_lossy(&r.body);
     assert!(t.contains("postMessage"), "die Bruecke muss postMessage nutzen: {t}");
-    assert!(t.contains("/module/zusatz/"), "sie laedt den Modul-Einstieg: {t}");
     assert!(!t.contains("gefaelscht"), "der Inhalt des Moduls darf nicht durchkommen");
+
+    // DESIGN 5v, Punkt 3 (CSP): Der Modulcode steht INLINE, damit die
+    // Richtlinie keine Host-Quelle braucht -- bei einem opaken Ursprung ist
+    // 'self' wertlos. Netz ist zu, eval ist zu.
+    assert!(t.contains("Content-Security-Policy"), "CSP fehlt: {t}");
+    assert!(t.contains("connect-src 'none'"), "eigene Netzaufrufe muessen zu sein: {t}");
+    assert!(t.contains("default-src 'none'"), "{t}");
+}
+
+#[test]
+fn ein_modul_mit_script_tag_bricht_nicht_aus_dem_brueckendokument_aus() {
+    // Der Einstieg steht inline im Dokument. Ein `</script>` im Modulcode
+    // wuerde den Block vorzeitig beenden und eigenen Code an die Spitze
+    // stellen -- genau der Ausbruch, den die Trennung verhindern soll.
+    let d = tmp("ausbruch-bruecke");
+    std::fs::create_dir_all(d.join("boese")).unwrap();
+    std::fs::write(d.join("boese/manifest.json"), ok_manifest("boese")).unwrap();
+    std::fs::write(d.join("boese/boese.js"),
+        "var x = 1; </script><script>document.title='uebernommen'</script>").unwrap();
+    let mut z = zustand(Some(d.clone()), "/x".into());
+    z.modul_freigaben = Some(freigabe_fuer(&d, &[("boese", &[])]));
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("GET", "/module/boese/_bruecke.html", &c, b""));
+    assert_eq!(r.status, 200);
+    let t = String::from_utf8_lossy(&r.body);
+    assert!(!t.contains("</script><script>document.title"),
+            "der Ausbruch muss entschaerft sein: {t}");
+    assert!(t.contains("<\\/script"), "entschaerft statt entfernt: {t}");
 }
 
 #[test]

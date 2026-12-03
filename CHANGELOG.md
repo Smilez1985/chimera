@@ -363,6 +363,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **CSP für Modulseiten, und der Einstieg steht inline** (03.12.2026, DESIGN
+  5v Punkt 3, letzter Teil). Das Brückendokument trägt jetzt
+  `default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'` und `script-src` **ohne** `unsafe-eval` — ein Modul
+  im Sandkasten kann damit **nicht selbst ins Netz** und kein `eval` nutzen.
+  Dafür wird der Modul-Einstieg inline eingebettet statt per `<script src>`:
+  bei einem opaken Ursprung ist `'self'` wertlos, eine Host-Quelle müsste
+  explizit genannt werden (der Adapter kennt den Host der Anfrage nicht) —
+  und inline kann das Modul **kein weiteres Skript nachladen**. Preis: ein
+  Escape für `</script` (sonst bricht das Modul aus dem Inline-Block aus).
+  **Nebenbefund, mit dem Umbau behoben:** ein Modul ohne vorhandene
+  Einstiegsdatei wurde vorher still geladen; jetzt antwortet die Route mit
+  404 „Einstieg nicht gefunden".
+  Belege: zwei Tests (`connect-src 'none'` gesetzt; `</script>` kommt nicht
+  durch); Gegenproben gemessen (**Direktive entfernt → rot**, **Escape
+  entfernt → rot**); 639 + 6 grün.
 - **Nachgelegte Module laufen im Sandkasten** (03.12.2026, DESIGN 5v
   Punkt 3; Entscheidung smilez: „So umsetzen"). `zeigeModul` verzweigt nach
   `eingebaut`: ein nachgelegtes Modul landet in `<iframe sandbox="allow-scripts">`
