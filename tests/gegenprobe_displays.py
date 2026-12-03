@@ -90,10 +90,16 @@ mutation("einstellung-geraten", "chimera/displays/erkennen.py",
          "return Befund(next(iter(profile)), f\"CHIMERA_ANZEIGE={einstellung!r} ist kein bekanntes Modul \"",
          "unbekannte Einstellung waehlt nichts")
 
-# M4: Die Fassade verschluckt den Grund -- Defekt sieht aus wie „keine".
-mutation("fassade-ohne-grund", "chimera/display/panel.py",
-         'p.hinweis = f"Anzeige {typ} ({quelle}) nicht zu öffnen: {exc}"',
-         'p.hinweis = ""',
+# M4: Der Grund verschwindet -- der Defekt sieht aus wie "keine Anzeige".
+# ANKER KORRIGIERT am 04.12.2026: Die Mutation zeigte auf den NullPanel-Zweig
+# der Fassade, der Test prueft aber den Hinweis des NACHHOLPANELS (seit dem
+# Umbau vom 15.11. laeuft eine belegte Anzeige dort durch). Sie lief seither
+# nie, weil sich displays/ nicht aenderte -- aufgefallen, als sie nach dem
+# Property-Umbau zum ersten Mal wieder angeworfen wurde (47219535860).
+mutation("fassade-ohne-grund", "chimera/displays/nachhol.py",
+         '        self.hinweis = (f"Anzeige {typ} ({quelle}) war beim Start belegt: "\n'
+         '                        f"{grund} — wird nachgeholt")',
+         '        self.hinweis = ""',
          "defekte Anzeige: Grund steht da")
 
 # M5: Die Fassade liest state/anzeige nicht mehr (nur noch die Umgebung).
@@ -123,9 +129,11 @@ mutation("numpy-beim-import", "chimera/displays/base.py",
 
 # M9: Der schnelle Weg geht verloren -- Bilder werden immer bildpunktweise
 # gewandelt. Die Ladezeit waere gewonnen, der Renderer 25-mal langsamer.
+# "    np = _numpy()" steht DREIMAL (Bild, Abgleich, zeilenweise); mit der
+# Zeile davor ist der erste Aufruf eindeutig (04.12.2026).
 mutation("numpy-nie-geladen", "chimera/displays/base.py",
-         "    np = _numpy()\n",
-         "    np = None\n",
+         '    rgb = image.convert("RGB")\n    np = _numpy()\n',
+         '    rgb = image.convert("RGB")\n    np = None\n',
          "erstes Bild nutzt numpy")
 
 print()
