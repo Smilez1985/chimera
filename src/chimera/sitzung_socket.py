@@ -120,24 +120,30 @@ class SitzungsServer:
     def _binden(self) -> None:
         if self._sock is not None:
             return
-        if os.path.exists(self.pfad):
+        # Der Konstruktor laesst entweder Pfad oder Socket zu; ty sieht diese
+        # Kopplung nicht. Lokal auspacken und im unmoeglichen Fall laut
+        # scheitern -- still weiterzulaufen waere schlimmer.
+        pfad = self.pfad
+        if pfad is None:
+            raise RuntimeError("kein Pfad -- Aufbau unvollstaendig")
+        if os.path.exists(pfad):
             # Nur einen toten Socket wegräumen, keinen lebenden.
             probe = socket.socket(socket.AF_UNIX)
             try:
-                probe.connect(self.pfad)
+                probe.connect(pfad)
             except OSError:
-                os.unlink(self.pfad)
+                os.unlink(pfad)
             else:
                 probe.close()
-                raise RuntimeError(f"{self.pfad} wird schon bedient")
+                raise RuntimeError(f"{pfad} wird schon bedient")
             finally:
                 probe.close()
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.bind(self.pfad)
-        os.chmod(self.pfad, 0o660)
+        s.bind(pfad)
+        os.chmod(pfad, 0o660)
         if self._gruppe:
             import grp
-            os.chown(self.pfad, -1, grp.getgrnam(self._gruppe).gr_gid)
+            os.chown(pfad, -1, grp.getgrnam(self._gruppe).gr_gid)
         s.listen(8)
         self._sock = s
 
@@ -157,9 +163,13 @@ class SitzungsServer:
                 os.unlink(self.pfad)
 
     def _annehmen(self) -> None:
+        # `_annehmen` laeuft nur nach `_binden`; der Socket steht dann fest.
+        sock = self._sock
+        if sock is None:
+            return
         while not self._stop.is_set():
             try:
-                c, _ = self._sock.accept()
+                c, _ = sock.accept()
             except OSError:
                 return
             threading.Thread(target=self._bedienen, args=(c,), daemon=True,
@@ -372,9 +382,16 @@ class SitzungsServer:
                             # rückwärts lesen und zählen, ohne alle Einträge zu
                             # bauen. Gleiche Auswahl wie ``seite`` (dort steht sie
                             # als Vertrag, hier ist sie die Umsetzung).
-                            stueck = self.session.ablage.lesen_seite(
+                            # Lokal verengen: `ablage` ist "Ablage | None",
+                            # und ty verfolgt das nicht durch den Zweig.
+                            abl = self.session.ablage
+                            if abl is None:
+                                antwort({"ok": False,
+                                         "fehler": "keine Ablage -- kein Verlauf"})
+                                continue
+                            stueck = abl.lesen_seite(
                                 sid, q.get("max"), q.get("vor"))
-                            gesamt = self.session.ablage.anzahl(sid)
+                            gesamt = abl.anzahl(sid)
                             antwort({"ok": True, "gesamt": gesamt,
                                      "eintraege": stueck})
                         except Exception as exc:              # noqa: BLE001

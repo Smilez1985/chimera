@@ -21,6 +21,8 @@ als die Moods nutzen (``sunglasses``, ``frost``, ``ear_muffs``,
 
 from __future__ import annotations
 
+from typing import Any
+
 from dataclasses import dataclass, field
 
 
@@ -237,9 +239,15 @@ def slot_names() -> tuple[str, ...]:
     return tuple(SLOTS)
 
 
-def defaults() -> dict[str, dict]:
+def defaults() -> dict[str, Any]:
     """Der Mood, den man bekommt, wenn niemand etwas sagt."""
-    out: dict[str, dict] = {}
+    # Ein Mood ist ein JSON-artiges Objekt: Text ("name"), Zahlen
+    # ("priority"), Wahrheitswerte ("fast_track"), Tupel -- und einzelne
+    # Felder sind selbst wieder Objekte. `dict[str, dict]` war falsch; `object`
+    # waere zu eng (verschachtelte Zuweisungen). `Any` ist hier die ehrliche
+    # Beschreibung, kein Notausgang: Der Inhalt wird beim Einlesen geprueft,
+    # nicht vom Typsystem.
+    out: dict[str, Any] = {}
     for sname, slot in SLOTS.items():
         out[sname] = {fname: f.default for fname, f in slot.fields.items()}
     return out

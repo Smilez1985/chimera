@@ -522,7 +522,13 @@ class Ablage:
         with tarfile.open(tmp) as t:
             namen = [m for m in t.getmembers() if m.isfile()]
             for m in namen:
-                t.extractfile(m).read()
+                # `extractfile` liefert None fuer alles, was keine Datei ist.
+                # Die Liste enthaelt nur Dateien -- aber das ist eine
+                # Voraussetzung, die der Rueckgabetyp nicht kennt.
+                datei = t.extractfile(m)
+                if datei is None:
+                    raise AblageFehler(f"Archiv {sid}: {m.name} nicht lesbar")
+                datei.read()
         if len(namen) != n:
             tmp.unlink()
             raise AblageFehler(f"Archiv {sid}: {len(namen)} von {n} Dateien")

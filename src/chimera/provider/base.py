@@ -133,7 +133,10 @@ class Connector(ABC):
         """
 
     #: Werkzeugaufrufe der letzten Antwort, gesetzt von ``call`` (Regel „Aufrufe, nicht Text“).
-    letzte_werkzeuge: list[dict] = ()
+    #: Als **Tupel** deklariert, weil der Standard ein leeres Tupel ist und
+    #: die Leser `list(...or ())` daraus machen. Ein `list`-Standard waere
+    #: ausserdem ein geteiltes, veraenderliches Objekt auf Klassenebene.
+    letzte_werkzeuge: "tuple[dict, ...] | list[dict]" = ()
 
     #: Verbrauch der letzten Antwort (Token je Art), gesetzt von ``call``.
     letzte_verbrauch: dict = {}
