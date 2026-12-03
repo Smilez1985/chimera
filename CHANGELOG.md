@@ -34,6 +34,15 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Zwei Befund-Pfade im Rückbau sind jetzt nachgestellt** (03.12.2026).
+  `gateway_rueckbau` setzt `_gr_befund=1` an fünf Stellen; drei deckte
+  `test-gateway.sh` ab, zwei nicht: „blieb stehen" (ein `rm -f` trägt nicht)
+  und „Nutzer blieb" (ein `userdel` trägt nicht). Ein Zweig, den kein Test
+  erreicht, ist nicht bewacht — die Meldung hätte fehlen können, ohne dass
+  es auffällt. Erzwungen wird das über Attrappen (`HEMMUNG=rm|userdel`), weil
+  ein echtes Scheitern in der Sandbox nicht herstellbar ist (als root geht
+  `chattr +i` überall durch). Belege: `test-gateway.sh` 140 ok; Gegenprobe
+  gemessen (**beide Meldungen ohne Befund → 2 FAIL**, sonst nichts).
 - **Abgleich der Pausenzeiten zwischen Chimera und dem Wächter**
   (03.12.2026). Die Vereinbarung „01:45–11:00, Mo–Fr" steht an zwei Orten
   (Wächter auf den Handys, Chimera auf dem Pi) — bisher prüfte niemand, ob

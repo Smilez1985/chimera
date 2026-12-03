@@ -104,8 +104,24 @@ lauf() {
 		}
 		userdel() {
 			printf 'userdel %s\n' "$*" >>"$F/spur"
+			# HEMMUNG=userdel: das Werkzeug traegt nicht -- der Nutzer bleibt.
+			# Nur so laesst sich der Befund-Zweig "Nutzer blieb" ausloesen.
+			[ "${HEMMUNG:-}" = userdel ] && return 0
 			grep -vx "$1" "$F/nutzer" >"$F/nutzer.neu" || true
 			mv "$F/nutzer.neu" "$F/nutzer"
+		}
+		# HEMMUNG=rm: ein `rm -f` traegt fuer Pfade mit "bleibt.txt" nicht.
+		# Ein echtes Scheitern (schreibgeschuetztes Dateisystem) laesst sich
+		# in der Sandbox nicht erzwingen -- als root geht chattr ueberall
+		# durch. Deshalb das Werkzeug ersetzen, nicht den Zustand.
+		rm() {
+			printf 'rm %s\n' "$*" >>"$F/spur"
+			if [ "${HEMMUNG:-}" = rm ]; then
+				for _a in "$@"; do
+					case "$_a" in *bleibt.txt) return 0 ;; esac
+				done
+			fi
+			command rm "$@"
 		}
 		getent()  { [ "$1" = group ] && grep -qx "$2" "$F/gruppen"; }
 		id() {
@@ -133,6 +149,36 @@ printf '[Unit]\nDescription=fremd\n' >"$R/etc/systemd/system/chimera-gateway.ser
 lauf gateway_rueckbau
 check "fremde Unit: rc 0 (Hinweis, kein Befund)" "$(cat "$F/rc")" 0
 hat "fremde Unit: benannt" "$F/aus" "steht nicht im Manifest und bleibt"
+
+# --- 0c. rm traegt nicht -> benannt UND als Befund gezaehlt --------------
+# ROADMAP 01.12.: dieser Zweig war gebaut, aber nie ausgeloest. Ein Test, der
+# ihn nicht erreicht, bewacht ihn nicht -- "blieb stehen" haette genauso gut
+# fehlen koennen.
+feld rm-scheitert
+printf 'chimera-gateway\n' >>"$F/nutzer"
+mkdir -p "$R/opt/chimera"
+printf 'x\n' >"$R/opt/chimera/bleibt.txt"
+printf '2026-01-01T00:00:00\t99-gateway\tdatei\t%s\tx\n' \
+	"$R/opt/chimera/bleibt.txt" >>"$R/opt/chimera/state/manifest.tsv"
+: >"$F/spur"
+HEMMUNG=rm lauf gateway_rueckbau
+check "rm scheitert: rc 1 (Befund)" "$(cat "$F/rc")" 1
+hat "rm scheitert: benannt" "$F/aus" "blieb stehen:"
+if [ -e "$R/opt/chimera/bleibt.txt" ]; then
+	ok "rm scheitert: Datei liegt wirklich noch da"
+else
+	bad "rm scheitert: Datei ist weg (Attrappe griff nicht)"
+fi
+
+# --- 0d. userdel traegt nicht -> Befund "Nutzer blieb" -------------------
+feld nutzer-bleibt
+printf 'chimera-gateway\n' >>"$F/nutzer"
+printf '2026-01-01T00:00:00\t99-gateway\tnutzer\tchimera-gateway\tneu\n' \
+	>>"$R/opt/chimera/state/manifest.tsv"
+: >"$F/spur"
+HEMMUNG=userdel lauf gateway_rueckbau
+check "userdel traegt nicht: rc 1 (Befund)" "$(cat "$F/rc")" 1
+hat "userdel traegt nicht: benannt" "$F/aus" "Nutzer blieb"
 
 # --- 1. Erstlauf ----------------------------------------------------------
 feld erst
