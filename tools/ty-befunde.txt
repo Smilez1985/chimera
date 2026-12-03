@@ -6,8 +6,5 @@ src/chimera/bot/telegram.py|missing-union-attribute
 src/chimera/bot/telegram.py|not-callable
 src/chimera/mood/validate.py|invalid-assignment
 src/chimera/provider/base.py|invalid-assignment
-src/chimera/render/avatar.py|invalid-assignment
-src/chimera/render/avatar.py|missing-attribute
-src/chimera/render/avatar.py|missing-union-attribute
 src/chimera/sitzung_socket.py|invalid-argument-type
 src/chimera/sitzung_socket.py|missing-union-attribute

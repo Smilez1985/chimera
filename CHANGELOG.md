@@ -292,6 +292,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ty: 13 → 10 Paare, und eine veraltete Pillow-Konstante** (03.12.2026).
+  `render/avatar.py`: `defaults()` ohne Rückgabetyp ließ ty jedes Feld als
+  `dict[str, dict]` sehen; lokal annotiert. Die Persönlichkeits-Balken lasen
+  `self.state.personality` ohne `None`-Prüfung — jetzt mit, statt beim Zeichnen
+  abzustürzen. **Echter Fund:** `Image.ROTATE_180` stammt aus der Zeit vor
+  Pillow 9.1; die Konstanten sind nach `Image.Transpose` gewandert und seit 10
+  deprecated. In Pillow 11 existieren sie nur noch als dynamische Aliase — die
+  ty nicht sieht und die irgendwann verschwinden. Jetzt
+  `Image.Transpose.ROTATE_180`.
+  Belege: avatar_socket 18, displays 46, selbstbild 26; Baseline 10.
 - **ty: 16 → 13 Paare, und der Apparat deckt jetzt echte Lücken auf**
   (03.12.2026). `displays/mikro.py`: Parameter waren `object`, wurden aber
   indiziert — jetzt `numpy.typing.NDArray` über `TYPE_CHECKING` (numpy wird in

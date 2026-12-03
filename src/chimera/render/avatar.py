@@ -549,7 +549,10 @@ class NoisyRenderer:
         if m:
             return m
         from ..mood.schema import defaults
-        d = defaults()
+        # `defaults()` hat keinen Rueckgabetyp -- ty haelt den Wert fuer
+        # dict[str, dict] und meldet jede Zuweisung eines Textes. Die
+        # Annotation sagt, was gemeint ist (ein flaches Objekt).
+        d: dict = defaults()
         d["name"] = self.state.mood_name or "IDLE"
         return d
 
@@ -2072,6 +2075,10 @@ class NoisyRenderer:
 
         # AEI-Balken
         personality = self.state.personality
+        if personality is None:
+            # Ohne Persoenlichkeit keine Balken -- aber kein Absturz beim
+            # Zeichnen (ty hat die Stelle gefunden, nicht der Zufall).
+            return
         bars = [
             ("E", personality.energy, (255, 100, 50)),     # Orange
             ("C", personality.cheerful, (255, 220, 50)),   # Gelb
@@ -2602,7 +2609,11 @@ class NoisyRenderer:
         # --- AUSGABE ---
         if self.state.cube_mode:
             # Prisma: 180-Grad-Drehung (Faltoptik)
-            img = img.transpose(Image.ROTATE_180)
+            # `Image.Transpose.ROTATE_180` statt `Image.ROTATE_180`: die
+            # alten Konstanten sind seit Pillow 9.1 nach `Transpose`
+            # verschoben und seit 10 deprecated -- in Pillow 11 existieren
+            # sie nur noch als dynamische Aliase, die ty nicht sieht.
+            img = img.transpose(Image.Transpose.ROTATE_180)
 
         self.frame += speed
 
