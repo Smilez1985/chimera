@@ -26,7 +26,16 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from .agent.face import Face as _Face
+    from .agent.ambiente import Ambiente
+    from .audio_schalter import AudioSchalter
+    from .display.gesten import Gesten, GestenTakt
+    from .freigabe_erinnerung import Erinnerung
+    from .display.led import LedVerwalter
+    from .display.statusline import StatusLine
+    from .displays.base import Panel
     from .provider.registry import Registry
+    from .render.avatar import NoisyRenderer
 from pathlib import Path
 
 from .agent.face import Face
@@ -151,32 +160,32 @@ class Chimera:
     # Renderer zeichnet sie, das Panel gibt sie aus. Wer sie zusammenwirft,
     # kann später nicht sagen, welches Stück fehlt.
     face: Face | None = None
-    renderer: object = None
-    panel: object = None
+    renderer: "NoisyRenderer | None" = None
+    panel: "Panel | None" = None
     # Statuszeile und LED: je EIN Exemplar, das der Renderer zeichnet und
     # das hier befuellt wird (Regel 7b/7c). ``None``, wenn es keinen
     # Renderer gibt.
-    statusline: object = None
-    led: object = None
+    statusline: "StatusLine | None" = None
+    led: "LedVerwalter | None" = None
     notes: list[str] = field(default_factory=list)
     _painter: threading.Thread | None = field(default=None, repr=False)
     # Tastengesten (5 Modi auf einer Taste): Die Erkennung ist eine reine
     # Zustandsmaschine (Regel 7d), der Taktgeber weckt sie zur richtigen
     # Zeit. Beides nur vorhanden, wenn das Panel eine Taste hat.
-    gesten: object = None
-    _gesten_takt: object = field(default=None, repr=False)
+    gesten: "Gesten | None" = None
+    _gesten_takt: "GestenTakt | None" = field(default=None, repr=False)
     _stop_paint: threading.Event = field(
         default_factory=threading.Event, repr=False)
     # Der Ton erinnert an offene Freigaben (DESIGN, "Kein Ablauf mehr — der
     # Ton erinnert"): seit 13.11. laufen Freigaben nicht mehr ab.
-    erinnerung: object = None
+    erinnerung: "Erinnerung | None" = None
     #: Eigens gehaltener Tonpfad, damit nicht jeder Aufruf neu rechnet.
-    ton_pfad: object = None
+    ton_pfad: "Path | None" = None
     #: Selbsttaetige Aktionen (DESIGN, Regel „Ambiente"): ein Ausdruck, der
     #: gelegentlich von selbst kommt -- morgens Kaffee, abends ein Zug.
     #: Die Entscheidung ist eine reine Funktion (``agent/ambiente.py``), der
     #: Dienst ruft sie in seinem 30-s-Takt. Kein zweiter Faden.
-    ambiente: object = None
+    ambiente: "Ambiente | None" = None
     #: Merker der Speicherwacht: war schon gewarnt? (Hysterese, damit das
     #: Gesicht nicht zwischen zwei Schwellen hin- und herspringt.)
     _speicher_war: bool = False
@@ -184,7 +193,7 @@ class Chimera:
     _hitze_war: bool = False
     #: Mikrofon und Lautsprecher, hart geschaltet (smilez, 15.11.2026):
     #: aus, solange nichts sie braucht. Die Symbole oben lesen hier.
-    audio: object = None
+    audio: "AudioSchalter | None" = None
 
     # --- Auskunft ---------------------------------------------------------
 
@@ -209,8 +218,10 @@ class Chimera:
         lines.append("Gesicht:    " + ("angeschlossen" if self.face
                                        else "keine Anzeige"))
         if self.panel is not None:
-            art = (self.panel.profil.typ
-                   if getattr(self.panel, "profil", None) is not None
+            # Lokal statt getattr: ty kann `getattr(x, "p", None) is not None`
+            # nicht als Verengung lesen, ein lokaler Name geht.
+            _profil = getattr(self.panel, "profil", None)
+            art = (_profil.typ if _profil is not None
                    else type(self.panel).__name__)
             lines.append(f"Anzeige:    {art} {self.panel.width}x{self.panel.height}, "
                          f"{self.panel.fps} Bilder/s"
@@ -1033,7 +1044,7 @@ def build(*, probe_network: bool = True, home: Path | None = None,
 #: Die mitgelieferte Mood-Bibliothek.
 BUILTIN_MOODS = Path(__file__).resolve().parent.parent.parent / "data" / "moods-builtin.json"
 
-def _try_face(notes: list[str], root) -> tuple[object, object, object]:
+def _try_face(notes: list[str], root) -> tuple["Face | None", "NoisyRenderer | None", "Panel | None"]:
     """Gesicht, Renderer und Panel aufsetzen — und alle drei behalten.
 
     Die drei gehören zusammen und werden hier verdrahtet (Regel 7b): Das
