@@ -2149,8 +2149,13 @@ dieselben Zeiten, die der Wächter auf den Geräten nutzt.
 **Zwei Orte, ein Wert — und warum das hier kein Fehler ist:** Der Wächter
 läuft auf den Handys, Chimera auf dem Pi. Beide lesen ihre eigene Ablage;
 gemeinsam ist die **Vereinbarung** (01:45–11:00, Mo–Fr), nicht die Datei.
-Wer sie ändert, ändert beide — als offener Punkt in `ROADMAP.md` vermerkt,
-weil eine Vereinbarung, die niemand prüft, auseinanderläuft.
+Wer sie ändert, ändert beide. Damit das nicht auf guten Willen angewiesen
+ist, gibt es `tools/pausenabgleich.py`: Es liest Chimeras Vorgabe **und** die
+Wächter-Konfiguration und nennt jede Abweichung mit beiden Werten. Rückgabe
+0 = gleich, 1 = abweichend, **2 = nicht prüfbar** — eine fehlende
+Konfiguration ist nicht „gleich", sondern eine Auskunftslücke. Der Schalter
+selbst (an/aus) wird bewusst **nicht** verglichen: er darf je Gerät
+verschieden sein, nur die Zeitvereinbarung muss gelten.
 
 **Die Uhr ist injizierbar.** `im_fenster(jetzt=…)` nimmt die Zeit als
 Argument; Tests setzen sie, statt auf die Wanduhr zu warten. Ein Fenster über

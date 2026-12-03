@@ -9,16 +9,6 @@ Stand: 2026-11-10. Pre-Alpha.
 
 ---
 
-## Offen aus dem 03.12.2026
-
-- **Zwei Orte für denselben Wert.** Die Zeiten (01:45–11:00, Mo–Fr) stehen
-  in der Wächter-Konfiguration der Handys und in Chimeras Ablage. Gemeinsam
-  ist die Vereinbarung, nicht die Datei — und niemand prüft, ob sie
-  auseinanderlaufen. Ein Abgleich (oder ein benannter Test, der beide
-  Vorgaben vergleicht) fehlt.
-
----
-
 ## Offen aus dem 16.11.2026
 
 Aus der Sitzung, in der Chatfenster, Reiter „Einstellungen" und die

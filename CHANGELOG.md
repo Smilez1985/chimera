@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Abgleich der Pausenzeiten zwischen Chimera und dem Wächter**
+  (03.12.2026). Die Vereinbarung „01:45–11:00, Mo–Fr" steht an zwei Orten
+  (Wächter auf den Handys, Chimera auf dem Pi) — bisher prüfte niemand, ob
+  sie auseinanderlaufen; dann ruht DeepSeek zu anderen Zeiten, als der
+  Wächter Pause macht. `tools/pausenabgleich.py` liest beide und nennt jede
+  Abweichung mit beiden Werten. **Fehlt die Konfiguration, ist das Ergebnis
+  „nicht prüfbar" (2), nicht „gleich"** — eine Auskunftslücke ist keine
+  Übereinstimmung. Der Schalter an/aus wird nicht verglichen: er darf je
+  Gerät verschieden sein. Am Gerät gemessen: heute gleich.
+  Belege: `tests/test_pausenabgleich.py` 15 ok; Gegenprobe gemessen
+  (**Vergleicher blind → 9 FAIL**).
 - **Kostenpause: kostenpflichtige Anbieter ruhen im Nachtfenster**
   (03.12.2026, Auftrag smilez: „Chimera muss die Pause bei Verwendung von
   DeepSeek auch einhalten"). Die Sperre sitzt in `Registry.call`, **vor**
