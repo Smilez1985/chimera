@@ -241,6 +241,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
 ### Geändert
+- **Binary auf den Stand gebracht** (03.12.2026). `gateway/chimera-gateway-aarch64`
+  samt `.sha256` und `.stand`: Prüfsumme `161c3287d55d…`, Stand `d69ed73`
+  (vorher `0a50bfb` vom 1. Dezember). **Der Stand war zwei Stände in einem:**
+  vierzehn Rust-Commits seit dem 1. Dezember — Modulfreigabe, iframe-Kapselung,
+  CSP, Modul-Socket, Unit-Bau, ty-Fixes — waren gepusht, das Binary aber nicht
+  nachgezogen. Wer gepullt und das Binary genommen hätte, hätte Code von heute
+  mit einem Programm von vorgestern bekommen. Abgelegt mit
+  `tools/binary-ablegen.sh` (Laufprobe: `chimera-gateway 0.1.0-pre`).
+- **Begriff korrigiert: iframe-Kapselung, nicht „Sandbox"** (03.12.2026,
+  Anmerkung smilez). Was ein Modul im Browser einsperrt, ist keine
+  Betriebssystem-Sandbox — kein Namespace, kein `seccomp`, keine eigene
+  Prozessgrenze, nur das `sandbox`-Attribut am `iframe`. Die System-Ebene ist
+  Punkt 4 (eigener Prozess, eigener Nutzer). Im DESIGN klargestellt.
 - **`counter-check-gateway` ist geteilt** (01.12.2026): ein Lauf von
   `test-gateway.sh` dauert 54 s, mit 33 Läufen kam die Gegenprobe auf über
   25 Minuten und fiel aus der CI (rc 124). Jetzt zwei Dateien —
