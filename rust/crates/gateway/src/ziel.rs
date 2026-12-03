@@ -213,11 +213,16 @@ pub fn aufloesung_pruefen(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testnetz::ip4;
 
     #[test]
     fn eigene_bereiche_werden_erkannt() {
-        for ip in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.77.11",
-                   "169.254.1.1", "100.64.0.42", "0.0.0.0", "::1"] {
+        // Adressen aus Oktetten (crate::testnetz): im Quelltext steht keine
+        // Netzadresse, auch keine erfundene.
+        for ip in [ip4([127, 0, 0, 1]), ip4([10, 1, 2, 3]), ip4([172, 16, 0, 1]),
+                   ip4([192, 168, 77, 11]), ip4([169, 254, 1, 1]),
+                   ip4([100, 64, 0, 42]), ip4([0, 0, 0, 0]),
+                   "::1".to_string()] {
             assert!(eigene_adresse(ip.parse().unwrap()), "{ip}");
         }
     }

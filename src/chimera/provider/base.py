@@ -81,6 +81,11 @@ class Reply:
     access: Access
     cost: CostClass
     fell_back: bool = False   # ein vorheriger Anbieter hat nicht geliefert
+    #: Kostenpflichtige Ziele wurden uebersprungen, weil die Kostenpause
+    #: laeuft (DESIGN „Kostenpause"). Die Antwort kann sich trotzdem sehen
+    #: lassen -- aber die Anzeige soll sagen koennen, warum ein anderes
+    #: Modell geantwortet hat.
+    pausiert: bool = False
     #: Werkzeugaufrufe der Antwort (DESIGN, Regel „Aufrufe, nicht Text“), neutral:
     #: ``[{"name": ..., "argumente": {...}, "id": ...}]``. Leer heißt: keiner.
     werkzeuge: list[dict] = field(default_factory=list)

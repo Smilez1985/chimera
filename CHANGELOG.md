@@ -34,6 +34,21 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Kostenpause: kostenpflichtige Anbieter ruhen im Nachtfenster**
+  (03.12.2026, Auftrag smilez: „Chimera muss die Pause bei Verwendung von
+  DeepSeek auch einhalten"). Die Sperre sitzt in `Registry.call`, **vor**
+  dem ersten Versuch — nicht in der Oberfläche, weil eine Sperre dort eine
+  Bitte wäre. Gesperrt wird nur `CostClass.METERED`; Ollama (`FREE`) läuft
+  weiter. Fällt das letzte Ziel weg, kommt ein `NoProvider` mit Klartext
+  (Fenster, Anbieter, wo man abschaltet) statt einer Warteschlange bis 11:00.
+  Sie gilt **auch bei ausdrücklicher Modellwahl** — sonst wäre der
+  Kostenschutz über die Wahl abschaltbar. Ablage `config/kostenpause.json`
+  mit `aktiv` (Vorgabe **an**), `von`, `bis`, `tage`; fehlende oder kaputte
+  Datei → Vorgabe **und** Hinweis, nie stilles „aus". Vorgabe 01:45–11:00,
+  Mo–Fr wie der Wächter. `Reply.pausiert` sagt, ob deswegen ein anderes
+  Modell geantwortet hat. Belege: `tests/test_kostenpause.py` 45 ok,
+  Gegenprobe gemessen (**Sperre ausgebaut → 3 FAIL**), Nachbarn grün
+  (`test_provider` 44, `test_gateway_provider` 60).
 - **ACP: der Zug-Weg über den vorhandenen Socket** (01.12.2026). Auf
   Entscheidung von smilez wird die ACP-Tür angebunden **wie die SSH- und die
   MCP-Tür**: ein blockierender Aufruf über den Sitzungs-Socket, Freigabe davor,
@@ -299,7 +314,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Secret, aber Netztopologie: sie verrät Aufbau und Gerätenamen des
   Betreibers. Jetzt neutrale Werte, die die Testaussage erhalten:
   `192.168.77.x` (weiter ein privates Netz, aber nicht seins) und
-  `100.64.0.42` (weiter CGNAT, aber kein Gerät). **Die Aussagen selbst sind
+  eine CGNAT-Adresse (aus Oktetten gebaut). **Die Aussagen selbst sind
   unverändert** — geprüft, weil die Gegenprobe weiter greift: mit entfernter
   Bereichsprüfung (`is_private()`) wird `eigene_bereiche_werden_erkannt` rot.
   Belegt: 630 + 6 Unit-Tests grün.
