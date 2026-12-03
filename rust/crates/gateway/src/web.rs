@@ -336,14 +336,19 @@ pub const BRUECKE: &str = "_bruecke.html";
 ///
 /// Die Kennungen sind Zufallszahlen aus Zeit und Zaehler: Vorhersagbare
 /// Kennungen liessen sich von aussen beantworten.
-fn bruecke_dokument(name: &str, einsiedlung: &str, element: &str) -> String {
-    let n = name.replace('"', "");
-    let e = einsiedlung.replace('"', "");
-    let el = element.replace('"', "");
+fn bruecke_dokument(name: &str, code: &str, element: &str) -> String {
+    let _n = name;
+    let el = element.replace('"', "").replace('<', "");
+    // Ein `</script` im Modulcode wuerde aus dem Inline-Block ausbrechen und
+    // eigenen Code an die Spitze stellen. `</script` wird deshalb
+    // entschaerft -- die Bedeutung im JavaScript bleibt gleich (`<\/` ist
+    // ein Escape fuer den Schraegstrich), der HTML-Parser sieht kein Ende.
+    let code = entschaerfe(code);
     format!(
         r#"<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <style>html,body{{margin:0;padding:0;height:100%;font:14px/1.4 system-ui,sans-serif}}</style>
 </head><body>
 <script>
@@ -372,21 +377,29 @@ fn bruecke_dokument(name: &str, einsiedlung: &str, element: &str) -> String {
       window.chimera.sprache = d.sprache;
     }}
   }});
-  var s = document.createElement("script");
-  s.src = "/module/{n}/{e}";
-  s.onload = function () {{
+}})();
+</script>
+<script>{code}</script>
+<script>
+(function () {{
+  try {{
     var knoten = document.createElement("{el}");
     document.body.appendChild(knoten);
-  }};
-  s.onerror = function () {{
-    document.body.textContent = "Modul nicht ladbar";
-  }};
-  document.head.appendChild(s);
+  }} catch (e) {{
+    document.body.textContent = "Modul nicht darstellbar";
+  }}
 }})();
 </script>
 </body></html>"#,
-        n = n, e = e, el = el
+        code = code, el = el
     )
+}
+
+/// `</script` entschaerfen: `</script` darf im HTML nicht vorkommen, sonst
+/// endet der Inline-Block vorzeitig. Als JavaScript bleibt `<\/script`
+/// dasselbe Zeichen -- nur der HTML-Parser sieht kein Tag mehr.
+fn entschaerfe(code: &str) -> String {
+    code.replace("</script", "<\\/script")
 }
 
 fn modul_datei(dir: Option<&Path>, name: &str, datei: &str) -> Option<(String, Vec<u8>)> {
@@ -704,11 +717,20 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
                     let (liste, _) = module_erkennen(z.modul_dir.as_deref(),
                                                      z.modul_freigaben.as_deref());
                     match liste.iter().find(|m| m.name == n && !m.eingebaut) {
-                        Some(m) => Antwort {
-                            status: 200,
-                            typ: "text/html; charset=utf-8".into(),
-                            body: bruecke_dokument(&m.name, &m.einstieg, &m.element).into_bytes(),
-                            cookie: None,
+                        Some(m) => match modul_datei(z.modul_dir.as_deref(), &m.name, &m.einstieg) {
+                            // Der Einstieg wird INLINE eingebettet: dann
+                            // braucht die CSP keine Host-Quelle (bei einem
+                            // opaken Ursprung ist 'self' wertlos), und das
+                            // Modul kann kein weiteres Skript nachladen.
+                            Some((_, body)) => Antwort {
+                                status: 200,
+                                typ: "text/html; charset=utf-8".into(),
+                                body: bruecke_dokument(&m.name,
+                                                       &String::from_utf8_lossy(&body),
+                                                       &m.element).into_bytes(),
+                                cookie: None,
+                            },
+                            None => fehler(404, "Einstieg nicht gefunden"),
                         },
                         None => fehler(404, "nicht gefunden"),
                     }
