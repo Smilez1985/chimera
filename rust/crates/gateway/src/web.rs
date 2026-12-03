@@ -402,6 +402,85 @@ fn entschaerfe(code: &str) -> String {
     code.replace("</script", "<\\/script")
 }
 
+/// Hoechstens so viel Koerper geht an einen Modul-Dienst. Ein Modul ist
+/// kein zweiter Agent; grosse Uebertragungen gehoeren an eigene Endpunkte.
+const MODUL_BODY_MAX: usize = 64 * 1024;
+/// Frist fuer einen Modul-Dienst. Kuerzer als die 10 s der Sitzung: ein
+/// Modul, das haengt, darf keinen Aufruf minutenlang blockieren.
+const MODUL_FRIST: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Eine Anfrage an den Dienst eines Moduls (DESIGN 5v, Punkt 4).
+///
+/// Der Pfad ist eine **Konvention** (`<dir>/<name>.sock`), kein Feld aus dem
+/// Manifest: Ein Modul darf sein Ziel nicht selbst waehlen -- der
+/// Sitzungs-Socket des Agenten liegt im selben Dateisystem.
+/// `/api/<modul>/<op>` an den Dienst eines nachgelegten Moduls.
+///
+/// Geprueft wird in dieser Reihenfolge: bekannter und **freigegebener**
+/// Name (sonst 404 -- kein Unterschied zwischen „gibt es nicht" und „nicht
+/// freigegeben", damit die Antwort nichts verraet), dann ein
+/// Socket-Verzeichnis, dann der Socket selbst. Ohne Dienst ist das kein
+/// Fehler des Gateways, sondern eine Auskunft mit Grund (503).
+fn modul_dienst_api(z: &Zustand, pfad: &str, a: &Anfrage) -> Antwort {
+    let rest = &pfad["/api/".len()..];
+    let Some((name, op)) = rest.split_once('/') else {
+        return fehler(404, "nicht gefunden");
+    };
+    if !name_ok(name) || !datei_ok(op) {
+        return fehler(404, "nicht gefunden");
+    }
+    let (liste, _) = module_erkennen(z.modul_dir.as_deref(), z.modul_freigaben.as_deref());
+    if !liste.iter().any(|m| m.name == name && !m.eingebaut) {
+        return fehler(404, "nicht gefunden");
+    }
+    let Some(dir) = z.modul_sockets.as_deref() else {
+        return fehler(503, &format!("Modul {name}: kein Socket-Verzeichnis eingerichtet"));
+    };
+    let sock = dir.join(format!("{name}.sock"));
+    if !sock.exists() {
+        return fehler(503, &format!("Modul {name} hat keinen Dienst"));
+    }
+    if a.body.len() > MODUL_BODY_MAX {
+        return fehler(413, &format!("Koerper zu gross ({} Byte, Grenze {MODUL_BODY_MAX})", a.body.len()));
+    }
+    let mut anfrage = serde_json::json!({
+        "op": op, "methode": a.methode, "query": a.query,
+    });
+    if !a.body.is_empty() {
+        match serde_json::from_slice::<serde_json::Value>(a.body) {
+            Ok(v) => anfrage["body"] = v,
+            Err(e) => return fehler(400, &format!("Koerper ist kein JSON ({e})")),
+        }
+    }
+    match modul_anfragen(&sock, &anfrage) {
+        Ok(v) => json_antwort(200, serde_json::json!({"ok": true, "antwort": v})),
+        Err(grund) => fehler(502, &format!("Dienst von {name}: {grund}")),
+    }
+}
+
+fn modul_anfragen(sock: &Path, anfrage: &serde_json::Value) -> Result<serde_json::Value, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let mut s = std::os::unix::net::UnixStream::connect(sock)
+        .map_err(|e| format!("{}: {e}", sock.display()))?;
+    s.set_read_timeout(Some(MODUL_FRIST)).map_err(|e| e.to_string())?;
+    s.set_write_timeout(Some(MODUL_FRIST)).map_err(|e| e.to_string())?;
+    let mut zeile = anfrage.to_string();
+    zeile.push('\n');
+    s.write_all(zeile.as_bytes()).map_err(|e| e.to_string())?;
+    let mut leser = BufReader::new(s);
+    let mut antwort = String::new();
+    leser.read_line(&mut antwort).map_err(|e| e.to_string())?;
+    if antwort.trim().is_empty() {
+        return Err("der Dienst hat nicht geantwortet".into());
+    }
+    let v: serde_json::Value = serde_json::from_str(antwort.trim())
+        .map_err(|e| format!("Antwort des Dienstes ist kein JSON ({e})"))?;
+    if v["ok"] != true {
+        return Err(v["fehler"].as_str().unwrap_or("abgelehnt").to_string());
+    }
+    Ok(v)
+}
+
 fn modul_datei(dir: Option<&Path>, name: &str, datei: &str) -> Option<(String, Vec<u8>)> {
     if !name_ok(name) || !datei_ok(datei) {
         return None;
@@ -473,6 +552,10 @@ pub struct Zustand {
     /// ``None`` heisst: keine Freigabe-Ablage -- dann wird **kein**
     /// nachgelegtes Modul geladen (DESIGN 5v, Punkt 2). Die sichere Seite.
     pub modul_freigaben: Option<PathBuf>,
+    /// Wo die Unix-Sockets der Modul-Dienste liegen
+    /// (`<dir>/<modul>.sock`). ``None`` heisst: kein Modul-Dienst erreichbar
+    /// (DESIGN 5v, Punkt 4) -- dann antwortet `/api/<modul>/…` mit Grund.
+    pub modul_sockets: Option<PathBuf>,
     pub sitzung_socket: PathBuf,
     pub strom: Arc<Strom>,
     /// Nur Anfragen aus dem eigenen Netz bedienen (Vorgabe an, `CHIMERA_WEB_LAN_NUR=0` schaltet ab).
@@ -489,6 +572,7 @@ impl Zustand {
             hash: Mutex::new(hash),
             modul_dir,
             modul_freigaben: None,
+            modul_sockets: None,
             sitzung_socket,
             strom,
             nur_lan: true,
@@ -755,6 +839,10 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
         (_, p) if p.starts_with("/api/einstellungen/") => einstellungen_api(z, a, &p["/api/einstellungen/".len()..]),
         (_, p) if p.starts_with("/api/quota/") => quota_api(z, a, &p["/api/quota/".len()..]),
         ("GET", "/api/verbrauch") => verbrauch_api(z, a),
+        // Zuletzt: der Dienst eines nachgelegten Moduls (DESIGN 5v, Punkt 4).
+        // Bewusst am ENDE -- alle eingebauten Wege oben haben Vorrang, und
+        // ein nachgelegtes Modul kann keinen eingebauten Namen tragen.
+        (_, p) if p.starts_with("/api/") => modul_dienst_api(z, p, a),
         _ => fehler(404, "nicht gefunden"),
     }
 }
@@ -2177,6 +2265,11 @@ fn bedienen(z: &Zustand, mut req: tiny_http::Request) {
 
 /// Server binden und bedienen (Hintergrund). Gibt die gebundene Adresse zurueck.
 pub fn starten(hash: String, adresse: &str, z_modul: Option<PathBuf>, sitzung_socket: PathBuf) -> Result<String, String> {
+    starten_mit(hash, adresse, z_modul, None, sitzung_socket)
+}
+
+/// Wie `starten`, zusaetzlich mit der Ablage der Modul-Freigaben (5v, Punkt 2).
+pub fn starten_mit(hash: String, adresse: &str, z_modul: Option<PathBuf>, z_modul_freigabe: Option<PathBuf>, sitzung_socket: PathBuf) -> Result<String, String> {
     let server = tiny_http::Server::http(adresse).map_err(|e| format!("{adresse}: {e}"))?;
     let gebunden = server.server_addr().to_string();
     let server = Arc::new(server);
@@ -2187,6 +2280,15 @@ pub fn starten(hash: String, adresse: &str, z_modul: Option<PathBuf>, sitzung_so
     }
     let mut zs = Zustand::neu(hash, z_modul, sitzung_socket, strom);
     zs.nur_lan = std::env::var("CHIMERA_WEB_LAN_NUR").map(|v| v.trim() != "0").unwrap_or(true);
+    // Wo die Dienste nachgelegter Module lauschen (DESIGN 5v, Punkt 4).
+    // Eine Konvention, kein Manifest-Feld: ein Modul darf sein Ziel nicht
+    // selbst waehlen -- der Sitzungs-Socket liegt im selben Dateisystem.
+    zs.modul_sockets = std::env::var("CHIMERA_MODUL_SOCKET_DIR")
+        .ok()
+        .map(|d| PathBuf::from(d.trim()))
+        .filter(|d| !d.as_os_str().is_empty());
+    // Freigaben aus der Konfiguration neben dem Modulverzeichnis.
+    zs.modul_freigaben = z_modul_freigabe;
     let z = Arc::new(zs);
     // Mehrere Arbeiter: ein wartender Long-Poll darf die anderen nicht aufhalten.
     for i in 0..6 {
@@ -2201,6 +2303,21 @@ pub fn starten(hash: String, adresse: &str, z_modul: Option<PathBuf>, sitzung_so
             .map_err(|e| e.to_string())?;
     }
     Ok(gebunden)
+}
+
+/// Wo die Freigaben nachgelegter Module liegen (DESIGN 5v, Punkt 2).
+///
+/// Vorgabe `config/module/freigaben.json` neben dem Modulverzeichnis -- die
+/// Ablage gehoert zum Modul, nicht zum Gateway-Zustand. Ohne Modulverzeichnis
+/// gibt es keine nachgelegten Module, also auch keine Freigaben.
+pub fn freigabe_datei(z_modul: Option<&Path>) -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("CHIMERA_MODUL_FREIGABEN") {
+        let p = p.trim();
+        if !p.is_empty() {
+            return Some(PathBuf::from(p));
+        }
+    }
+    z_modul.map(|d| d.join("freigaben.json"))
 }
 
 pub fn modul_verzeichnis() -> Option<PathBuf> {
