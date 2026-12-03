@@ -2109,6 +2109,62 @@ Gateway **jedes ausgehende Ziel** ein:
 Damit bleibt die Regel „Netz ausschließlich über das Gateway" unverändert
 wahr — das Gateway entscheidet nur zusätzlich, **wohin**.
 
+### Kostenpause: kostenpflichtige Anbieter ruhen im Nachtfenster (03.12.2026)
+
+**Auftrag smilez:** „Chimera muss die Pause bei Verwendung von DeepSeek auch
+einhalten, außerdem sollte der User das in den settings an und aus schalten
+können."
+
+**Warum an dieser Stelle:** Ein Aufruf beim Anbieter entsteht an genau einer
+Stelle mit Rückfall — `Registry.call`. Eine Sperre in der Oberfläche wäre
+eine Bitte; eine Sperre im Werkzeug wäre umgehbar, weil jedes zweite
+Werkzeug wieder selbst fragen würde. Also steht sie in `call`, **vor** dem
+ersten Versuch und vor jeder Verfügbarkeitsprüfung.
+
+**Was gesperrt wird: nur `CostClass.METERED`.** `FREE` (Ollama, eigenes
+Netz) läuft weiter — eine Pause, die auch den kostenlosen Weg sperrt, wäre
+eine Betriebsstörung ohne Ersparnis. `SUBSCRIPTION` ebenfalls nicht: ein Abo
+kostet nicht je Aufruf.
+
+**Verhalten im Fenster:** METERED-Kandidaten fallen aus der Liste, bevor
+irgendein Ziel angesprochen wird. Bleibt nichts übrig, wirft `call` einen
+`NoProvider` mit Klartext (Fenster, betroffene Anbieter, wo man abschaltet).
+Kein stiller Rückfall auf ein anderes Modell und **keine Warteschlange**: ein
+Auftrag, der um 03:00 in die Pause läuft, soll sagen, dass er pausiert,
+statt bis 11:00 zu hängen. Wird ein METERED-Ziel nur übersprungen, weil ein
+freies daneben steht, nennt die Antwort den Grund (`pausiert`), damit die
+Anzeige nicht rätseln muss.
+
+**Auch bei ausdrücklicher Wahl.** Wer im Chat DeepSeek wählt, umgeht die
+Pause nicht. Sonst wäre der Kostenschutz über die Modellwahl abschaltbar und
+hinge am Verhalten des Modells statt an einer Regel.
+
+**Ablage und Schalter:** `config/kostenpause.json`, ein Schreiber
+(Regel 5t): `aktiv` (Vorgabe **an**), `von`, `bis`, `tage`. Fehlt die Datei
+oder ist sie kaputt → **Vorgabe gilt und wird als Hinweis gemeldet**, nie
+stiller Rückfall auf „aus". Eine Schutzregel, die sich abschaltet, sobald
+ihre Datei fehlt, schützt nichts. Vorgabe: **01:45–11:00, Mo–Fr** —
+dieselben Zeiten, die der Wächter auf den Geräten nutzt.
+
+**Zwei Orte, ein Wert — und warum das hier kein Fehler ist:** Der Wächter
+läuft auf den Handys, Chimera auf dem Pi. Beide lesen ihre eigene Ablage;
+gemeinsam ist die **Vereinbarung** (01:45–11:00, Mo–Fr), nicht die Datei.
+Wer sie ändert, ändert beide — als offener Punkt in `ROADMAP.md` vermerkt,
+weil eine Vereinbarung, die niemand prüft, auseinanderläuft.
+
+**Die Uhr ist injizierbar.** `im_fenster(jetzt=…)` nimmt die Zeit als
+Argument; Tests setzen sie, statt auf die Wanduhr zu warten. Ein Fenster über
+Mitternacht (22:00–06:00) wird richtig behandelt: der Teil nach Mitternacht
+gehört zum Vortag.
+
+**Grenze (benannt):** Die Pause greift für Aufrufe über `Registry.call`.
+Ein Aufruf, der am Agenten vorbei direkt ans Gateway geht (etwa aus einem
+Rust-Modul), wird nicht gebremst. Heute gibt es keinen solchen Chat-Aufruf;
+kommt einer, gehört er hier eingetragen.
+
+**Etappen:** 1 — Sperre, Ablage, Schalter, Tests (dieser Stand).
+2 — Schalter auf der Einstellungsseite (JS + Op im Gateway).
+
 ### Architekturregel 5k — Ollama wird im Netz gesucht, nie auf dem Gerät betrieben
 
 Chimera installiert und startet **nie** ein eigenes Ollama.

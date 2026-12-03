@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .base import Access, Connector, CostClass, LLMError, Reply, Unavailable
+from .kostenpause import Kostenpause
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +91,10 @@ class Registry:
     def __init__(self) -> None:
         self._conns: dict[str, Connector] = {}
         self._tasks: dict[str, Group] = {}
+        #: Die Kostenpause (DESIGN). ``None`` heisst: nicht eingerichtet --
+        #: dann wird nichts gesperrt. Das ist die Ausnahme fuer Tests und
+        #: fuer Aufrufer ohne Ablage; der Dienst setzt sie beim Start.
+        self.pause: Kostenpause | None = None
 
     # --- Anbieter ---------------------------------------------------------
 
@@ -208,6 +213,25 @@ class Registry:
                 f"Eingetragen: {ziele}."
             )
 
+        # Kostenpause VOR dem ersten Versuch (DESIGN). Sie gilt auch bei
+        # ausdruecklicher Wahl: sonst waere der Kostenschutz ueber die
+        # Modellwahl abschaltbar und haenge am Verhalten des Modells statt
+        # an einer Regel.
+        pausiert = False
+        if self.pause is not None:
+            kostenpflichtig = [(c, m) for (c, m) in candidates
+                               if getattr(c, "cost", None) is CostClass.METERED]
+            if kostenpflichtig and self.pause.pausiert():
+                pausiert = True
+                gesperrt = {c.name for c, _ in kostenpflichtig}
+                frei = [(c, m) for (c, m) in candidates if c.name not in gesperrt]
+                if not frei:
+                    raise NoProvider(self.pause.text(gesperrt))
+                log.info("%s: Kostenpause %s — %s ruhen, weiter mit %s",
+                         task, self.pause.fenster, ", ".join(sorted(gesperrt)),
+                         ", ".join(c.name for c, _ in frei))
+                candidates = frei
+
         # Ob zurückgefallen wurde, misst sich am EINGETRAGENEN ersten Ziel --
         # nicht an der Position in der gefilterten Liste. Sonst gilt ein
         # Anbieter als erste Wahl, nur weil die eigentlich erste Wahl schon
@@ -232,6 +256,7 @@ class Registry:
                     access=conn.access,
                     cost=conn.cost,
                     fell_back=fell_back,
+                    pausiert=pausiert,
                     werkzeuge=werkzeuge,
                     verbrauch=verbrauch,
                     gedacht=str(getattr(conn, "letzte_gedacht", "") or ""),

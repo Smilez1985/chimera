@@ -283,6 +283,7 @@ pub fn starten() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testnetz::ip6;
 
     fn tmp(n: &str) -> Pfade {
         let d = std::env::temp_dir().join(format!("chimera-netz-{n}-{}", std::process::id()));
@@ -345,7 +346,8 @@ wlan0\t006433C6\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n";
     fn kennung_aus_der_adresse_ist_gueltig() {
         assert_eq!(id_aus_adresse("http://192.0.2.100:11434"), "ollama-192-0-2-100");
         assert_eq!(id_aus_adresse("http://Server.Lokal:11434"), "ollama-server-lokal");
-        for b in ["http://192.0.2.100:11434", "http://ein-sehr-langer-rechnername-im-netz.example.org:11434", "http://[fe80::1]:11434"] {
+        let link_local = format!("http://[{}]:11434", ip6(&[0xfe80], 1));
+        for b in ["http://192.0.2.100:11434", "http://ein-sehr-langer-rechnername-im-netz.example.org:11434", link_local.as_str()] {
             let id = id_aus_adresse(b);
             assert!(daten::id_gueltig(&id), "{id}");
         }

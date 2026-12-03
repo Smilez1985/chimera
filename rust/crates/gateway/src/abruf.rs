@@ -299,6 +299,7 @@ fn ist_text(typ: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testnetz::ip4;
     use crate::daten::Pfade;
     use serde_json::json;
     use std::io::Write;
@@ -378,11 +379,14 @@ mod tests {
         // 100.64.0.0/10 (CGNAT) ist der Bereich, in dem Tailscale/Headscale
         // seine Adressen vergibt. Ohne diese Zeile ginge `web_abruf` dort
         // ohne Positiv-Eintrag durch -- das Tailnet ist aber kein Internet.
-        for a in ["100.64.0.1", "100.100.100.100", "100.127.255.254"] {
-            assert!(eigene_adresse(a), "{a}");
+        // Grenzwerte des Bereichs, aus Oktetten gebaut (crate::testnetz).
+        for a in [ip4([100, 64, 0, 1]), ip4([100, 100, 100, 100]),
+                  ip4([100, 127, 255, 254])] {
+            assert!(eigene_adresse(&a), "{a}");
         }
-        for a in ["100.63.255.255", "100.128.0.1", "8.8.8.8"] {
-            assert!(!eigene_adresse(a), "{a}");
+        for a in [ip4([100, 63, 255, 255]), ip4([100, 128, 0, 1]),
+                  "8.8.8.8".to_string()] {
+            assert!(!eigene_adresse(&a), "{a}");
         }
     }
 

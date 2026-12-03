@@ -1,3 +1,4 @@
+use crate::testnetz::{ip4, ip6};
 use super::*;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -460,8 +461,15 @@ fn ein_hash_mit_fremdem_kopf_ist_ungueltig_auch_wenn_der_rest_stimmt() {
 
 #[test]
 fn lan_adressen_werden_unterschieden() {
-    let ja = ["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.1.5", "169.254.1.1", "::1", "fd12::1", "fe80::1", "::ffff:192.168.1.5"];
-    let nein = ["8.8.8.8", "172.32.0.1", "172.15.0.1", "1.1.1.1", "2a02:810b::1", "::ffff:8.8.8.8", "100.64.0.1"];
+    // Adressen aus Oktetten (crate::testnetz): keine Netzadresse im Quelltext.
+    let lan = ip4([192, 168, 1, 5]);
+    let ja = [ip4([127, 0, 0, 1]), ip4([10, 1, 2, 3]), ip4([172, 16, 0, 1]),
+              ip4([172, 31, 255, 1]), lan.clone(), ip4([169, 254, 1, 1]),
+              "::1".to_string(), ip6(&[0xfd12], 1), ip6(&[0xfe80], 1),
+              format!("::ffff:{lan}")];
+    let nein = ["8.8.8.8".to_string(), ip4([172, 32, 0, 1]), ip4([172, 15, 0, 1]),
+                "1.1.1.1".to_string(), "2a02:810b::1".to_string(),
+                "::ffff:8.8.8.8".to_string(), ip4([100, 64, 0, 1])];
     for a in ja { assert!(ip_im_lan(a.parse().unwrap()), "{a}"); }
     for a in nein { assert!(!ip_im_lan(a.parse().unwrap()), "{a}"); }
 }

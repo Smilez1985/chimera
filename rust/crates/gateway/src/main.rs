@@ -4,6 +4,8 @@
 //! Anbieter, Telegram und Web folgen (docs/ROADMAP.md, Phase 4d).
 
 mod abruf;
+#[cfg(test)]
+mod testnetz;
 mod acp_tor;
 mod ziel;
 mod dns;

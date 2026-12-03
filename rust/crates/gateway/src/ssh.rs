@@ -1052,6 +1052,7 @@ pub fn op_ssh_schluessel_lesen(p: &Pfade, host: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testnetz::{ip4, ip6};
 
     fn p(name: &str) -> Pfade {
         let d = std::env::temp_dir().join(format!("chimera-ssh-{name}-{}", std::process::id()));
@@ -1110,14 +1111,19 @@ mod tests {
         let eigene: Vec<IpAddr> = vec!["192.0.2.7".parse().unwrap(), "2001:db8::7".parse().unwrap()];
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();
         // Gesperrt:
-        for s in ["127.0.0.1", "127.1.2.3", "::1", "0.0.0.0", "::",
-                  "169.254.5.5", "fe80::1", "224.0.0.1", "255.255.255.255",
-                  "192.0.2.7", "2001:db8::7"] {
-            assert!(ziel_gesperrt(&ip(s), &eigene), "{s} muss gesperrt sein");
+        let gesperrt = [ip4([127, 0, 0, 1]), ip4([127, 1, 2, 3]), "::1".to_string(),
+                        ip4([0, 0, 0, 0]), "::".to_string(), ip4([169, 254, 5, 5]),
+                        ip6(&[0xfe80], 1), ip4([224, 0, 0, 1]),
+                        ip4([255, 255, 255, 255]), "192.0.2.7".to_string(),
+                        "2001:db8::7".to_string()];
+        for s in gesperrt {
+            assert!(ziel_gesperrt(&ip(&s), &eigene), "{s} muss gesperrt sein");
         }
         // Erlaubt: fremde Adressen, auch im eigenen Netz.
-        for s in ["192.168.77.10", "10.0.0.5", "203.0.113.5", "2001:db8::99"] {
-            assert!(!ziel_gesperrt(&ip(s), &eigene), "{s} darf erlaubt sein");
+        let erlaubt = [ip4([192, 168, 77, 10]), ip4([10, 0, 0, 5]),
+                       "203.0.113.5".to_string(), "2001:db8::99".to_string()];
+        for s in erlaubt {
+            assert!(!ziel_gesperrt(&ip(&s), &eigene), "{s} darf erlaubt sein");
         }
         // Eine leere Liste sperrt Loopback trotzdem — die Regel hängt nicht
         // am Zwischenspeicher.

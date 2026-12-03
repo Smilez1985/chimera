@@ -897,6 +897,26 @@ def build(*, probe_network: bool = True, home: Path | None = None,
 
     registry, notes = autoconfigure(probe_network=probe_network)
 
+    # Kostenpause (DESIGN „Kostenpause"): kostenpflichtige Anbieter ruhen im
+    # Nachtfenster -- Vorgabe AN, abschaltbar. Fehlt die Ablage, gilt die
+    # Vorgabe und es wird gesagt; ein stilles "aus" waere eine Schutzregel,
+    # die sich selbst abschaltet.
+    try:
+        from .provider.kostenpause import Kostenpause
+        registry.pause = Kostenpause(root / "config" / "kostenpause.json")
+        for hinweis in registry.pause.hinweise:
+            notes.append(f"Kostenpause: {hinweis}")
+        if registry.pause.aktiv:
+            notes.append(f"Kostenpause: {registry.pause.fenster}"
+                         f"{registry.pause._tage_text()} — kostenpflichtige "
+                         "Anbieter ruhen (abschaltbar in den Einstellungen)")
+        else:
+            notes.append("Kostenpause: AUS — kostenpflichtige Anbieter "
+                         "werden rund um die Uhr genutzt")
+    except Exception as exc:                          # noqa: BLE001
+        notes.append(f"Kostenpause: nicht eingerichtet ({exc})")
+        registry.pause = None
+
     face, renderer, panel = _try_face(notes, root) if with_face \
         else (None, None, None)
     statusline, led = _try_zeile_und_led(renderer, panel, notes)

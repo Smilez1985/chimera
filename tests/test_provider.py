@@ -138,7 +138,7 @@ ok("Platzhalter gilt als nicht eingerichtet") if not o.configured \
 ok("Grund im Klartext") if "Platzhalter" in (o.why_unavailable() or "") \
     else bad(f"unklar: {o.why_unavailable()}")
 check("leer ist nicht eingerichtet", OllamaConnector(base_url="").configured, False)
-ok("echte Adresse gilt") if OllamaConnector(base_url="http://10.0.0.5:11434").configured \
+ok("echte Adresse gilt") if OllamaConnector(base_url="http://192.0.2.100:11434").configured \
     else bad("echte Adresse abgelehnt")
 
 print("== Ollama: Denktext ist keine Antwort ==")
@@ -163,7 +163,7 @@ def _mit_antwort(nutzlast, fn):
     finally:
         _olm.urllib.request.urlopen = _orig
 
-_oc = OllamaConnector(base_url="http://10.0.0.5:11434", default_model="qwen3")
+_oc = OllamaConnector(base_url="http://192.0.2.100:11434", default_model="qwen3")
 
 def _fehler_von(fn):
     try:
