@@ -292,6 +292,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Drei Typbefunde abgearbeitet, einer davon ein echter Randfall**
+  (03.12.2026). `render/avatar.py`: `jetzt - self.toke_letzte_zeit` stand mit
+  einem optionalen Wert da — der Vorlauf setzt ihn zwar, aber das sieht nur,
+  wer den Zweig liest. Jetzt lokal mit Rückfall (`0.0` ohne vorherigen
+  Stand), für ty **und** für den Leser klar. `render/einstellungen.py`:
+  `naechste[1] if naechste else bis` war immer wahr (die Schleife hat zwei
+  Durchläufe); jetzt explizit `is None` — richtig, auch wenn die Liste
+  einmal leer wäre. `provider/setup.py`: `anfragen` liefert ein Objekt, ohne
+  Annotation hielt ty jede Feldlesung für `object`.
+  Die Baseline schrumpft damit von **32 auf 28**.
 - **ty-Baseline war umgebungsabhängig — in der CI rot** (03.12.2026). Der
   neue Job `typen` meldete `import-not-found` für `displays/*` und
   `render/avatar.py`: In der CI sind PIL und die Display-Pakete **nicht**

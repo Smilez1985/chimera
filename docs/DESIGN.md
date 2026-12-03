@@ -2750,9 +2750,16 @@ gruppenlesbar gehört. Die Unit setzt dafür `Group=chimera-modul`,
 `RuntimeDirectoryMode=0750` und **`UMask=0007`** (ohne das entstünde der
 Socket mit 0755 und jeder könnte ihn verbinden). Der Installer legt die
 Gruppe an und nimmt das Gateway auf (`usermod -aG`, idempotent).
-**Eingebaut sind neun Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
-`chat`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`, `ssh`, `konten`,
-`netz` — dazu die Vorlage `_vorlage` für neue Module (`--module-neu`).
+**Eingebaut sind elf Module** (`rust/crates/gateway/src/web.rs`, `include_str!`):
+`chat`, `anzeige`, `status`, `anbieter`, `ollama`, `freigaben`, `wahl`,
+`schluessel`, `konten`, `netz`, `einstellungen` — dazu die Vorlage `_vorlage`
+für neue Module (`--module-neu`).
+
+*Korrigiert am 03.12.2026:* Hier standen neun Module mit `ssh`. Seit dem
+27.11. sind Telegram, Fernzugriff und GitHub **ein** Reiter
+(„Schlüsselverwaltung", Modul `schluessel`); `anzeige` und `einstellungen`
+fehlten ganz. Die Liste war damit seit dem 27.11. hinter dem Code her — ein
+Dokument, das den Bestand falsch zählt, ist schlimmer als eines ohne Liste.
 
 ### Architekturregel 5b, Fassung für das Gateway — PR #407 ist die Vorlage, Punkt für Punkt
 
