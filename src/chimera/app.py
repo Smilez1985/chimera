@@ -342,6 +342,33 @@ class Chimera:
             return (False, "keine Avatar-Ablage — Gesicht nicht aufgesetzt")
         return abl.setzen(feld, wert)
 
+    # --- Kostenpause (DESIGN „Kostenpause") --------------------------------
+    #
+    # Der Dienst ist der Schreiber der Ablage (Regel 5t); das Gateway reicht
+    # nur durch und prüft vorher das Recht. Ohne Ablage wird der Grund
+    # genannt, nicht die Vorgabe gezeigt.
+
+    def kostenpause_lesen(self) -> dict | None:
+        pause = getattr(self.registry, "pause", None)
+        return pause.als_json() if pause is not None else None
+
+    def kostenpause_setzen(self, feld: str, wert) -> dict:
+        """Ein Feld setzen. Rückgabe: ``{"ok": bool, "meldung": str, ...}``.
+
+        Nach dem Schreiben wird die Ablage **neu gelesen**, nicht der alte
+        Stand weitergezeigt: sonst behauptet die Oberfläche einen Wert, den
+        die Datei nicht hat.
+        """
+        pause = getattr(self.registry, "pause", None)
+        if pause is None:
+            return {"ok": False,
+                    "meldung": "keine Kostenpause eingerichtet — ohne Dienst keine Ablage"}
+        ok, meldung = pause.setzen(feld, wert)
+        if ok:
+            pause.laden()
+        return {"ok": ok, "meldung": meldung,
+                "kostenpause": pause.als_json() if ok else None}
+
     def ausdruecke(self) -> list[dict]:
         """Was sich vorführen lässt: Name, eigene Dauer, Art.
 
@@ -974,6 +1001,9 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     # Und die Audio-Einstellungen (Operationen `audio_lesen`, `audio_setzen`):
     # Der Schalter gehoert dem Dienst, das Gateway reicht nur durch.
     session.audio_bruecke = chi
+    # Und die Kostenpause (Operationen `kostenpause_lesen`, `kostenpause_setzen`):
+    # geschaltet wird beim Dienst, der die Ablage besitzt.
+    session.kostenpause_bruecke = chi
     # Und der Verbrauch jedes Umlaufs geht ans Gateway, das die Ablage
     # fuehrt (state/ gehoert chimera-gateway, DESIGN „Verbrauch" 15.11.2026).
     session.verbrauch_melden = chi._verbrauch_melden

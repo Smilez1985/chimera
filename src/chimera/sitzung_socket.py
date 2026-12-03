@@ -269,6 +269,26 @@ class SitzungsServer:
                             antwort({"ok": ok, "meldung": meldung,
                                      "avatar": bruecke.avatar_lesen()
                                      if ok else None})
+                    elif op in ("kostenpause_lesen", "kostenpause_setzen"):
+                        # Kostenpause (DESIGN „Kostenpause"): Der Dienst
+                        # besitzt die Ablage, das Gateway reicht durch. Ohne
+                        # Bruecke wird der Grund genannt, nicht die Vorgabe.
+                        bruecke = getattr(self.session, "kostenpause_bruecke", None)
+                        if bruecke is None:
+                            antwort({"ok": False,
+                                     "fehler": "keine Kostenpause-Bruecke — ohne "
+                                               "Dienst keine Ablage"})
+                            continue
+                        if op == "kostenpause_lesen":
+                            stand = bruecke.kostenpause_lesen()
+                            if stand is None:
+                                antwort({"ok": False,
+                                         "fehler": "keine Kostenpause eingerichtet"})
+                            else:
+                                antwort({"ok": True, "kostenpause": stand})
+                        else:
+                            antwort(bruecke.kostenpause_setzen(
+                                str(q.get("feld") or "").strip(), q.get("wert")))
                     elif op in ("audio_lesen", "audio_setzen"):
                         # Audio-Einstellungen (DESIGN, Regel „Einstellungen am
                         # Gerät"): Mikrofon und Lautsprecher samt Lautstärke.

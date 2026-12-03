@@ -2162,8 +2162,13 @@ Ein Aufruf, der am Agenten vorbei direkt ans Gateway geht (etwa aus einem
 Rust-Modul), wird nicht gebremst. Heute gibt es keinen solchen Chat-Aufruf;
 kommt einer, gehört er hier eingetragen.
 
-**Etappen:** 1 — Sperre, Ablage, Schalter, Tests (dieser Stand).
-2 — Schalter auf der Einstellungsseite (JS + Op im Gateway).
+**Beide Etappen sind gebaut (03.12.2026).** Die Sperre sitzt in
+`Registry.call`; der Schalter steht im Reiter Einstellungen als eigene Karte
+(an/aus, von, bis) und geht über `/api/einstellungen/kostenpause` →
+Op `kostenpause_lesen` / `kostenpause_setzen` an den Dienst, der die Ablage
+besitzt (Regel 5t). Die Tage sind in der Oberfläche nicht einstellbar —
+Vorgabe Mo–Fr, änderbar nur in der Datei; das ist eine benannte Grenze, kein
+Vergessen.
 
 ### Architekturregel 5k — Ollama wird im Netz gesucht, nie auf dem Gerät betrieben
 

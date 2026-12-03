@@ -46,7 +46,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   mit `aktiv` (Vorgabe **an**), `von`, `bis`, `tage`; fehlende oder kaputte
   Datei → Vorgabe **und** Hinweis, nie stilles „aus". Vorgabe 01:45–11:00,
   Mo–Fr wie der Wächter. `Reply.pausiert` sagt, ob deswegen ein anderes
-  Modell geantwortet hat. Belege: `tests/test_kostenpause.py` 45 ok,
+  Modell geantwortet hat.
+  **Bedienbar** ist sie im Reiter Einstellungen (eigene Karte: an/aus, von,
+  bis) über `/api/einstellungen/kostenpause` — GET liest, POST schaltet; das
+  Gateway prüft Recht und Methode, geschrieben wird beim Dienst. Ein
+  ungültiger Wert wird mit Grund abgewiesen, nie still auf die Vorgabe
+  gesetzt. Belege: `tests/js/einstellungen_seite.mjs` 17 ok (Gegenprobe:
+  Schalter ignoriert → 4 FAIL), Rust `einstellungen_tuer` (Gegenprobe: GET
+  verwehrt → rot).
+  Belege: `tests/test_kostenpause.py` 45 ok,
   Gegenprobe gemessen (**Sperre ausgebaut → 3 FAIL**), Nachbarn grün
   (`test_provider` 44, `test_gateway_provider` 60).
 - **ACP: der Zug-Weg über den vorhandenen Socket** (01.12.2026). Auf

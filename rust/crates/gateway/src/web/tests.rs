@@ -1449,6 +1449,27 @@ fn einstellungen_tuer_prueft_recht_methode_und_nennt_den_grund() {
                            br#"{"feld":"mikrofon","wert":true}"#));
     assert_eq!(r.status, 502);
 
+    // Kostenpause: als einziger Einstellungsweg sind GET **und** POST
+    // erlaubt (lesen und schalten). Ohne Dienst gibt es keinen Stand --
+    // 502 mit Grund, keine erfundene Vorgabe.
+    let r = behandle(&z, &a("GET", "/api/einstellungen/kostenpause", &c, b""));
+    assert_eq!(r.status, 502);
+    let v: Value = serde_json::from_slice(&r.body).unwrap();
+    assert!(v["fehler"].as_str().unwrap_or("").contains("Dienst"), "{v}");
+    // Ein dritter Weg bleibt verwehrt.
+    let r = behandle(&z, &a("PUT", "/api/einstellungen/kostenpause", &c, b"{}"));
+    assert_eq!(r.status, 405);
+    // Formfehler werden benannt, nicht durchgereicht.
+    let r = behandle(&z, &a("POST", "/api/einstellungen/kostenpause", &c, b""));
+    assert_eq!(r.status, 400);
+    let r = behandle(&z, &a("POST", "/api/einstellungen/kostenpause", &c,
+                           br#"{"feld":"aktiv"}"#));
+    assert_eq!(r.status, 400);
+    // Gueltige Form, kein Dienst: 502.
+    let r = behandle(&z, &a("POST", "/api/einstellungen/kostenpause", &c,
+                           br#"{"feld":"aktiv","wert":false}"#));
+    assert_eq!(r.status, 502);
+
     // Unbekannter Weg und ohne Anmeldung.
     let r = behandle(&z, &a("GET", "/api/einstellungen/gibtsnicht", &c, b""));
     assert_eq!(r.status, 404);

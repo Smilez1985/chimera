@@ -40,6 +40,10 @@ function check(name, ist, soll) {
   }
 }
 
+if (typeof klasse.kostenpauseText !== "function") {
+  console.log("  FAIL  kostenpauseText fehlt (umbenannt?) — nicht pruefbar");
+  process.exit(1);
+}
 if (!klasse || typeof klasse.audioText !== "function"
     || typeof klasse.passwortFehler !== "function") {
   console.log("  FAIL  audioText/passwortFehler fehlen (umbenannt?) — nicht pruefbar");
@@ -79,6 +83,20 @@ check("nicht gleich", p("alt-passwort", "neues-pw-1", "neues-pw-2"),
       "Die beiden neuen Eingaben sind nicht gleich.");
 // Genau acht Zeichen sind genug — die Grenze ist 8, nicht 9.
 check("acht Zeichen genügen", p("alt-passwort", "12345678", "12345678"), null);
+
+// --- Kostenpause: der Schalter, gelesen wie geschrieben ----------------
+const kp = klasse.kostenpauseText;
+check("an nennt das Fenster",
+      kp({ aktiv: true, von: "01:45", bis: "11:00" }), "an (01:45–11:00)");
+check("aus ist aus", kp({ aktiv: false, von: "01:45", bis: "11:00" }), "aus");
+// Ein Hinweis heisst: die Ablage war kaputt, es gilt die Vorgabe. Das muss
+// dastehen, sonst sieht "an" wie eine gueltige Einstellung aus.
+check("Hinweis wird genannt",
+      kp({ aktiv: true, von: "01:45", bis: "11:00", hinweise: ["tage: unbrauchbar — Vorgabe gilt"] }),
+      "an (01:45–11:00) · tage: unbrauchbar — Vorgabe gilt");
+check("ohne Stand nicht lesbar", kp(null), "nicht lesbar");
+check("fehlende Zeiten: Vorgabe im Text",
+      kp({ aktiv: true }), "an (01:45–11:00)");
 
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

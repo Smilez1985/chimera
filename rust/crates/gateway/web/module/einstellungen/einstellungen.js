@@ -109,6 +109,26 @@ class ChimeraEinstellungen extends HTMLElement {
       </div>
 
       <div class="karte">
+        <strong>Kostenpause</strong>
+        <p class="klein">Kostenpflichtige Anbieter (DeepSeek) rufen in diesem
+        Fenster <em>nicht</em> an — Ollama im eigenen Netz läuft weiter.
+        Gilt auch dann, wenn im Chat ausdrücklich ein kostenpflichtiges Modell
+        gewählt ist: sonst wäre der Schutz über die Modellwahl abschaltbar.</p>
+        <div class="zeile">
+          <button id="kostenpause_an">—</button>
+          <span class="wert" id="kostenpause_wert">—</span>
+        </div>
+        <label for="kostenpause_von">von</label>
+        <input type="time" id="kostenpause_von" value="01:45">
+        <label for="kostenpause_bis">bis</label>
+        <input type="time" id="kostenpause_bis" value="11:00">
+        <p class="zeile">
+          <button class="zweit" id="kostenpause_zeiten">Zeiten übernehmen</button>
+        </p>
+        <p class="klein" id="kostenpause_grund"></p>
+      </div>
+
+      <div class="karte">
         <strong>Helligkeit jetzt</strong>
         <p class="klein" id="zone">—</p>
         <label for="helligkeit_jetzt">Aktuelle Helligkeit: <span id="jwert">—</span> von 255</label>
@@ -223,6 +243,20 @@ class ChimeraEinstellungen extends HTMLElement {
     }
 
     this.$("pw_aendern").onclick = () => this.kennwortAendern();
+
+    // Kostenpause: ein Schalter und zwei Zeiten. Geschrieben wird beim
+    // Dienst (er besitzt die Ablage), das Gateway reicht nur durch.
+    const kan = this.$("kostenpause_an");
+    if (kan) {
+      kan.onclick = () => this.kostenpauseSetzen("aktiv", kan.dataset.an !== "1");
+    }
+    const kz = this.$("kostenpause_zeiten");
+    if (kz) {
+      kz.onclick = async () => {
+        await this.kostenpauseSetzen("von", this.$("kostenpause_von").value);
+        await this.kostenpauseSetzen("bis", this.$("kostenpause_bis").value);
+      };
+    }
   }
 
   async laden() {
@@ -231,6 +265,71 @@ class ChimeraEinstellungen extends HTMLElement {
     if (r.display) this._displayFuellen(r.display);
     if (r.audio) this._audioFuellen(r.audio);
     else this._melden("Audio nicht verfügbar: " + (r.audio_fehler || "kein Gerät"), "meldung");
+    await this.kostenpauseLaden();
+  }
+
+  // --- Kostenpause ---------------------------------------------------
+  //
+  // Getrennte Ablage (`config/kostenpause.json`) und deshalb ein eigener
+  // Weg: sie gehört nicht zu `einstellungen/avatar.json`. Ist sie nicht
+  // lesbar, steht der Grund da — nicht die Vorgabe als wäre sie gültig.
+
+  //: Was die Karte ueber den Zustand sagt -- rein, damit pruefbar.
+  //: Ein Hinweis (kaputte Ablage) wird genannt, nicht verschwiegen: sonst
+  //: sieht "an" aus wie eine gueltige Einstellung.
+  static kostenpauseText(k) {
+    if (!k || typeof k !== "object") return "nicht lesbar";
+    if (k.aktiv !== true) return "aus";
+    const ran = `${k.von || "01:45"}–${k.bis || "11:00"}`;
+    const hinweise = Array.isArray(k.hinweise) ? k.hinweise : [];
+    return hinweise.length ? `an (${ran}) · ${hinweise.join(" · ")}`
+                           : `an (${ran})`;
+  }
+
+  async kostenpauseLaden() {
+    try {
+      const r = await window.chimera.api("/api/einstellungen/kostenpause");
+      if (!r.ok) {
+        this.$("kostenpause_wert").textContent = "nicht verfügbar";
+        this.$("kostenpause_grund").textContent = text(r);
+        return;
+      }
+      this._kostenpauseFuellen(r.kostenpause || {});
+    } catch (e) {
+      this.$("kostenpause_grund").textContent = "Nicht lesbar: " + e;
+    }
+  }
+
+  _kostenpauseFuellen(k) {
+    const an = this.$("kostenpause_an");
+    const aktiv = k.aktiv === true;
+    an.textContent = aktiv ? "an" : "aus";
+    an.dataset.an = aktiv ? "1" : "0";
+    this.$("kostenpause_von").value = k.von || "01:45";
+    this.$("kostenpause_bis").value = k.bis || "11:00";
+    this.$("kostenpause_wert").textContent =
+      this.constructor.kostenpauseText(k);
+    const hinweise = Array.isArray(k.hinweise) ? k.hinweise : [];
+    this.$("kostenpause_grund").textContent = hinweise.length
+      ? hinweise.join(" · ")
+      : (aktiv
+         ? "Kostenpflichtige Anbieter ruhen in diesem Fenster."
+         : "AUS — kostenpflichtige Anbieter werden rund um die Uhr genutzt.");
+  }
+
+  async kostenpauseSetzen(feld, wert) {
+    try {
+      const r = await window.chimera.api("/api/einstellungen/kostenpause",
+                                         { feld, wert });
+      if (!r.ok) {
+        this.$("kostenpause_grund").textContent = "Abgelehnt: " + text(r);
+        return;
+      }
+      if (r.kostenpause) this._kostenpauseFuellen(r.kostenpause);
+      if (r.meldung) this._melden(r.meldung, "meldung");
+    } catch (e) {
+      this.$("kostenpause_grund").textContent = "Nicht gesetzt: " + e;
+    }
   }
 
   _displayFuellen(w) {
