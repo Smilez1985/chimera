@@ -112,5 +112,24 @@ with tempfile.TemporaryDirectory(prefix="ruhe-tool-") as tmp:
     pruefe(a.get_filler_ruhe(), (10, 30), "zu groß ändert nichts")
     pruefe("Nicht gesetzt" in text, True, "und nennt den Grund")
 
+    # Sperre je Ausdruck und Standzeit (04.12.2026): dieselbe Sache,
+    # derselbe Weg — ein zweiter Speicher waere eine zweite Wahrheit.
+    text = tb.call("ruhezeit", {})
+    pruefe("Sperre je Ausdruck" in text, True, "ohne Angabe nennt auch die Sperre")
+    pruefe("Standzeit" in text, True, "… und die Standzeit")
+
+    tb.call("ruhezeit", {"sperre": "45"})
+    pruefe(a.get_filler_sperre(), 45, "Sperre wird gesetzt")
+    tb.call("ruhezeit", {"sekunden": "7"})
+    pruefe(a.get_filler_sekunden(), 7, "Standzeit wird gesetzt")
+    pruefe(a.get_filler_ruhe(), (10, 30), "die Ruhezeit bleibt dabei unberuehrt")
+
+    text = tb.call("ruhezeit", {"sperre": "0"})
+    pruefe(a.get_filler_sperre(), 45, "Sperre 0 aendert nichts")
+    pruefe("Nicht gesetzt" in text, True, "und nennt den Grund")
+    text = tb.call("ruhezeit", {"sekunden": "abc"})
+    pruefe(a.get_filler_sekunden(), 7, "Unsinn aendert nichts")
+    pruefe("keine Zahl" in text, True, "und sagt warum")
+
 print(f"\n  {PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

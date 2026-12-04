@@ -31,11 +31,20 @@ VERFAELSCHUNGEN = [
         "    if not (FILLER_MIN_GRENZE <= n <= FILLER_MAX_GRENZE):\n        return None",
         "    if False:\n        return None",
     ),
+    # Der Anker ist nach dem Umbau vom 04.12. (Sperre und Standzeit im selben
+    # Werkzeug) der Aufruf in der Schleife: der alte Anker
+    # ('ok2, meldung = ...') traf nichts mehr, die Verfaelschung lief ins Leere.
     (
-        "das Werkzeug setzt nur die erste Grenze",
+        "das Werkzeug ignoriert die Sperre je Ausdruck",
         "src/chimera/agent/tools.py",
-        '        ok2, meldung = rt.setzen("filler_ruhe_max_minuten", hi)',
-        '        ok2, meldung = (True, "uebersprungen")',
+        "            ok, meldung = rt.setzen(feld, zahl)",
+        "            ok, meldung = (True, 'uebersprungen')",
+    ),
+    (
+        "ohne Angabe nennt das Werkzeug nur die Ruhezeit",
+        "src/chimera/agent/tools.py",
+        "        if not (str(von).strip() or str(sperre).strip() or str(sekunden).strip()):",
+        "        if not str(von).strip():",
     ),
 ]
 
