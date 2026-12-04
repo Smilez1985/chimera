@@ -37,3 +37,8 @@ mut schluessel-in-antwort 'v["schluessel"] = json!(schluessel_da(p, i));' 'v["sc
 mut kaputt-geloescht 'Err(e) => { msg.push(meldung(&n, format!("kein gueltiges JSON: {e}"))); continue; }' 'Err(e) => { let _ = fs::remove_file(&pfad); msg.push(meldung(&n, format!("kein gueltiges JSON: {e}"))); continue; }'
 cp /tmp/daten.rs.orig "$F"
 echo "== $gruen gruen =="
+
+# Auswertung (04.12.2026): ohne diesen Schluss endete das Skript mit dem
+# letzten echo und lieferte **immer** rc 0 -- auch bei "1 gruen". Wer es
+# maschinell ausfuehrt, hielt das fuer Erfolg.
+[ "$gruen" -eq 0 ]

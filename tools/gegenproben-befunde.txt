@@ -9,18 +9,8 @@
 # Wer einen reparieren kann: Zeile loeschen.
 #
 # Muster: <Datei>: <Name der Verfaelschung>
-rust/gegenprobe-anbieter.sh: 'typ-ungeprueft'
-rust/gegenprobe-deepseek.sh: 'denktext-geht-nicht-zurueck'
-rust/gegenprobe-mojo.sh: 'anlauf-gilt-als-behoben'
-rust/gegenprobe-mojo.sh: 'ausgesetzt-wartet'
-rust/gegenprobe-mojo.sh: 'nachpruefung-ignoriert'
-rust/gegenprobe-mojo.sh: 'oracle-aendert'
-rust/gegenprobe-mojo.sh: 'rueckgabewert-zaehlt'
-rust/gegenprobe-mojo.sh: 'schluessel-ohne-gegenstand'
-rust/gegenprobe-mojo.sh: 'schwelle'
-rust/gegenprobe-mojo.sh: 'stufe-2-aus'
-
 rust/gegenprobe-anbieter.sh: typ-ungeprueft
+rust/gegenprobe-daten.sh: sidecar-nicht-ersetzt
 rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck
 rust/gegenprobe-mojo.sh: anlauf-gilt-als-behoben
 rust/gegenprobe-mojo.sh: ausgesetzt-wartet
