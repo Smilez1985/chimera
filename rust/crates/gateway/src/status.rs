@@ -1007,4 +1007,24 @@ mod tests {
         assert_eq!(sw.wert, Some(200.0));
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    #[test]
+    fn swap_belegt_ist_nicht_gleich_frei() {
+        // **Warum es diesen zweiten Fall braucht** (04.12.2026): Die Zahlen
+        // im Test darueber sind symmetrisch — 400 MB gesamt, 200 MB frei,
+        // also 200 MB belegt. Damit ergeben `gesamt - frei` und `frei`
+        // denselben Wert, und die Verfaelschung `let belegt = f;` blieb
+        // GRUEN. Aufgefallen ist es erst, als die Gegenprobe nach einem
+        // reparierten Anker wieder wirklich lief.
+        let d = tmp("swap-ungleich");
+        std::fs::write(
+            d.join("proc/meminfo"),
+            "MemTotal: 1048576 kB\nMemAvailable: 1048576 kB\nSwapTotal: 409600 kB\nSwapFree: 102400 kB\n",
+        )
+        .unwrap();
+        let z = Arbeitsspeicher.messen(&ctx(&d));
+        let sw = z.iter().find(|x| x.id == "swap").expect("Swap-Zeile fehlt");
+        assert_eq!(sw.wert, Some(300.0), "belegt ist gesamt minus frei (400-100), nicht frei");
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

@@ -46,8 +46,11 @@ mutiere "CPU: Kerne ignoriert" \
   '        } else if kopf.len() > 3 && kopf.starts_with("cpu")' '        } else if false && kopf.starts_with("cpu")'
 mutiere "Schwelle: Warnung erst ab krit" \
   '    } else if anteil >= warn {' '    } else if anteil >= krit {'
+# Anker am 04.12.2026 erneuert: die Zeile heisst seit dem Umbau auf
+# `swap_mib` anders (`saturating_sub` statt Subtraktion). Der alte Anker
+# traf nichts mehr, die Verfaelschung lief ins Leere.
 mutiere "Speicher: frei statt belegt" \
-  'let belegt = gesamt - frei;' 'let belegt = frei;'
+  'let belegt = g.saturating_sub(f);' 'let belegt = f;'
 mutiere "Speicher: frei groesser als gesamt zulaessig" \
   'if gesamt == 0 || frei > gesamt {' 'if gesamt == 0 {'
 mutiere "Temperatur: Wertebereich nicht geprueft" \
