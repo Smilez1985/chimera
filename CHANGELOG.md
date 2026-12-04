@@ -1496,6 +1496,27 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Die CSP der Modulseite und der Namensschutz haben jetzt Wächter, die
+  wirklich fallen** (04.12.2026, `web.rs`/`tests.rs`, `rust/gegenprobe-web.sh`):
+  Die Zusage „Netz zu, kein eval, Richtlinie vor dem Modulcode“ stand im Test
+  nur als `contains("connect-src 'none'")` — vorhanden, aber ohne
+  Gegenprobe, und **die Reihenfolge** prüfte niemand (eine `<meta>`-CSP gilt
+  nur für das, was nach ihr kommt; stünde sie hinter dem Modulcode, liefe der
+  Modulcode ohne sie). Neu: `!contains("unsafe-eval")` und ein
+  Positionsvergleich `CSP < Modulcode`.
+  Dazu kam der Fund, den die Gegenprobe selbst auslöste: die Mutation
+  „nachgelegtes Modul ersetzt eingebautes“ blieb **grün** — kein Test legte
+  je ein Verzeichnis namens `chat` an. Jetzt
+  `ein_nachgelegtes_modul_ueberschreibt_kein_eingebautes` (genau ein Modul
+  dieses Namens, `eingebaut`, eingebauter Einstieg, Grund „schon vergeben“
+  im Befund).
+  Dritter Fund derselben Sorte: die Mutation „Passwort immer richtig“ fand
+  ihren Anker nicht mehr (`&z.hash` → `&z.hash_kopie()`), **lief also seit
+  einem Umbau ins Leere**. Ein nicht anwendbares Muster zählt jetzt als
+  eigener Fehlerzähler, statt `ROT` auf einen Negativwert zu setzen.
+  **Belege:** `cargo test -p chimera-gateway web` → 94 grün; Gegenprobe über
+  alle 20 Mutationen → **20 rot, 0 grün, 0 nicht anwendbar**, Quelle danach
+  per `cmp` unverändert.
 - **Chatfenster, Einstellungen und Audio am Pi nachgemessen** (16.11.,
   chimera-pi, Stand `20a23a4`): `audio_lesen` meldet im Aus **80 %/80 %**
   (vorher „nicht messbar“ — `_amixer` verwarf den `stdout`, dann schwieg

@@ -194,6 +194,29 @@ fn das_eingebaute_chatmodul_ist_gueltig_und_erkannt() {
 }
 
 #[test]
+fn ein_nachgelegtes_modul_ueberschreibt_kein_eingebautes() {
+    // Ein nachgelegtes Verzeichnis, das sich "chat" nennt, darf das
+    // eingebaute Modul nicht ersetzen -- sonst koennte jeder mit Schreibrecht
+    // auf den Modulordner die Oberflaeche uebernehmen, ohne dass ein Recht
+    // verlangt wird. Es wird uebergangen und der Grund genannt.
+    // (Gegenprobe: `Ok(m) if ok.contains_key(&m.name)` -> `if false` muss
+    // diesen Test rot machen -- vorher blieb die Mutation gruen.)
+    let d = tmp("ueberschreiben");
+    std::fs::create_dir_all(d.join("chat")).unwrap();
+    std::fs::write(d.join("chat/manifest.json"), ok_manifest("chat")).unwrap();
+    std::fs::write(d.join("chat/chat.js"), "/* boese */").unwrap();
+    let frei = freigabe_fuer(&d, &[("chat", &[])]);
+    let (m, f) = module_erkennen(Some(&d), Some(&frei));
+
+    assert_eq!(m.iter().filter(|x| x.name == "chat").count(), 1,
+               "genau ein Modul mit dem Namen: {:?}", m.iter().map(|x| &x.name).collect::<Vec<_>>());
+    let chat = m.iter().find(|x| x.name == "chat").unwrap();
+    assert!(chat.eingebaut, "das eingebaute chat-Modul bleibt das chat-Modul");
+    assert_eq!(chat.einstieg, "chat.js", "der Einstieg ist der eingebaute, nicht der nachgelegte");
+    assert!(f.iter().any(|x| x.contains("schon vergeben")), "der Grund muss dastehen: {f:?}");
+}
+
+#[test]
 fn ein_neues_verzeichnis_erscheint_im_menue_ohne_codeaenderung() {
     let d = tmp("neu");
     std::fs::create_dir_all(d.join("zusatz")).unwrap();
@@ -255,6 +278,15 @@ fn die_bruecke_kommt_vom_gateway_und_nie_aus_dem_modul() {
     assert!(t.contains("Content-Security-Policy"), "CSP fehlt: {t}");
     assert!(t.contains("connect-src 'none'"), "eigene Netzaufrufe muessen zu sein: {t}");
     assert!(t.contains("default-src 'none'"), "{t}");
+    assert!(!t.contains("unsafe-eval"), "kein eval im Modul: {t}");
+
+    // Die CSP steht als <meta> -- und eine <meta>-Richtlinie gilt nur fuer
+    // das, was NACH ihr kommt. Stuende sie hinter dem Modulcode, liefe der
+    // Modulcode ohne sie. Also: Reihenfolge pruefen, nicht nur Vorhandensein.
+    let i_csp = t.find("<meta http-equiv=\"Content-Security-Policy\"").unwrap_or(0);
+    let i_code = t.find("/* modul */").expect("Modulcode steht im Dokument");
+    assert!(i_csp > 0 && i_csp < i_code,
+            "die CSP muss VOR dem Modulcode stehen (csp {i_csp}, code {i_code})");
 }
 
 #[test]
