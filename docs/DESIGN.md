@@ -654,7 +654,8 @@ Deshalb gilt jetzt eine klare Rangfolge:
    **ein** Filler — feste Länge des Ausdrucks, sonst
    `FILLER_SEKUNDEN = 20 s` — danach steht wieder `IDLE`.
 4. **Der Zufall bleibt, aber klein:** Ruhezeit **5 bis 15 Minuten**,
-   zufällig gezogen, **einstellbar** (Avatar-Reiter und per Werkzeug);
+   zufällig gezogen, **einstellbar** (Reiter Einstellungen und per Werkzeug
+   `ruhezeit`);
    danach genau ein Filler, nie zweimal derselbe hintereinander.
 5. **Kandidaten sind Handlungen, keine Grundstimmung** (W3 B):
    `COFFEE`, `JOINT`, `BONG`. Fenster (vom Nutzer editierbar):

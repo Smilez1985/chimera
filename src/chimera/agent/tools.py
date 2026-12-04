@@ -711,7 +711,8 @@ class Toolbox:
             "Die Ruhezeit vor einer Idle-Animation setzen (Kaffee, Joint, "
             "Bong). Ohne Angabe wird die jetzige genannt. Erlaubt sind "
             "1 bis 120 Minuten; die Ablage ordnet, wenn 'von' größer als "
-            "'bis' ist. Der Nutzer kann dasselbe im Avatar-Reiter einstellen.",
+            "'bis' ist. Der Nutzer kann dasselbe im Reiter Einstellungen "
+            "einstellen (Karte 'Ruhezeit vor einer Idle-Animation').",
             {"von": "kürzeste Ruhe in Minuten (leer = nur zeigen)",
              "bis": "längste Ruhe in Minuten (leer = wie 'von')"},
             (),
@@ -906,7 +907,8 @@ class Toolbox:
     def _ruhezeit(self, von: str = "", bis: str = "") -> str:
         """Die Ruhezeit vor einem Idle-Filler lesen oder setzen.
 
-        Der Weg ist derselbe wie im Avatar-Reiter: die Ablage (`state.rt`),
+        Der Weg ist derselbe wie im Reiter Einstellungen: die Ablage
+        (`state.rt`),
         Feld `filler_ruhe_min_minuten` / `..._max_minuten`. Kein zweiter
         Speicher — sonst haetten Zuruf und Oberflaeche verschiedene Zahlen.
         """

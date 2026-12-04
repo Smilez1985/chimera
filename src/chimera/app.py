@@ -852,7 +852,7 @@ class Chimera:
             return None
         if self.ambiente is None:
             self.ambiente = Ambiente()
-        # Die Ruhezeit ist einstellbar (Avatar-Reiter / Zuruf, smilez
+        # Die Ruhezeit ist einstellbar (Reiter Einstellungen / Zuruf, smilez
         # 25.11.2026). Gelesen wird sie bei jedem Takt — so wirkt eine
         # Änderung im Browser sofort, ohne Neustart.
         try:
