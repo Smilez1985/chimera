@@ -93,13 +93,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten
   Eingriff, außer im Fehlerfall (hängende Schleife) und zum Schutz vor
   Hardwareschaden.
-- **Idle-Animationen: Rest beim Zuruf.** Ruhezeit, Sperre je Ausdruck,
-  Standzeit und die Zeittabelle liegen in der Ablage und sind im Reiter
-  Einstellungen bedienbar (die Zeittabelle seit 04.12.2026 als
-  Stundenraster). Per **Zuruf** gibt es nur `ruhezeit`; für die Tabelle ist
-  ein Zuruf nicht sinnvoll (eine Liste im Chat zu tippen ist genau der Weg,
-  den der Editor ersetzt), für `filler_sperre_minuten` und
-  `filler_sekunden` wäre er je eine Zeile — offen, nicht vergessen.
 - **Telegram `/model` als Menü**: heute eine Textliste, und die Antwort
   wartet auf die **Live-Abfrage** der Anbietermodelle (am Gerät spürbar
   langsam). Gewünscht: Inline-Tastatur wie im Fork von openclawgotchi, und

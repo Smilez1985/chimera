@@ -296,6 +296,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
 ### Geändert
+- **Das Zuruf-Werkzeug `ruhezeit` setzt jetzt auch Sperre und Standzeit**
+  (04.12.2026). Bisher nur die Ruhezeit vor der Idle-Animation; `filler_sperre`
+  und `filler_sekunden` waren nur über den Reiter erreichbar. Jetzt ein Weg für
+  alle vier Werte (`von`/`bis`, `sperre`, `sekunden`; ohne Angabe nennt es
+  alles) — sie gehören zur selben Sache und liegen in derselben Ablage. Ein
+  zweites Werkzeug hätte zwei Wege für eine Handlung ergeben.
+  **Dabei fiel ein toter Prüfer auf:** der alte Anker der Gegenprobe
+  (`ok2, meldung = rt.setzen("filler_ruhe_max_minuten", hi)`) traf nach dem
+  Umbau nichts mehr, die Verfälschung „setzt nur die erste Grenze" lief ins
+  Leere. Ersetzt und um zwei Verfälschungen ergänzt (Werkzeug ignoriert die
+  Sperre; ohne Angabe nennt es nur die Ruhezeit).
+  Belege: `test_ruhezeit` 33 ok (24 vorher), Gegenprobe 3/3 rot, `test_agent`
+  215 ok. Nebenbei: vier Kommentare und eine DESIGN-Zeile schickten den Nutzer
+  noch in den **Avatar-Reiter**, obwohl die Werte seit dem 15.11. im Reiter
+  Einstellungen stehen.
 - **Binary auf den Stand gebracht** (03.12.2026). `gateway/chimera-gateway-aarch64`
   samt `.sha256` und `.stand`: Prüfsumme `161c3287d55d…`, Stand `d69ed73`
   (vorher `0a50bfb` vom 1. Dezember). **Der Stand war zwei Stände in einem:**
