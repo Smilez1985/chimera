@@ -330,5 +330,31 @@ with tempfile.TemporaryDirectory() as td:
     check("'zuruck' ist kein Befehl", e.setzen("helligkeit_jetzt", "zuruck")[0], False)
     check("nach Ablehnung unverändert", e.get_display(), vorher)
 
+    # --- Zeittabelle (04.12.2026) -----------------------------------------
+    # Sie ist eine Liste ``[[von, bis, {Name: Gewicht}]]`` und war bis heute
+    # ueber KEINEN Weg zu setzen: der Schreibweg prueft sie als Minutenwert,
+    # der Ladepfad ebenso — eine von Hand geschriebene Tabelle wurde still
+    # verworfen. Gemessen wird beides, nicht behauptet.
+    pfad2 = Path(tempfile.mkdtemp()) / "avatar.json"
+    tab_ablage = E.Avatar(pfad2)
+    tabelle = [[0, 12, {"COFFEE": 1.0}], [12, 24, {"JOINT": 0.5}]]
+    soll = ((0, 12, {"COFFEE": 1.0}), (12, 24, {"JOINT": 0.5}))
+    check("Zeittabelle: ohne eigene Angabe gilt die Konstante",
+          tab_ablage.get_filler_fenster()[0][0], 5)
+    ok, _meldung = tab_ablage.setzen("filler_fenster", tabelle)
+    check("Zeittabelle laesst sich setzen", ok, True)
+    check("... sie gilt sofort", tab_ablage.get_filler_fenster(), soll)
+    check("... sie steht als Liste in der Datei",
+          json.loads(pfad2.read_text(encoding="utf-8"))["filler_fenster"], tabelle)
+    check("... und kommt beim Neuladen wieder", E.Avatar(pfad2).get_filler_fenster(), soll)
+    check("Zeittabelle: Stunde 25 wird abgelehnt",
+          tab_ablage.setzen("filler_fenster", [[0, 25, {"A": 1.0}]])[0], False)
+    check("Zeittabelle: Gewicht 0 wird abgelehnt",
+          tab_ablage.setzen("filler_fenster", [[0, 12, {"A": 0}]])[0], False)
+    check("Zeittabelle: von >= bis wird abgelehnt",
+          tab_ablage.setzen("filler_fenster", [[12, 12, {"A": 1.0}]])[0], False)
+    check("Zeittabelle: nach Ablehnung unveraendert",
+          tab_ablage.get_filler_fenster(), soll)
+
 print(f"\n{PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)

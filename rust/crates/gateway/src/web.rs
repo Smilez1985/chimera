@@ -1372,8 +1372,14 @@ fn einstellungen_antwort(z: &Zustand, a: &Anfrage, was: &str, m: &[Modul]) -> An
                 _ => return fehler(400, "Feld \"feld\" fehlt"),
             };
             let wert = match v.get("wert") {
-                Some(w) if w.is_string() || w.is_number() || w.is_boolean() => w.clone(),
-                _ => return fehler(400, "Feld \"wert\" fehlt (Text, Zahl oder Wahrheitswert)"),
+                // Eine Zeittabelle ist eine **Liste** aus
+                // ``[[von, bis, {Name: Gewicht}]]``. Bis 04.12. liess dieser
+                // Weg nur Text, Zahl und Wahrheitswert durch -- damit war das
+                // Feld `filler_fenster` ueber die Oberflaeche grundsaetzlich
+                // nicht zu setzen. Was zulaessig ist, entscheidet der Dienst:
+                // er kennt die Positivliste der Felder und ihre Pruefung.
+                Some(w) if w.is_string() || w.is_number() || w.is_boolean() || w.is_array() => w.clone(),
+                _ => return fehler(400, "Feld \"wert\" fehlt (Text, Zahl, Wahrheitswert oder Liste)"),
             };
             // Weiterreichen und pruefen laesst der Dienst (die Positivliste
             // der Felder steht dort, wo gezeichnet wird).

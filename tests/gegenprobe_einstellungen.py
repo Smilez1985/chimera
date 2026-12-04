@@ -56,6 +56,23 @@ MUTATIONEN = [
      "src/chimera/render/avatar.py",
      "            if not roh.get('style'):",
      "            if False:"),
+    # Die Zeittabelle war bis 04.12.2026 ueber keinen Weg zu setzen: der
+    # Schreibweg prueft sie als Minutenwert. Diese Verfaelschung stellt genau
+    # den alten Zustand wieder her -- der Test muss sie fangen.
+    ("zeittabelle-wieder-als-minutenwert",
+     "src/chimera/render/einstellungen.py",
+     '            return fenster_pruefen(wert)\n'
+     '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",',
+     '            return minuten_pruefen(wert)\n'
+     '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",'),
+    # Und die Tabelle darf nicht ungeprueft durchgehen: Stunde 25 oder ein
+    # Gewicht von 0 wuerden die Auswahl still verfaelschen.
+    ("zeittabelle-ungeprueft-durchgereicht",
+     "src/chimera/render/einstellungen.py",
+     '            return fenster_pruefen(wert)\n'
+     '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",',
+     '            return wert\n'
+     '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",'),
 ]
 
 def lauf(wurzel: Path) -> int:

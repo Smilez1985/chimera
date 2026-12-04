@@ -354,9 +354,17 @@ class Avatar:
             return uhrzeit_pruefen(wert)
         if feld == "nacht_dimmen":
             return schalter_pruefen(wert)
+        if feld == "filler_fenster":
+            # Die Zeittabelle ist eine Liste ``[[von, bis, {Name: Gewicht}]]``
+            # und **kein** Minutenwert. Sie stand bis 04.12.2026 in der
+            # Minuten-Gruppe darunter: damit war sie ueber keinen Weg zu
+            # setzen -- der Schreibweg (Reiter Einstellungen, Op
+            # ``avatar_setzen``) wies sie als ungueltig ab, und der Ladepfad
+            # verwarf eine von Hand geschriebene Tabelle genauso. Ein Feld
+            # ohne Test ist ein Feld ohne Wirkung.
+            return fenster_pruefen(wert)
         if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",
-                    "filler_sperre_minuten", "filler_sekunden",
-          "filler_fenster"):
+                    "filler_sperre_minuten", "filler_sekunden"):
             return minuten_pruefen(wert)
         return None
 

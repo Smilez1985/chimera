@@ -1622,6 +1622,15 @@ fn einstellungen_tuer_prueft_recht_methode_und_nennt_den_grund() {
     let r = behandle(&z, &a("POST", "/api/einstellungen/display", &c,
                            br#"{"feld":"kontrast","wert":70}"#));
     assert_eq!(r.status, 502);
+    // Eine Zeittabelle ist eine Liste. Bis 04.12. wies dieser Weg sie mit
+    // 400 ab ("kein Text, keine Zahl, kein Wahrheitswert") — das Feld
+    // `filler_fenster` war damit ueber die Oberflaeche nicht zu setzen,
+    // egal wie der Editor aussieht. Hier wird nur die FORM geprueft; was
+    // inhaltlich zulaessig ist, entscheidet der Dienst.
+    let r = behandle(&z, &a("POST", "/api/einstellungen/display", &c,
+                           br#"{"feld":"filler_fenster","wert":[[0,12,{"COFFEE":1.0}],[12,24,{"JOINT":0.5}]]}"#));
+    assert_eq!(r.status, 502, "eine Liste ist eine gueltige Form: {}",
+               String::from_utf8_lossy(&r.body));
     let r = behandle(&z, &a("POST", "/api/einstellungen/audio", &c,
                            br#"{"feld":"mikrofon","wert":true}"#));
     assert_eq!(r.status, 502);

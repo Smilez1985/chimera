@@ -38,6 +38,28 @@ VERFAELSCHUNGEN = [
         "  if (!neu || neu.length < PASSWORT_MIN) {",
         "  if (false) {",
     ),
+    # Zeittabelle: Die Umrechnung ist die Zusage der neuen Karte. Drei
+    # Verfaelschungen, die alle gruen bleiben muessten, wenn niemand prueft.
+    (
+        "Raster liest eine Stunde zu viel",
+        "for (let i = Math.max(0, von); i < Math.min(24, bis); i += 1) {",
+        "for (let i = Math.max(0, von); i <= Math.min(24, bis); i += 1) {",
+    ),
+    (
+        "Rueckweg fasst Nachbarstunden nicht zusammen",
+        "      if (von !== null && gleich(namen, h)) continue;",
+        "      if (false) continue;",
+    ),
+    (
+        "Gewicht aus der Eingabe wird ignoriert",
+        "        const gewicht = m[2] === undefined ? 1 : Number(String(m[2]).replace(\",\", \".\"));",
+        "        const gewicht = 1;",
+    ),
+    (
+        "unbekannter Ausdruck wird still angenommen",
+        "        if (erlaubt.length && !erlaubt.includes(name)) {",
+        "        if (false) {",
+    ),
 ]
 
 def lauf(datei: Path) -> int:

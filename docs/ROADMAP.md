@@ -15,14 +15,12 @@ Aus der Sitzung, in der Chatfenster, Reiter „Einstellungen" und die
 SSRF-Sperre gebaut wurden. **Erledigtes steht im CHANGELOG**, hier nur der
 Rest.
 
-- **Umgebungsparameter einstellbar** — *teilweise erledigt (03.12.2026):*
-  `SPERRE_JE_AUSDRUCK_S` ist jetzt `filler_sperre_minuten` in der Ablage und
-  im Reiter einstellbar (`MIN_ABSTAND_S` und `CHANCE` gibt es nicht mehr, sie
-  sind in der Ruhezeit aufgegangen). **Offen bleiben** `FENSTER` (welche
-  Ausdrücke zu welcher Stunde und mit welchem Gewicht — eine Tabelle, kein
-  einzelner Wert; sie gehört nur in die Oberfläche, wenn jemand sie wirklich
-  ändern will) und `FILLER_SEKUNDEN` (Standzeit eines Fillers ohne eigene
-  Länge).
+- **Umgebungsparameter einstellbar** — *erledigt (04.12.2026):* siehe
+  CHANGELOG. `SPERRE_JE_AUSDRUCK_S` wurde zu `filler_sperre_minuten`,
+  `FILLER_SEKUNDEN` zu `filler_sekunden`, `FENSTER` zu `filler_fenster` —
+  die Zeittabelle ist seit 04.12. im Reiter Einstellungen als
+  **Stundenraster** bedienbar (vorher war sie über keinen Weg zu setzen;
+  der Grund stand in der Prüfung, nicht in der Oberfläche).
 - **Modultexte auf Englisch** — die Hülle (Anmeldung, Abmelden, Warnstreifen)
   und die Reiterbeschriftung sind zweisprachig, die Texte *in* den Modulen
   sind deutsch. Dafür braucht jedes Modul eine Sprachtabelle an

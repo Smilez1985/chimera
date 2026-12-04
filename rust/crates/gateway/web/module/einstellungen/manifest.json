@@ -5,5 +5,5 @@
   "reihenfolge": 95,
   "einstieg": "einstellungen.js",
   "element": "chimera-einstellungen",
-  "rechte": ["einstellungen-lesen", "einstellungen-schreiben"]
+  "rechte": ["einstellungen-lesen", "einstellungen-schreiben", "anzeige-lesen"]
 }
