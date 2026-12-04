@@ -333,7 +333,30 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
 ### Geändert
-- **Das Zuruf-Werkzeug `ruhezeit` setzt jetzt auch Sperre und Standzeit**
+- **Der Anker-Prüfer sieht jetzt die ganze Wahrheit** (04.12.2026, Fortsetzung
+  des Eintrags unter „Hinzugefügt"). Der erste Wurf las nur `mutiere`-Aufrufe
+  — die Skripte nennen ihre Verfälschung aber auch `mut` (189×) und `mutation`
+  (21×). Der Prüfer sah damit **rund zwei Drittel aller Verfälschungen nicht**
+  und meldete trotzdem „0 Befunde"; aufgefallen ist es, als der Lauf von
+  `gegenprobe-daten.sh` einen toten Anker fand, den er übersehen hatte.
+  Dazu kamen fünf echte Formen, die der Parser erst lernen musste: sed-Muster
+  (`s#alt#neu#`, inklusive `^` und `\|`), eine Zieldatei als erstes Argument,
+  `$DATEI`-Variablen, Pfade relativ zu `src/`, `rust/` und
+  `rust/crates/gateway/src/`.
+  **Stand jetzt:** 346 Anker geprüft, 10 offene Befunde, 9 nicht eindeutig
+  zuordenbar, 30 statisch nicht prüfbar (sed-Muster mit Regex-Bedeutung —
+  als Lücke benannt statt als falscher Alarm gemeldet).
+  Die 10 offenen Befunde stehen in `tools/gegenproben-befunde.txt` (Muster wie
+  `tools/ty-befunde.txt`): der Wächter ist nur rot, wenn ein **neuer**
+  dazukommt — sonst schaltet jemand die CI wegen eines Altbestands ab.
+  Neu außerdem `tools/gegenproben_rust.sh`: lässt die Rust-Gegenproben
+  nacheinander laufen und zieht eine Bilanz. Sie laufen **nie** in der CI
+  (je 5–15 Minuten); heute liefen zum ersten Mal fünf davon: `web` 21 rot,
+  `status` 15 rot, `vorlage` 10 rot, `daten` 10 rot — aber `daten` meldete
+  dabei „MUSTER FEHLT: sidecar-nicht-ersetzt" und zählte das als grün.
+  Belege: `tools/gegenproben_pruefen.py` 346 Anker / 0 neue Befunde;
+  Gegenprobe des Wächters 4/4; `test_gegenproben_anker` grün.
+- **Die Anker der Gegenproben werden jetzt geprüft — automatisch**- **Das Zuruf-Werkzeug `ruhezeit` setzt jetzt auch Sperre und Standzeit**
   (04.12.2026). Bisher nur die Ruhezeit vor der Idle-Animation; `filler_sperre`
   und `filler_sekunden` waren nur über den Reiter erreichbar. Jetzt ein Weg für
   alle vier Werte (`von`/`bis`, `sperre`, `sekunden`; ohne Angabe nennt es
