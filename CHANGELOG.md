@@ -445,8 +445,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Kommentar, warum.
   **Der Anlass war ein toter Anker:** `sidecar-nicht-ersetzt` zielte auf
   `let _ = fs::remove_file(&tmp);` plus einem Block, den es nicht mehr gibt —
-  die Verfälschung lief ins Leere und zählte als grün. Sie steht jetzt in der
-  Baseline (Reparatur offen) und ist im Changelog benannt.
+  die Verfälschung lief ins Leere und zählte als grün. **Neu gefasst** am
+  selben Abend: gelöscht wird die Seitendatei jetzt VOR dem Umbenennen, dann
+  bleibt das Ziel alt. Beleg: `gegenprobe-daten.sh` meldet
+  `sidecar-nicht-ersetzt` als **rot (gut)**, 10/10 Mutationen rot, 0 grün,
+  rc 0 — und die Meldung „1 gruen" von vorher ist verschwunden.
   **Und der eigene Prüfer übersah genau diesen Anker:** er las den *Namen*
   (`sidecar-…`) als sed-Muster, weil er mit „s" beginnt, und machte daraus
   den Anker `decar-n`. Erst nach zwei Korrekturen (nur Argumente prüfen, nie

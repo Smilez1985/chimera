@@ -10,7 +10,6 @@
 #
 # Muster: <Datei>: <Name der Verfaelschung>
 rust/gegenprobe-anbieter.sh: typ-ungeprueft
-rust/gegenprobe-daten.sh: sidecar-nicht-ersetzt
 rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck
 rust/gegenprobe-mojo.sh: anlauf-gilt-als-behoben
 rust/gegenprobe-mojo.sh: ausgesetzt-wartet

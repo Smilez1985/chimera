@@ -26,8 +26,13 @@ mut id-ausbruch 'b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'"'"'-'"'
 mut frist 'if jetzt.saturating_sub(seit) >= KATALOG_FRIST_S { continue; }' 'if false { continue; }'
 mut fehlt-seit-erneuert 'let seit = e.get("fehlt_seit").and_then(Value::as_u64).unwrap_or(jetzt);' 'let seit = jetzt;'
 mut modus 'fs::set_permissions(&tmp, fs::Permissions::from_mode(modus))' 'fs::set_permissions(&tmp, fs::Permissions::from_mode(0o644))'
-mut sidecar-nicht-ersetzt 'let _ = fs::remove_file(&tmp);
-    {' '{'
+# Anker am 04.12.2026 erneuert: die alte Stelle (`let _ = fs::remove_file(&tmp);`
+# mit einem Block) gibt es seit dem Umbau auf `swap_mib`/atomar_schreiben nicht
+# mehr. Neue Absicht, gleiche Zusage: wird die Seitendatei VOR dem Umbenennen
+# geloescht, bleibt das Ziel alt -- der Test
+# `atomar_schreibt_ersetzt_und_hinterlaesst_keinen_sidecar` muss das merken.
+mut sidecar-nicht-ersetzt '    fs::rename(&tmp, ziel).map_err(|e| {' '    let _ = fs::remove_file(&tmp);
+    fs::rename(&tmp, ziel).map_err(|e| {'
 mut verweis-nicht-geprueft 'if !im_katalog {' 'if false {'
 mut aus-ignoriert 'if a.get("an").and_then(Value::as_bool) == Some(false) {' 'if false {'
 mut leere-kette 'if gut.is_empty() {
