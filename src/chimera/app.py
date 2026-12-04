@@ -351,7 +351,14 @@ class Chimera:
 
     def avatar_lesen(self) -> dict | None:
         abl = self.avatar()
-        return abl.als_json() if abl is not None else None
+        if abl is None:
+            return None
+        # Hat jemand die Ablage von Hand geaendert, gilt seine Datei — nicht
+        # der Stand, den der Dienst seit dem Start im Speicher haelt.
+        nachladen = getattr(abl, "nachladen_wenn_geaendert", None)
+        if nachladen is not None:
+            nachladen()
+        return abl.als_json()
 
     def avatar_setzen(self, feld: str, wert) -> tuple[bool, str]:
         abl = self.avatar()
@@ -857,6 +864,12 @@ class Chimera:
         # Änderung im Browser sofort, ohne Neustart.
         try:
             rt = getattr(getattr(self.renderer, "state", None), "rt", None)
+            # Aenderungen an der Ablage (von Hand oder durch ein anderes
+            # Programm) werden im Takt bemerkt: sonst laeuft der Dienst mit
+            # einem Stand, den die Datei nicht mehr hat.
+            nachladen = getattr(rt, "nachladen_wenn_geaendert", None)
+            if nachladen is not None:
+                nachladen()
             holen = getattr(rt, "get_filler_ruhe", None)
             if holen is not None:
                 lo, hi = holen()

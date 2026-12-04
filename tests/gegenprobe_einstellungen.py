@@ -73,6 +73,20 @@ MUTATIONEN = [
      '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",',
      '            return wert\n'
      '        if feld in ("filler_ruhe_min_minuten", "filler_ruhe_max_minuten",'),
+    # Aenderungen an der Ablage von Hand (04.12.2026): ohne das Nachladen
+    # laeuft der Dienst mit einem Stand, den die Datei nicht mehr hat.
+    ("nachladen-ignoriert-fremdaenderung",
+     "src/chimera/render/einstellungen.py",
+     "        jetzt = self._dateistand()\n"
+     "        if jetzt == self._stand:\n"
+     "            return False",
+     "        jetzt = self._dateistand()\n"
+     "        if True:\n"
+     "            return False"),
+    ("eigenes-schreiben-gilt-als-fremdaenderung",
+     "src/chimera/render/einstellungen.py",
+     "            self._stand = self._dateistand()\n",
+     "            pass\n"),
 ]
 
 def lauf(wurzel: Path) -> int:

@@ -34,6 +34,24 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Änderungen an der Ablage werden im Betrieb bemerkt** (04.12.2026, am
+  Gerät gefunden). `Avatar` hielt seine Werte im Speicher und las die Datei
+  **nur beim Start**. Eine von Hand oder von einem zweiten Programm geänderte
+  `einstellungen/avatar.json` blieb damit wirkungslos — am Pi gemessen:
+  Datei zurückgeschrieben, `avatar_lesen` zeigte weiter die Testtabelle, und
+  erst ein Neustart von `chimera.service` brachte den Dateistand zurück.
+  Das ist die zweite Hälfte der alten „Grenze: nur über die Datei": sie war
+  nicht nur syntaktisch versperrt (falscher Prüfer), sie hätte auch bei
+  gültiger Syntax nichts bewirkt.
+  Neu: `Avatar.nachladen_wenn_geaendert()` vergleicht `mtime_ns` und Größe
+  mit dem Stand, den die Werte abbilden; `avatar_lesen` und `ambient_takt`
+  rufen es auf. Nach **eigenem** Schreiben wird der Merker nachgezogen —
+  sonst hielte die Ablage die eigene Schreibung für eine Fremdänderung.
+  Belege: `test_einstellungen` 124 ok (8 neue: frisch geladen, nach eigenem
+  Schreiben, Fremdänderung erkannt und sofort wirksam, zweiter Aufruf ohne
+  Wirkung, kaputte Datei → Vorgabe mit Hinweis); Gegenprobe
+  `gegenprobe_einstellungen.py` **9/9 rot**, davon zwei neue („Nachladen
+  ignoriert Fremdänderung", „eigenes Schreiben gilt als Fremdänderung").
 - **Die Anker der Gegenproben werden jetzt geprüft — automatisch**
   (04.12.2026). Eine Gegenprobe verfälscht eine Stelle im Quelltext und
   erwartet, dass ein Test rot wird. Findet sie die Stelle nicht mehr (Umbau,

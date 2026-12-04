@@ -356,5 +356,30 @@ with tempfile.TemporaryDirectory() as td:
     check("Zeittabelle: nach Ablehnung unveraendert",
           tab_ablage.get_filler_fenster(), soll)
 
+    # --- Fremdaenderung an der Ablage (04.12.2026) -----------------------
+    # Am Geraet gemessen: der Dienst hielt die Werte im Speicher und merkte
+    # eine von Hand geaenderte Datei nie. `nachladen_wenn_geaendert` schliesst
+    # das -- und darf das eigene Schreiben nicht als Fremdaenderung deuten.
+    pfad3 = Path(tempfile.mkdtemp()) / "avatar.json"
+    live = E.Avatar(pfad3)
+    check("frisch geladen: keine Aenderung", live.nachladen_wenn_geaendert(), False)
+    live.setzen("kontrast", 70)
+    check("nach eigenem Schreiben: keine Aenderung",
+          live.nachladen_wenn_geaendert(), False)
+    # Von aussen schreiben (wie ein Editor oder ein zweites Programm).
+    roh = json.loads(pfad3.read_text(encoding="utf-8"))
+    roh["kontrast"] = 12
+    pfad3.write_text(json.dumps(roh), encoding="utf-8")
+    check("Fremdaenderung wird bemerkt", live.nachladen_wenn_geaendert(), True)
+    check("... und gilt sofort", live.get_display()["brightness_day"] is not None
+          and live.als_json()["kontrast"], 12)
+    check("zweiter Aufruf: nichts mehr zu tun",
+          live.nachladen_wenn_geaendert(), False)
+    # Eine kaputte Datei ist kein Absturz: Vorgaben mit Hinweis.
+    pfad3.write_text("{nicht json", encoding="utf-8")
+    check("kaputte Datei wird bemerkt", live.nachladen_wenn_geaendert(), True)
+    check("... und ergibt die Vorgabe", live.als_json()["kontrast"], E.STANDARD_KONTRAST)
+    check("... mit Hinweis", any("unlesbar" in h for h in live.als_json()["hinweise"]), True)
+
 print(f"\n{PASS} ok, {FAIL} FAIL")
 sys.exit(0 if FAIL == 0 else 1)
