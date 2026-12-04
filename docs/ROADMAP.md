@@ -100,9 +100,6 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 - **Gesicht auf der Anmelde-Maske**: eigenes, ziehbares Spiegelbild, das nur
   lebt, solange die Maske da ist; danach nicht weiterrechnen. Braucht eine
   offene Route für das nackte Bild (alles andere verlangt eine Sitzung).
-- **Spiegel nur bei Sichtbarkeit rechnen**: heute pausiert die Anzeige nur
-  bei verstecktem Reiter (`visibilitychange`); ein aus dem Bild gescrolltes
-  Gesicht fragt weiter (`IntersectionObserver` fehlt).
 - **Verbindliche Fassung für LED und Speicherwacht:**
   `shared/chimera/spec/2026-11-26-led-und-speicherwacht.md` (LED kennt alle
   Farben und alle Muster samt Morse/SOS; Wächter sichert Protokolle und tmpfs

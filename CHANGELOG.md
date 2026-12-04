@@ -1548,6 +1548,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **„Nur rechnen, wenn sichtbar" ist jetzt belegt, nicht nur gebaut**
+  (04.12.2026). Die Regel besteht seit dem 25.11. (`IntersectionObserver` +
+  `visibilitychange`, „die anderen mirrors dürfen auch nur berechnet werden
+  wenn sie sichtbar sind"), geprüft war sie nie — und der ROADMAP-Punkt
+  behauptete sogar, der Beobachter fehle ganz. Neu:
+  `tests/js/anzeige_sichtbarkeit.mjs`, 17 Prüfungen an der **echten**
+  `anzeige.js` mit minimalem DOM-Ersatz: kein Abruf bei `_imBild === false`
+  (auch wenn der Takt gerade lief), versteckter Reiter hält an und weckt
+  wieder, der Beobachter schaltet `_imBild` und hält den Takt an, und
+  `disconnectedCallback` meldet ihn ab.
+  **Beim Schreiben fiel der eigene Testfehler auf:** die erste Fassung
+  leerte die Zeitgeber-Liste, bevor die Beobachter-Meldung kam — damit blieb
+  die Verfälschung „clearTimeout fällt weg" **grün**, weil es nichts zu
+  löschen gab. Erst die Zeile „vor der Meldung: ein Takt steht" hat den Test
+  scharf gemacht (17 statt 16 Prüfungen).
+  Belege: 17 ok; Gegenprobe `gegenprobe_anzeige_sichtbarkeit.py` 3/3 rot
+  (Sichtbarkeit in `_runde` nicht geprüft, Beobachter hält nicht an,
+  Abmelden trennt nicht).
 - **Die CSP der Modulseite und der Namensschutz haben jetzt Wächter, die
   wirklich fallen** (04.12.2026, `web.rs`/`tests.rs`, `rust/gegenprobe-web.sh`):
   Die Zusage „Netz zu, kein eval, Richtlinie vor dem Modulcode“ stand im Test
