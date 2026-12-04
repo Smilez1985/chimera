@@ -35,7 +35,8 @@ KEIN_FILLER = frozenset({"WORK", "SPEAK", "LISTEN", "IDLE"})
 FILLER_SEKUNDEN = 20.0
 
 #: Ruhezeit vor einem Filler: Vorgabe **5 bis 15 Minuten**, zufällig in diesem
-#: Bereich (smilez, 25.11.2026). Der Nutzer kann sie im Avatar-Reiter ändern.
+#: Bereich (smilez, 25.11.2026). Der Nutzer aendert sie im Reiter
+#: Einstellungen (seit 15.11. dort, vorher im Avatar-Reiter).
 RUHE_MIN_S = 5 * 60
 RUHE_MAX_S = 15 * 60
 
@@ -147,7 +148,7 @@ class Ambiente:
         self._je: dict[str, float] = {}
         self._faellig: float | None = None
 
-    # --- Einstellung (Avatar-Reiter / Zuruf) ------------------------------
+    # --- Einstellung (Reiter Einstellungen / Zuruf) -----------------------
 
     def einstellen(self, ruhe_min_s: float, ruhe_max_s: float) -> tuple[int, int]:
         """Ruhezeit setzen. Rueckgabe: was wirklich gilt (Sekunden).
