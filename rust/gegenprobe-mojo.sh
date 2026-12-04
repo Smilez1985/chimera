@@ -173,3 +173,8 @@ mut requirements-unlesbar 'None => Ursache {
 mut protokollpfad-still 'if self.pfade.len() < 2 {' 'if false {'
 cp /tmp/gpm-orig.rs crates/gateway/src/mojo.rs 2>/dev/null
 echo "== $gruen gruen =="
+
+# Auswertung (04.12.2026): ohne diesen Schluss endete das Skript mit dem
+# letzten echo und lieferte **immer** rc 0 -- auch bei "1 gruen". Wer es
+# maschinell ausfuehrt, hielt das fuer Erfolg.
+[ "$gruen" -eq 0 ]

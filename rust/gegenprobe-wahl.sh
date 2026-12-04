@@ -78,3 +78,8 @@ mut tuer-ohne-recht "$W" '    if !schreibrecht_vergeben(m, recht) {
 
 zurueck
 echo "== $gruen gruen =="
+
+# Auswertung (04.12.2026): ohne diesen Schluss endete das Skript mit dem
+# letzten echo und lieferte **immer** rc 0 -- auch bei "1 gruen". Wer es
+# maschinell ausfuehrt, hielt das fuer Erfolg.
+[ "$gruen" -eq 0 ]

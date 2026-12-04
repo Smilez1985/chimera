@@ -435,6 +435,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Sechs Rust-Gegenproben lieferten immer „Erfolg"** (04.12.2026). Sie
+  endeten mit einem `echo` als letztem Befehl — der Rückgabecode war damit
+  **0, egal was passiert war**. `gegenprobe-daten.sh` meldete „== 1 gruen ==",
+  also eine Verfälschung, die nichts verfälschte … und rc 0. Wer die Skripte
+  maschinell ausführt (der neue Sammellauf `tools/gegenproben_rust.sh`), hielt
+  das für grün. Betroffen: `daten`, `freigaben`, `wahl`, `mojo`, `anbieter`,
+  `netzsuche`; ergänzt ist überall `[ "$gruen" -eq 0 ]` am Ende, mit einem
+  Kommentar, warum.
+  **Der Anlass war ein toter Anker:** `sidecar-nicht-ersetzt` zielte auf
+  `let _ = fs::remove_file(&tmp);` plus einem Block, den es nicht mehr gibt —
+  die Verfälschung lief ins Leere und zählte als grün. Sie steht jetzt in der
+  Baseline (Reparatur offen) und ist im Changelog benannt.
+  **Und der eigene Prüfer übersah genau diesen Anker:** er las den *Namen*
+  (`sidecar-…`) als sed-Muster, weil er mit „s" beginnt, und machte daraus
+  den Anker `decar-n`. Erst nach zwei Korrekturen (nur Argumente prüfen, nie
+  den Namen) erschien der Befund.
+  Belege: `tools/gegenproben_pruefen.py` 346 Anker / 0 neue Befunde;
+  `tests/test_gegenproben_anker.py` grün; Syntax aller sechs Skripte geprüft.
 - **Eine Verfälschung in `gegenprobe-status.sh` lief ins Leere**
   (04.12.2026). `"Speicher: frei statt belegt"` zielte auf
   `let belegt = gesamt - frei;` — die Zeile heißt seit dem Umbau auf

@@ -207,13 +207,20 @@ def eintraege_shell(datei: Path) -> list[tuple[str, str | None, str]]:
             return t
 
         roh = list(teile)
-        teile = [sed_anker(t) for t in teile]
+        # Nur die Argumente, nie den Namen (er wird sonst zu "decar-n").
+        teile = [teile[0]] + [sed_anker(t) for t in teile[1:]]
         # Wurde ein sed-Muster uebergeben, ist der "Anker" nur der Text davor:
         # Regex-Bedeutung (`^`, `\|`, `\(\|\\)`) laesst sich nicht
         # vollstaendig nachbilden. Solche Eintraege werden als **nicht
         # statisch pruefbar** gezaehlt, nicht als Befund -- ein falscher Alarm
         # kostet Vertrauen, eine benannte Luecke nicht.
-        sed_form = any(t != r and len(r) > 3 and r[0] == "s" for t, r in zip(teile, roh))
+        # **Nur die Argumente** pruefen, nicht den Namen: ein Name wie
+        # "sidecar-nicht-ersetzt" beginnt mit "s" und wurde als sed-Muster
+        # gelesen -- der Anker verschwand damit in "nicht pruefbar"
+        # (am 04.12. aufgefallen: der Lauf von daten.sh meldete ihn, das
+        # Werkzeug nicht).
+        sed_form = any(t != r and len(r) > 3 and r[0] == "s"
+                       for t, r in zip(teile[1:], roh[1:]))
         if sed_form:
             aus.append((teile[0], "sed", ""))
             i += 1          # ohne diesen Schritt lief die Schleife endlos
