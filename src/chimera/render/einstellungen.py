@@ -260,6 +260,11 @@ class Avatar:
         self._vorgabe = dict(vorgabe or {})
         self._werte = self._vorgaben()
         self._hinweise: list[str] = []
+        #: Stand der Datei, den `self._werte` abbildet (mtime_ns, Groesse).
+        #: Ohne ihn merkt der Dienst nie, dass jemand die Ablage von Hand
+        #: geaendert hat: er haelt die Werte im Speicher und liest die Datei
+        #: nur beim Start (am Gerät gemessen, 04.12.2026).
+        self._stand: tuple[int, int] | None = None
         self.laden()
 
     # --- Lesen ---------------------------------------------------------
@@ -302,6 +307,7 @@ class Avatar:
     def laden(self) -> dict:
         """Die Datei lesen. Kaputte Datei → Vorgaben **und** ein Hinweis."""
         self._hinweise = []
+        self._stand = self._dateistand()
         if not self.pfad.is_file():
             self._werte = self._vorgaben()
             return self._werte
@@ -328,7 +334,32 @@ class Avatar:
         self._werte = werte
         return werte
 
-    # --- Schreiben -----------------------------------------------------
+    def _dateistand(self) -> tuple[int, int] | None:
+        """(mtime_ns, Groesse) der Ablage — oder None, wenn es sie nicht gibt."""
+        try:
+            st = self.pfad.stat()
+        except OSError:
+            return None
+        return (st.st_mtime_ns, st.st_size)
+
+    def nachladen_wenn_geaendert(self) -> bool:
+        """Die Ablage neu lesen, wenn sich die Datei geaendert hat.
+
+        **Warum das noetig ist** (am Gerät gemessen, 04.12.2026): Der Dienst
+        haelt die Werte im Speicher und liest die Datei nur beim Start. Eine
+        von Hand geschriebene `avatar.json` haette deshalb nicht nur am
+        falschen Pruefer gescheitert — sie waere im laufenden Betrieb auch
+        bei gueltiger Syntax wirkungslos geblieben.
+
+        Rueckgabe: True, wenn neu gelesen wurde. Ein Fehler beim Lesen ist
+        kein Absturz: `laden()` faellt dann auf die Vorgaben zurueck und
+        schreibt den Grund in `hinweise` — genau wie beim Start.
+        """
+        jetzt = self._dateistand()
+        if jetzt == self._stand:
+            return False
+        self.laden()
+        return True
 
     @staticmethod
     def _pruefen(feld: str, wert):
@@ -428,6 +459,10 @@ class Avatar:
                 os.fsync(f.fileno())
             os.chmod(tmp, 0o644)
             os.replace(tmp, self.pfad)
+            # Der eigene Schreibvorgang aendert die mtime: ohne diesen Griff
+            # hielte die Ablage die naechste Abfrage fuer eine Fremdaenderung
+            # und liest sich selbst neu.
+            self._stand = self._dateistand()
         except BaseException:
             try:
                 os.unlink(tmp)
