@@ -34,6 +34,25 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die Anker der Gegenproben werden jetzt geprüft — automatisch**
+  (04.12.2026). Eine Gegenprobe verfälscht eine Stelle im Quelltext und
+  erwartet, dass ein Test rot wird. Findet sie die Stelle nicht mehr (Umbau,
+  Umbenennung), läuft sie **ins Leere**. Heute waren es vier solche Fälle an
+  einem Tag, alle zufällig gefunden.
+  Neu: `tools/gegenproben_pruefen.py` liest alle 58 Python- und 16
+  Shell-Gegenproben, zieht Name, Zieldatei und Anker heraus und prüft, ob der
+  Anker im heutigen Quelltext **genau einmal** steht. `134 Anker geprüft`.
+  `tests/test_gegenproben_anker.py` ist der Wächter in der CI: ein toter oder
+  mehrdeutiger Anker macht ihn rot, und er verlangt eine Mindestzahl
+  geprüfter Anker (ein leeres Ergebnis ist sonst dasselbe wie „alles gut").
+  **Beim Bauen des Werkzeugs fiel auf, wie leicht ein Prüfer lügt:** der erste
+  Anlauf meldete sechs tote Anker, davon fünf Fehlalarme — mehrzeilige
+  Literale wurden mit Leerzeichen statt Zeilenumbruch zusammengesetzt, und
+  Pfade wurden nur ab Repo-Wurzel aufgelöst (`chimera/...` liegt unter `src/`).
+  Erst nach beiden Korrekturen blieb genau **ein** echter Befund übrig.
+  Doku: Werkzeug-Kopf, Gegenprobe `tests/gegenprobe_gegenproben_anker.py`
+  (4 Fälle: lebender, toter, mehrdeutiger Anker, fehlende Zieldatei — alle
+  wie erwartet).
 - **„Wer kommt wann" — die Zeittabelle hat einen Editor** (04.12.2026,
   Fortsetzung des ROADMAP-Punkts „Umgebungsparameter"). Ein **Stundenraster**
   im Reiter Einstellungen: 24 Zeilen, je Stunde ein Feld
@@ -375,6 +394,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Eine Verfälschung in `gegenprobe-status.sh` lief ins Leere**
+  (04.12.2026). `"Speicher: frei statt belegt"` zielte auf
+  `let belegt = gesamt - frei;` — die Zeile heißt seit dem Umbau auf
+  `swap_mib` `let belegt = g.saturating_sub(f);`. Der Anker traf nichts mehr,
+  die Zusage „belegt ist gesamt minus frei" war damit ungeprüft. Anker auf den
+  heutigen Code gesetzt (`f` statt `frei` als Gegenprobe).
+  **Und darunter lag ein zweiter Fehler:** der erste Lauf nach der Reparatur
+  meldete 14 rot, 1 grün — die reparierte Verfälschung blieb grün, weil der
+  Test symmetrische Zahlen benutzte (400 MB gesamt, 200 MB frei → 200 belegt):
+  `gesamt - frei` und `frei` ergaben dort **denselben Wert**. Neu:
+  `swap_belegt_ist_nicht_gleich_frei` (400 gesamt, 100 frei → 300, nicht 100).
+  Zweiter Lauf: **15 rot, 0 grün**, Quelle per `cmp` zurückgelegt.
 - **Die Zeittabelle der Idle-Animationen war über keinen Weg zu setzen**
   (04.12.2026). Der Eintrag vom 03.12. sagt „einstellbar, Grenze: nur über
   die Ablage (JSON)" — das war falsch, und zwar in beide Richtungen:
