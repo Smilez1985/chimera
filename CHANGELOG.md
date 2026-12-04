@@ -34,6 +34,28 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **„Wer kommt wann" — die Zeittabelle hat einen Editor** (04.12.2026,
+  Fortsetzung des ROADMAP-Punkts „Umgebungsparameter"). Ein **Stundenraster**
+  im Reiter Einstellungen: 24 Zeilen, je Stunde ein Feld
+  (`COFFEE 1, JOINT 0.5`; ohne Zahl gilt 1; leer heißt Ruhe). Gespeichert
+  wird weiter die **Fensterliste** `[[von, bis, {Name: Gewicht}]]` — gleiche
+  Nachbarstunden werden zusammengefasst, leere Stunden fallen weg. Das Raster
+  beantwortet die Frage, die man sich stellt; die Fensterlogik muss niemand im
+  Kopf haben. Die Umrechnung in beide Richtungen steht als reine Funktion an
+  der Klasse (`stundenAusFenster`/`fensterAusStunden`/`stundenText`/
+  `textStunden`), damit der Knoten-Test die **echte** Datei prüft.
+  **Kein stiller Fehlschlag:** ein Name, den die Bibliothek nicht kennt, wird
+  mit Stunde und Grund abgewiesen und die Zeile rot markiert (Namensliste aus
+  `/api/anzeige/ausdruecke`, dafür das Recht `anzeige-lesen` im Manifest);
+  „speichern" bei Fehlern schreibt **nichts**. Das Komma trennt Ausdrücke und
+  ist kein Dezimalzeichen — `COFFEE 0,5` wird abgewiesen statt als
+  `COFFEE 0` gelesen.
+  Belege: `tests/js/einstellungen_seite.mjs` 36 ok (13 neue für Raster,
+  Rundlauf, Text und Fehlerfälle); Gegenprobe
+  `gegenprobe_einstellungen_seite.py` 6/6 rot, darunter „eine Stunde zu viel",
+  „Rückweg fasst nicht zusammen", „Gewicht ignoriert", „unbekannter Ausdruck
+  still angenommen". Das Raster wird nur beim Laden und nach dem Speichern
+  gezeichnet — sonst löschte der nächste Reglerzug eine ungespeicherte Eingabe.
 - **Die Zeittabelle ist einstellbar — damit ist der ROADMAP-Punkt
   „Umgebungsparameter" geschlossen** (03.12.2026). `FENSTER` (welcher Ausdruck
   zu welcher Stunde und mit welchem Gewicht) war eine Modulkonstante. Jetzt
@@ -42,11 +64,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   ungültige Tabelle **ändert nichts** (Stunde 25, Gewicht 0 oder `von >= bis`
   werden mit Grund abgelehnt — sonst käme ein Ausdruck nie oder immer).
   Ohne eigene Angabe gilt die Konstante: **kein zweiter Ort für eine
-  Vorgabe**. **Grenze:** Eingabe nur über die Ablage (JSON), nicht über die
-  Einstellungsseite — eine Tabelle braucht einen eigenen Editor; das ist als
-  eigene Aufgabe benannt, nicht verschwiegen.
+  Vorgabe**. **Grenze (bis 04.12.2026):** als „nur über die Ablage (JSON)"
+  benannt — auch das traf nicht zu, siehe „Behoben": der Ladepfad verwarf
+  eine von Hand geschriebene Tabelle mit demselben falschen Prüfer. Seit
+  04.12. im Reiter bedienbar, siehe „Wer kommt wann".
   Belege: test_ambiente 46 (mit Wirkungsprobe: Kaffee kommt nach eigener
-  Tabelle auch um 3 Uhr), test_einstellungen 107.
+  Tabelle auch um 3 Uhr), test_einstellungen 116.
 - **Standzeit eines Fillers ohne eigene Länge ist einstellbar**
   (03.12.2026, Fortsetzung des ROADMAP-Punkts). `FILLER_SEKUNDEN` (20 s) stand
   als Konstante in `agent/face.py`; jetzt Feld `filler_sekunden` (1–120 s) in
@@ -337,6 +360,20 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Die Zeittabelle der Idle-Animationen war über keinen Weg zu setzen**
+  (04.12.2026). Der Eintrag vom 03.12. sagt „einstellbar, Grenze: nur über
+  die Ablage (JSON)" — das war falsch, und zwar in beide Richtungen:
+  `einstellungen.py` prüfte `filler_fenster` im **Minuten-Zweig**
+  (`minuten_pruefen`), also war jede Tabelle „ungültig — nichts geändert";
+  und der **Ladepfad** benutzt denselben Prüfer, eine von Hand geschriebene
+  Tabelle fiel still auf die Vorgabe zurück („Vorgabe gilt"). Dritte Sperre:
+  das Gateway ließ als `wert` nur Text, Zahl und Wahrheitswert durch — eine
+  Liste war schon in der Form ein 400. Kein einziger Test setzte das Feld je;
+  es war ein Feld ohne Wirkung.
+  Belege: `test_einstellungen` 116 (vorher 107, das Feld kam nie vor);
+  Gegenprobe `gegenprobe_einstellungen.py` 7/7 rot, davon zwei neue, die genau
+  den alten Zustand wiederherstellen (`minuten_pruefen` statt
+  `fenster_pruefen`, Tabelle ungeprüft durchgereicht).
 - **Drei Gegenproben kopierten mit `cpio` — in der CI existiert es nicht**
   (03.12.2026). `counter-check-pairing`, `-portability` und `-manifest-only`
   bauten ihr Prüfverzeichnis mit

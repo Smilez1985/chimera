@@ -47,6 +47,16 @@ const STIL = `
   .klein { color:#8a90a2; font-size:.85rem; margin:.35rem 0 0; }
   .fehler { color:#ff7a7a; } .gut { color:#7be0a0; } .meldung { color:#ffd989; }
   .aus { color:#ff9b9b; } .an { color:#7be0a0; }
+  /* Zeittabelle: 24 Zeilen, je Stunde ein Feld. Das Raster nimmt den Platz,
+     den es braucht, und bleibt auf dem Handy bedienbar (kein Scrollen
+     waagerecht). */
+  #fenster_liste { display:grid; gap:.15rem; margin:.4rem 0; }
+  .stunde { display:flex; align-items:center; gap:.5rem; }
+  .stunde > span { width:3.4rem; font-size:.85rem; color:#8a90a2; }
+  .stunde > input { flex:1; min-width:0; font:inherit; font-size:.85rem;
+           padding:.25rem .4rem; border-radius:.35rem;
+           border:1px solid #2b2f3b; background:#12141a; color:#e6e8ee; }
+  .stunde > input.rot { border-color:#ff7a7a; }
 `;
 
 /// Wie ein Audio-Kanal in Worten aussieht (reine Funktion, ohne DOM —
@@ -110,6 +120,22 @@ class ChimeraEinstellungen extends HTMLElement {
         <input type="number" id="filler_sekunden" min="1" max="120" step="1" value="20">
         <button class="knopf" id="filler_setzen">Ruhezeit setzen</button>
         <p class="klein" id="filler_grenze"></p>
+      </div>
+
+      <div class="karte">
+        <strong>Wer kommt wann</strong>
+        <p class="klein">Welcher Ausdruck zu welcher Stunde laufen darf — und
+        wie gern: <code>1</code> ist normal, <code>0.25</code> selten. Eine
+        leere Stunde heißt Ruhe. Mehrere Ausdrücke werden mit Komma getrennt
+        (<code>COFFEE 1, JOINT 0.5</code>); ohne Zahl gilt 1. Gespeichert wird
+        als Fensterliste — gleiche Nachbarstunden werden zusammengefasst.</p>
+        <p class="klein" id="fenster_bekannt">bekannt: —</p>
+        <div id="fenster_liste"><p class="klein">wird geladen …</p></div>
+        <p class="zeile">
+          <button class="knopf" id="fenster_setzen">Zeittabelle setzen</button>
+          <button class="zweit" id="fenster_verwerfen">Eingaben verwerfen</button>
+        </p>
+        <p class="klein" id="fenster_meldung"></p>
       </div>
 
       <div class="karte">
@@ -219,6 +245,10 @@ class ChimeraEinstellungen extends HTMLElement {
     kontrast.onchange = () => this.setzenDisplay("kontrast", Number(kontrast.value));
     const fs = this.$("filler_setzen");
     if (fs) fs.onclick = () => this.fillerSetzen();
+    const fsz = this.$("fenster_setzen");
+    if (fsz) fsz.onclick = () => this.fensterSetzen();
+    const fve = this.$("fenster_verwerfen");
+    if (fve) fve.onclick = () => this._fensterZeichnen(this.fensterGeladen);
     // Die vorübergehende Helligkeit: derselbe Weg wie die anderen Werte,
     // aber der Dienst hängt Zone und Wechsel selbst an (er weiß, in welcher
     // Zone er gerade schaltet).
@@ -266,10 +296,187 @@ class ChimeraEinstellungen extends HTMLElement {
   async laden() {
     const r = await window.chimera.api("/api/einstellungen/stand");
     if (!r.ok) { this._melden("Nicht lesbar: " + text(r), "fehler"); return; }
-    if (r.display) this._displayFuellen(r.display);
+    if (r.display) {
+      this._displayFuellen(r.display);
+      // Das Raster nur beim Laden zeichnen: sonst wuerde eine ungespeicherte
+      // Eingabe beim naechsten Reglerzug weggewischt.
+      this._fensterZeichnen(r.display.filler_fenster);
+    }
     if (r.audio) this._audioFuellen(r.audio);
     else this._melden("Audio nicht verfügbar: " + (r.audio_fehler || "kein Gerät"), "meldung");
     await this.kostenpauseLaden();
+    await this.ausdrueckeLaden();
+  }
+
+  /// Die bekannten Ausdrücke holen — sie sind die Wächter gegen Tippfehler im
+  /// Stundenraster. Ein Name, den die Bibliothek nicht kennt, käme nie; ihn
+  /// still anzunehmen hieße, eine Zeile ohne Wirkung zu speichern.
+  /// Ohne Dienst oder ohne Recht bleibt die Liste leer — dann wird nur
+  /// geprüft, was in der Tabelle schon steht, und das steht als Hinweis da.
+  async ausdrueckeLaden() {
+    this.bekannt = [];
+    try {
+      const r = await window.chimera.api("/api/anzeige/ausdruecke");
+      if (r && r.ok && Array.isArray(r.ausdruecke)) {
+        this.bekannt = r.ausdruecke.map((e) => String(e.name || "")).filter(Boolean);
+      }
+    } catch (_) { /* Liste ist Beiwerk, kein Grund, die Seite zu leeren */ }
+    const ziel = this.$("fenster_bekannt");
+    if (ziel) {
+      ziel.textContent = this.bekannt.length
+        ? "bekannt: " + this.bekannt.join(", ")
+        : "bekannte Ausdrücke nicht lesbar — Namen werden ungeprüft übernommen";
+    }
+  }
+
+  // --- Zeittabelle: Stundenraster -------------------------------------
+  //
+  // Gespeichert wird eine **Fensterliste** `[[von, bis, {Name: Gewicht}]]`,
+  // bedient wird ein **Raster** über 24 Stunden: das ist die Frage, die man
+  // sich stellt ("was kommt morgens?"), und die Fensterlogik muss niemand im
+  // Kopf haben. Die Umrechnung in beide Richtungen steht als reine Funktion
+  // an der Klasse — `tests/js/einstellungen_seite.mjs` prüft die ECHTE Datei.
+
+  /// Fensterliste → 24 Stunden. `von <= Stunde < bis`, wie im Dienst.
+  static stundenAusFenster(fenster) {
+    const h = [];
+    for (let i = 0; i < 24; i += 1) h.push({});
+    for (const e of Array.isArray(fenster) ? fenster : []) {
+      if (!Array.isArray(e) || e.length !== 3) continue;
+      const von = Number(e[0]);
+      const bis = Number(e[1]);
+      const namen = e[2] && typeof e[2] === "object" ? e[2] : {};
+      if (!isFinite(von) || !isFinite(bis)) continue;
+      for (let i = Math.max(0, von); i < Math.min(24, bis); i += 1) {
+        h[i] = Object.assign({}, namen);
+      }
+    }
+    return h;
+  }
+
+  /// 24 Stunden → Fensterliste. Gleiche Nachbarstunden werden zusammengefasst,
+  /// leere Stunden fallen weg (nicht abgedeckt heißt im Dienst: Ruhe).
+  static fensterAusStunden(stunden) {
+    const gleich = (a, b) => {
+      const ka = Object.keys(a).sort();
+      const kb = Object.keys(b).sort();
+      return ka.length === kb.length
+        && ka.every((k, i) => k === kb[i] && Number(a[k]) === Number(b[k]));
+    };
+    const out = [];
+    let von = null;
+    let namen = null;
+    for (let i = 0; i < 24; i += 1) {
+      const h = (stunden && stunden[i]) || {};
+      if (Object.keys(h).length === 0) {
+        if (von !== null) { out.push([von, i, namen]); von = null; namen = null; }
+        continue;
+      }
+      if (von !== null && gleich(namen, h)) continue;
+      if (von !== null) out.push([von, i, namen]);
+      von = i;
+      namen = Object.assign({}, h);
+    }
+    if (von !== null) out.push([von, 24, namen]);
+    return out;
+  }
+
+  /// 24 Stunden als Textzeilen für die Eingabefelder.
+  static stundenText(stunden) {
+    return (stunden || []).map((h) => Object.keys(h).sort()
+      .map((n) => `${n} ${h[n]}`).join(", "));
+  }
+
+  /// Textzeilen → 24 Stunden. Rückgabe: `{stunden, fehler}`; `fehler` nennt
+  /// Stunde und Grund, damit die Zeile markiert werden kann.
+  static textStunden(zeilen, bekannt) {
+    const erlaubt = Array.isArray(bekannt) ? bekannt : [];
+    const stunden = [];
+    const fehler = [];
+    for (let i = 0; i < 24; i += 1) {
+      const roh = String((zeilen && zeilen[i]) || "").trim();
+      const h = {};
+      if (roh === "") { stunden.push(h); continue; }
+      for (const stueck of roh.split(",")) {
+        const teil = stueck.trim();
+        if (teil === "") continue;
+        const m = teil.match(/^([A-Za-z0-9_.-]+)(?:\s*[:=]?\s*(\S+))?$/);
+        if (!m) { fehler.push({ stunde: i, grund: `„${teil}“ ist kein Ausdruck` }); continue; }
+        const name = m[1];
+        const gewicht = m[2] === undefined ? 1 : Number(String(m[2]).replace(",", "."));
+        if (!isFinite(gewicht) || gewicht <= 0) {
+          fehler.push({ stunde: i, grund: `${name}: Gewicht muss über 0 liegen` });
+          continue;
+        }
+        if (erlaubt.length && !erlaubt.includes(name)) {
+          fehler.push({ stunde: i, grund: `${name} kennt die Bibliothek nicht` });
+          continue;
+        }
+        h[name] = gewicht;
+      }
+      stunden.push(h);
+    }
+    return { stunden, fehler };
+  }
+
+  /// Das Raster zeichnen. `fenster` ist die Fensterliste aus dem Stand.
+  _fensterZeichnen(fenster) {
+    const liste = this.$("fenster_liste");
+    if (!liste) return;
+    this.fensterGeladen = Array.isArray(fenster) ? fenster : [];
+    const stunden = this.constructor.stundenAusFenster(this.fensterGeladen);
+    const texte = this.constructor.stundenText(stunden);
+    liste.innerHTML = texte.map((t, i) => {
+      const stunde = String(i).padStart(2, "0");
+      return `<div class="stunde"><span>${stunde}–${String(i + 1).padStart(2, "0")}</span>`
+        + `<input data-h="${i}" value="${t.replace(/"/g, "&quot;")}" `
+        + `placeholder="—" aria-label="Ausdrücke um ${stunde} Uhr"></div>`;
+    }).join("");
+    const m = this.$("fenster_meldung");
+    if (m) m.textContent = "";
+  }
+
+  /// Alle Zeilen einlesen, prüfen, und bei Fehlern **nichts** schreiben.
+  async fensterSetzen() {
+    const liste = this.$("fenster_liste");
+    const meldung = this.$("fenster_meldung");
+    if (!liste || !meldung) return;
+    const felder = liste.querySelectorAll("input[data-h]");
+    const zeilen = [];
+    felder.forEach((f) => { zeilen[Number(f.dataset.h)] = f.value; });
+    const { stunden, fehler } = this.constructor.textStunden(zeilen, this.bekannt);
+    felder.forEach((f) => f.classList.remove("rot"));
+    if (fehler.length) {
+      for (const f of fehler) {
+        const el = liste.querySelector(`input[data-h="${f.stunde}"]`);
+        if (el) el.classList.add("rot");
+      }
+      meldung.className = "klein fehler";
+      meldung.textContent = "nichts geändert — " + fehler
+        .map((f) => `${String(f.stunde).padStart(2, "0")} Uhr: ${f.grund}`).join(" · ");
+      return;
+    }
+    const fenster = this.constructor.fensterAusStunden(stunden);
+    if (fenster.length === 0) {
+      meldung.className = "klein fehler";
+      meldung.textContent = "nichts geändert — die Tabelle wäre leer; "
+        + "eine leere Tabelle heißt: nie ein Filler";
+      return;
+    }
+    const r = await window.chimera.api("/api/einstellungen/display",
+      { method: "POST", body: JSON.stringify({ feld: "filler_fenster", wert: fenster }) });
+    if (!r.ok) {
+      meldung.className = "klein fehler";
+      meldung.textContent = "Nicht gesetzt: " + text(r);
+      return;
+    }
+    if (r.display) {
+      this._displayFuellen(r.display);
+      this._fensterZeichnen(r.display.filler_fenster);
+    }
+    meldung.className = "klein gut";
+    meldung.textContent = `gesetzt — ${fenster.length} Fenster: `
+      + fenster.map(([v, b]) => `${String(v).padStart(2, "0")}–${String(b).padStart(2, "0")}`).join(", ");
   }
 
   // --- Kostenpause ---------------------------------------------------

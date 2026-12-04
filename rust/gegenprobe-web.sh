@@ -109,6 +109,11 @@ mutiere2 "CSP hinter den Modulcode geschoben" \
 mutiere "Ausbruch aus dem Inline-Block nicht entschaerft" \
   "let code = entschaerfe(code);" "let code = code.to_string();"
 
+# Der Wert einer Einstellung darf eine Liste sein (Zeittabelle). Ohne das
+# kommt `filler_fenster` nie beim Dienst an.
+mutiere "Einstellung: nur Skalare als Wert" \
+  "|| w.is_array() => w.clone()," "=> w.clone(),"
+
 cp "$SICH" "$F"
 if cmp -s "$SICH" "$F"; then echo "Quelle zurueckgelegt (cmp ok)"; else echo "QUELLE NICHT ZURUECK"; exit 2; fi
 echo "rot: $ROT  gruen (schlecht): $GRUEN  nicht anwendbar: $FEHL"

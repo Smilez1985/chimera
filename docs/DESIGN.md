@@ -4033,6 +4033,34 @@ Er bringt keine eigene Ablage mit:
 | Mikrofon/Tonausgabe an-aus, Lautstärke | Dienst (`AudioSchalter`, `config/audio.json`) | `POST /api/einstellungen/audio` → Op `audio_setzen` |
 | Kennwort der Oberfläche | Gateway (`state/web/passwort-hash`) | `POST /api/einstellungen/passwort` |
 
+**Die Zeittabelle der Idle-Animationen (04.12.2026).** `filler_fenster` ist
+ein weiterer Wert im Reiter — aber **kein Skalar**, sondern eine Liste
+`[[von, bis, {Name: Gewicht}]]`. Bis dahin war sie über *keinen* Weg zu
+setzen, und zwar dreifach versperrt: der Dienst prüfte sie mit
+`minuten_pruefen` (jede Tabelle „ungültig"), das Gateway ließ als `wert`
+nur Text, Zahl und Wahrheitswert durch (eine Liste war schon in der Form
+ein 400), und im Reiter stand kein Bedienelement. Eine von Hand geschriebene
+Datei half ebenfalls nicht — der **Ladepfad** benutzt denselben Prüfer und
+fiel still auf die Vorgabe zurück. Deshalb:
+
+- **Bedient wird ein Stundenraster, gespeichert wird die Fensterliste.**
+  Das Raster beantwortet die Frage, die man sich stellt („was kommt
+  morgens?"); die Fensterlogik muss niemand im Kopf haben. Die Umrechnung
+  in beide Richtungen (`stundenAusFenster` / `fensterAusStunden`) steht als
+  reine Funktion an der Klasse, damit `tests/js/einstellungen_seite.mjs`
+  die **echte** Datei prüft statt eines Nachbaus.
+- **Gleiche Nachbarstunden werden zusammengefasst**, leere Stunden fallen
+  weg (nicht abgedeckt heißt im Dienst: Ruhe). Das Raster wird nur beim
+  Laden und nach dem Speichern neu gezeichnet — sonst löschte der nächste
+  Reglerzug eine ungespeicherte Eingabe.
+- **Ein Name, den die Bibliothek nicht kennt, wird abgewiesen**, mit Stunde
+  und Grund; die Zeile wird rot markiert. Sonst speicherte die Seite eine
+  Anweisung ohne Wirkung. Die Namensliste kommt aus
+  `/api/anzeige/ausdruecke` — dafür trägt das Modul das Recht
+  `anzeige-lesen`.
+- **Das Komma trennt Ausdrücke und ist kein Dezimalzeichen**:
+  `COFFEE 0,5` wird abgewiesen, nicht still als `COFFEE 0` gelesen.
+
 **Was wo bleibt (Fassung 16.11., nach smilez' Rückmeldung).** Der erste Wurf
 hatte die *gesamte* Bildschirmkarte in den Reiter gezogen — falsch: das
 **Nachtfenster gehört zum Avatar** („du hast die Tag/Nacht-Option aus Avatar
