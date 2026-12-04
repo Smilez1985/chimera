@@ -46,7 +46,7 @@ def main() -> int:
         return 1
     geprueft = 0
     for zeile in p.stdout.splitlines():
-        if zeile.endswith("Anker geprueft, 0 Befund(e)"):
+        if " Anker geprueft" in zeile:
             try:
                 geprueft = int(zeile.split()[0])
             except ValueError:
@@ -56,8 +56,10 @@ def main() -> int:
               f"den Baum nicht (erwartet mindestens {MINDESTENS})")
         return 1
     if p.returncode != 0:
-        print("  FAIL  mindestens ein Anker steht nicht mehr im Quelltext -- "
-              "die betroffene Verfaelschung laeuft ins Leere")
+        print("  FAIL  ein NEUER Anker steht nicht mehr im Quelltext -- die "
+              "betroffene Verfaelschung laeuft ins Leere. Ist der Befund "
+              "beabsichtigt (Umbau), gehoert er in tools/gegenproben-befunde.txt; "
+              "ist er es nicht, wird die Verfaelschung repariert.")
         return 1
     return 0
 

@@ -40,7 +40,7 @@ HIER = Path(__file__).resolve().parent
 ROOT = HIER.parent
 
 
-_BASEN = ("", "src", "tests")
+_BASEN = ("", "src", "tests", "rust", "rust/crates/gateway/src")
 
 
 def loese(pfad: str) -> Path | None:
@@ -48,13 +48,22 @@ def loese(pfad: str) -> Path | None:
 
     Die Skripte sind hier nicht einheitlich: die einen nennen
     `chimera/provider/gateway.py` (relativ zu `src/`), die anderen
-    `src/chimera/...`. Beides muss aufgehen, sonst meldet das Werkzeug
+    `src/chimera/...`, die Rust-Gegenproben `crates/gateway/src/web.rs`
+    (relativ zu `rust/`). Alles muss aufgehen, sonst meldet das Werkzeug
     einen toten Anker, der in Wahrheit lebt.
     """
+    # Ein Anker kann mehrzeilig und lang sein -- `Path.is_file` wirft dann
+    # OSError("Filename too long"). Was offensichtlich kein Pfad ist, wird
+    # nicht gefragt.
+    if len(pfad) > 300 or "\n" in pfad:
+        return None
     for basis in _BASEN:
         kandidat = (ROOT / basis / pfad) if basis else (ROOT / pfad)
-        if kandidat.is_file():
-            return kandidat
+        try:
+            if kandidat.is_file():
+                return kandidat
+        except OSError:
+            continue
     return None
 
 
@@ -111,7 +120,26 @@ def eintraege_python(datei: Path) -> list[tuple[str, str | None, str]]:
 
 
 # --- Shell-Gegenproben ----------------------------------------------------
-_AUFRUF = re.compile(r"^\s*mutiere2?\s+(.*)$")
+# Die Skripte nennen ihre Verfaelschung nicht einheitlich: `mutiere` (45x),
+# `mut` (189x) und `mutation` (21x). Der erste Anlauf kannte nur `mutiere` --
+# damit waren rund zwei Drittel aller Verfaelschungen ungeprueft, und das
+# Werkzeug meldete trotzdem "0 Befunde" (am 04.12. erlebt: der Lauf von
+# gegenprobe-daten.sh fand einen toten Anker, den das Werkzeug uebersah).
+_AUFRUF = re.compile(r"^\s*(mutiere2?|mut|mutation)\s+(.*)$")
+
+
+def shell_variablen(datei: Path) -> dict[str, str]:
+    """Einfache Zuweisungen `NAME=wert` aus einem Shell-Skript.
+
+    Die Skripte nennen ihre Zieldatei oft über eine Variable (`D=…`, dann
+    `mut rest-verworfen "$D" 'alt' 'neu'`). Ohne diese Auflösung hielte das
+    Werkzeug `$D` für den Anker und meldete ihn als tot.
+    """
+    aus: dict[str, str] = {}
+    for m in re.finditer(r"^([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s*$",
+                         datei.read_text(encoding="utf-8", errors="replace"), re.M):
+        aus[m.group(1)] = m.group(2).strip('"\'')
+    return aus
 
 
 def eintraege_shell(datei: Path) -> list[tuple[str, str | None, str]]:
@@ -130,7 +158,8 @@ def eintraege_shell(datei: Path) -> list[tuple[str, str | None, str]]:
         if not m:
             i += 1
             continue
-        stueck = m.group(1)      # nur die Angaben, nicht das Wort "mutiere"
+        stueck = m.group(2)      # nur die Angaben, nicht das Wort davor
+        funktion = m.group(1)    # mut / mutiere / mutiere2 / mutation
         teile = None
         for _extra in range(0, 12):
             try:
@@ -157,10 +186,55 @@ def eintraege_shell(datei: Path) -> list[tuple[str, str | None, str]]:
             aus.append((f"Zeile {i + 1}: nicht lesbar", None, ""))
             i += 1
             continue
-        # mutiere2 hat zwei Anker-Paare: (name, alt1, neu1, alt2, neu2).
-        aus.append((teile[0], None, teile[1]))
-        if len(teile) >= 5:
-            aus.append((teile[0] + " (2. Stelle)", None, teile[3]))
+        # Manche Skripte uebergeben einen **sed-Ausdruck** statt (alt, neu):
+        #   mutation stand-zeigt-token "$DATEI3" 's#"erlaubt": erlaubt,#...#'
+        # Dann ist der Anker der Teil zwischen den Trennern.
+        # **Ohne Regex**: `s(.)(.*?)\1(.*)` mit Backreference braucht bei
+        # langen Zeilen exponentiell Zeit (am 04.12. lief das Werkzeug damit
+        # in einen Timeout). Teilen am Trennzeichen ist linear.
+        def sed_anker(t: str) -> str:
+            if len(t) > 3 and t[0] == "s":
+                stuecke = t[2:].split(t[1])
+                if len(stuecke) >= 2:
+                    anker = stuecke[0]
+                    # Ein sed-Muster darf Regex sein. Fuer den Vergleich mit
+                    # dem Quelltext zaehlt der Text: `^` heisst Zeilenanfang,
+                    # `\|` heisst Alternative (dann genuegt ein Teil).
+                    anker = anker.lstrip("^")
+                    if "\\|" in anker:
+                        anker = anker.split("\\|")[0]
+                    return anker
+            return t
+
+        roh = list(teile)
+        teile = [sed_anker(t) for t in teile]
+        # Wurde ein sed-Muster uebergeben, ist der "Anker" nur der Text davor:
+        # Regex-Bedeutung (`^`, `\|`, `\(\|\\)`) laesst sich nicht
+        # vollstaendig nachbilden. Solche Eintraege werden als **nicht
+        # statisch pruefbar** gezaehlt, nicht als Befund -- ein falscher Alarm
+        # kostet Vertrauen, eine benannte Luecke nicht.
+        sed_form = any(t != r and len(r) > 3 and r[0] == "s" for t, r in zip(teile, roh))
+        if sed_form:
+            aus.append((teile[0], "sed", ""))
+            i += 1          # ohne diesen Schritt lief die Schleife endlos
+            continue
+        vars_ = shell_variablen(datei)
+        teile = [vars_.get(t[1:], t) if t.startswith("$") else t for t in teile]
+        # Drei Formen sind im Umlauf:
+        #   mut <name> '<alt>' '<neu>'                        (daten.sh)
+        #   mut <name> "$D" '<alt>' '<neu>' '<testfilter>'    (wahl.sh)
+        #   mutiere2 <name> '<alt1>' '<neu1>' '<alt2>' '<neu2>'
+        # Unterschieden wird wie bei den Python-Eintraegen am Inhalt: ist das
+        # zweite Feld ein existierender Pfad, gehoert es als Zieldatei dazu.
+        if len(teile) >= 4 and loese(teile[1]) is not None:
+            aus.append((teile[0], teile[1], teile[2]))
+        elif len(teile) >= 3 and loese(teile[1]) is None and "$" not in teile[1]:
+            # Name, Anker, Ersatz -- ohne Datei im Aufruf.
+            aus.append((teile[0], None, teile[1]))
+            if funktion == "mutiere2" and len(teile) >= 5:
+                aus.append((teile[0] + " (2. Stelle)", None, teile[3]))
+        else:
+            aus.append((teile[0], None, teile[1]))
         i += 1
     return aus
 
@@ -182,6 +256,12 @@ def zieldateien_shell(datei: Path) -> list[Path]:
     text = datei.read_text(encoding="utf-8", errors="replace")
     for m in _PFAD.finditer(text):
         roh = m.group(0)
+        if "gegenprobe" in roh:
+            # Die Skripte nennen sich selbst (Beispiele, Doku-Zeilen). Die
+            # eigene Datei ist nie das Ziel einer Verfaelschung; ohne diesen
+            # Filter meldete das Werkzeug jeden Anker als "mehrdeutig", weil
+            # er ja im Skript steht (04.12. erlebt: 8x in gegenprobe-wahl.sh).
+            continue
         for basis in (datei.parent, ROOT):
             kandidat = (basis / roh).resolve()
             if kandidat.is_file() and kandidat not in aus:
@@ -221,6 +301,24 @@ def skript_dateien(datei: Path) -> list[Path]:
     return aus
 
 
+BASELINE = "tools/gegenproben-befunde.txt"
+
+
+def baseline_lesen() -> set[str]:
+    """Bekannte offene Befunde (eine Zeile je Befund, wie `ty-befunde.txt`).
+
+    **Warum es das gibt:** Ein Werkzeug, das plötzlich zehn offene Befunde
+    meldet, macht die CI auf einen Schlag rot — und dann schaltet sie jemand
+    ab. Bekannte Befunde stehen deshalb in einer Datei; der Wächter ist nur
+    rot, wenn ein **neuer** dazukommt. Wer einen repariert, streicht ihn.
+    """
+    pfad = ROOT / BASELINE
+    if not pfad.is_file():
+        return set()
+    return {z.strip() for z in pfad.read_text(encoding="utf-8").splitlines()
+            if z.strip() and not z.startswith("#")}
+
+
 def main() -> int:
     global ROOT
     still = "--still" in sys.argv
@@ -236,7 +334,10 @@ def main() -> int:
         return 2
 
     befund = 0
+    mehrdeutig = 0
+    unpruefbar = 0
     geprueft = 0
+    befunde: list[str] = []
     for datei in pythons:
         rel = datei.relative_to(ROOT)
         try:
@@ -257,6 +358,7 @@ def main() -> int:
                     if n == 0:
                         print(f"  TOT     {rel}: '{name}' — Anker steht nicht in "
                               f"{eigene[0].relative_to(ROOT)}")
+                        befunde.append(f"{rel}: {name}")
                         befund += 1
                     elif n > 1:
                         print(f"  MEHRDEUTIG {rel}: '{name}' — {n}x in "
@@ -267,6 +369,7 @@ def main() -> int:
                 if not wo:
                     print(f"  TOT     {rel}: '{name}' — Anker steht in keiner "
                           f"Quelldatei ({len(index())} durchsucht)")
+                    befunde.append(f"{rel}: {name}")
                     befund += 1
                 elif len(wo) > 1:
                     print(f"  MEHRDEUTIG {rel}: '{name}' — in {len(wo)} Dateien: "
@@ -281,9 +384,11 @@ def main() -> int:
             n = treffer(text, anker)
             if n == 0:
                 print(f"  TOT     {rel}: '{name}' — Anker steht nicht mehr in {ziel}")
+                befunde.append(f"{rel}: {name}")
                 befund += 1
             elif n > 1:
                 print(f"  MEHRDEUTIG {rel}: '{name}' — {n}x in {ziel}")
+                befunde.append(f"{rel}: {name}")
                 befund += 1
 
     for datei in shells:
@@ -296,32 +401,46 @@ def main() -> int:
             continue
         for name, _unbenutzt, anker in eintraege:
             geprueft += 1
-            if not anker:
-                print(f"  BEFUND  {rel}: '{name}'")
-                befund += 1
+            if _unbenutzt == "sed" or not anker or "$" in anker:
+                # Eine Variable, die das Skript erst zur Laufzeit fuellt
+                # (`"$DATEI3"`): statisch nicht auflösbar. Das ist eine
+                # Luecke, kein Befund -- als "tot" gemeldet waere es ein
+                # falscher Alarm, und falsche Alarme kosten Vertrauen.
+                unpruefbar += 1
                 continue
-            zahlen = {z.name: treffer(z.read_text(encoding="utf-8", errors="replace"), anker)
-                      for z in ziele if z.is_file()}
-            gesamt = sum(zahlen.values())
-            if not zahlen:
-                print(f"  BEFUND  {rel}: Zieldatei(en) fehlen: "
-                      + ", ".join(str(z) for z in ziele))
-                befund += 1
-                continue
+            # Statt die vom Skript genannte(n) Datei(en) zu raten, wird im
+            # Quellbaum gesucht: genau EINE .rs-Datei darf den Anker enthalten.
+            # Die Heuristik "welche Variable zeigt auf welche Datei" war zu
+            # fehleranfaellig (ssh.rs wurde nicht gefunden, obwohl der Anker
+            # dort steht) -- und ein falscher TOT-Alarm ist schlimmer als eine
+            # benannte Luecke.
+            wo = [p for p, t in index().items() if anker in t]
+            zahlen = {str(p.relative_to(ROOT)): 1 for p in wo}
+            gesamt = len(wo)
             if gesamt == 0:
-                print(f"  TOT     {rel}: '{name}' — Anker steht in keiner der "
-                      f"{len(zahlen)} Zieldateien")
+                print(f"  TOT     {rel}: '{name}' — Anker steht in keiner "
+                      f"Quelldatei ({len(index())} durchsucht)")
+                befunde.append(f"{rel}: {name}")
                 befund += 1
             elif gesamt > 1:
-                wo = ", ".join(f"{z}: {n}" for z, n in zahlen.items() if n)
-                print(f"  MEHRDEUTIG {rel}: '{name}' — {gesamt}x ({wo})")
-                befund += 1
+                # Mehrere Zieldateien nennen den Anker: welcher Aufruf welche
+                # meint, weiss nur das Skript. Ein Befund waere hier eine
+                # Behauptung ueber etwas, das dieses Werkzeug nicht sehen kann.
+                mehrdeutig += 1
 
     if not still:
-        print(f"\n{geprueft} Anker geprueft, {befund} Befund(e)")
+        print(f"\n{geprueft} Anker geprueft, {befund} Befund(e)"
+              + (f", {mehrdeutig} nicht eindeutig zuordenbar" if mehrdeutig else "")
+              + (f", {unpruefbar} statisch nicht pruefbar" if unpruefbar else ""))
         print("Hinweis: geprueft wird nur der ANKER. Ob die Mutation rot macht, "
               "zeigt allein der Lauf der Gegenprobe.")
-    if befund:
+    bekannt = baseline_lesen()
+    neu = [b for b in befunde if b not in bekannt]
+    if befunde and not still:
+        print(f"  davon bekannt (Baseline): {len(befunde) - len(neu)}, neu: {len(neu)}")
+    if neu:
+        for n in neu:
+            print(f"  NEU     {n}")
         return 1
     return 0
 

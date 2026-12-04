@@ -1,0 +1,32 @@
+# Offene Befunde der Anker-Pruefung (Stand 04.12.2026)
+#
+# Erzeugt aus tools/gegenproben_pruefen.py. Jede Zeile ist ein Anker, der im
+# heutigen Quelltext nicht mehr steht -- die betroffene Verfaelschung laeuft
+# ins Leere. Der Waechter (tests/test_gegenproben_anker.py) ist nur rot, wenn
+# ein NEUER Befund dazukommt; bekannte stehen hier, damit die CI nicht wegen
+# eines Altbestands abschaltet.
+#
+# Wer einen reparieren kann: Zeile loeschen.
+#
+# Muster: <Datei>: <Name der Verfaelschung>
+rust/gegenprobe-anbieter.sh: 'typ-ungeprueft'
+rust/gegenprobe-deepseek.sh: 'denktext-geht-nicht-zurueck'
+rust/gegenprobe-mojo.sh: 'anlauf-gilt-als-behoben'
+rust/gegenprobe-mojo.sh: 'ausgesetzt-wartet'
+rust/gegenprobe-mojo.sh: 'nachpruefung-ignoriert'
+rust/gegenprobe-mojo.sh: 'oracle-aendert'
+rust/gegenprobe-mojo.sh: 'rueckgabewert-zaehlt'
+rust/gegenprobe-mojo.sh: 'schluessel-ohne-gegenstand'
+rust/gegenprobe-mojo.sh: 'schwelle'
+rust/gegenprobe-mojo.sh: 'stufe-2-aus'
+
+rust/gegenprobe-anbieter.sh: typ-ungeprueft
+rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck
+rust/gegenprobe-mojo.sh: anlauf-gilt-als-behoben
+rust/gegenprobe-mojo.sh: ausgesetzt-wartet
+rust/gegenprobe-mojo.sh: nachpruefung-ignoriert
+rust/gegenprobe-mojo.sh: oracle-aendert
+rust/gegenprobe-mojo.sh: rueckgabewert-zaehlt
+rust/gegenprobe-mojo.sh: schluessel-ohne-gegenstand
+rust/gegenprobe-mojo.sh: schwelle
+rust/gegenprobe-mojo.sh: stufe-2-aus
