@@ -79,10 +79,12 @@ mut frische-ignoriert \
 mut ausgeschaltet-gefragt \
 	'        if a.get("an").and_then(Value::as_bool) == Some(false) {
             continue;
-        }' \
+        }
+        raus.push(eintrag(p, id, a, jetzt, neu, &kursstand));' \
 	'        if false {
             continue;
-        }'
+        }
+        raus.push(eintrag(p, id, a, jetzt, neu, &kursstand));'
 
 # 10. Die Kennung wird nicht geprueft -- "../x" waere ein Pfad.
 mut id-ungeprueft \

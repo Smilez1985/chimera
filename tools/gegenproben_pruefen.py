@@ -434,6 +434,20 @@ def main() -> int:
                 # meint, weiss nur das Skript. Ein Befund waere hier eine
                 # Behauptung ueber etwas, das dieses Werkzeug nicht sehen kann.
                 mehrdeutig += 1
+            else:
+                # Derselbe Anker mehrfach IN dieser Datei: die Skripte ersetzen
+                # mit `s.replace(a, b, 1)` -- also die erste Fundstelle. Steht
+                # das Muster mehrfach, ist nicht gesagt, dass es die gemeinte
+                # Stelle ist (quota: ausgeschaltet-gefragt traf guthaben_verlauf
+                # statt op_lesen, der Test blieb gruen). Das ist ein Befund,
+                # kein Schoenheitsfehler: DESIGN Regel 9a.
+                stelle = wo[0]
+                n_im = index()[stelle].count(anker)
+                if n_im > 1:
+                    print(f"  MEHRDEUTIG {rel}: '{name}' — {n_im}x in "
+                          f"{stelle.relative_to(ROOT)} (die Ersetzung trifft die erste)")
+                    befunde.append(f"{rel}: {name}:{n_im}x")
+                    befund += 1
 
     if not still:
         print(f"\n{geprueft} Anker geprueft, {befund} Befund(e)"

@@ -146,10 +146,8 @@ mut argumente-als-objekt \
 # 16. Der Denktext geht nicht zurueck -- API antwortet 400 "must be passed
 #     back", der Agent faellt still auf einen anderen Anbieter (15.11.2026).
 mut denktext-geht-nicht-zurueck \
-	'                if let Some(g) = nachricht.get("gedacht").and_then(Value::as_str) {
-                    if !g.is_empty() {
-                        m["reasoning_content"] = json!(g);
-                    }
+	'                if !gedacht.is_empty() || nachricht.get("tool_calls").is_some() {
+                    m["reasoning_content"] = json!(gedacht);
                 }' \
 	'                if false {
                     m["reasoning_content"] = json!("");

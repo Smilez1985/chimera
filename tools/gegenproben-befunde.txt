@@ -1,13 +1,17 @@
-# Offene Befunde der Anker-Pruefung (Stand 04.12.2026)
+# Offene Befunde der Anker-Pruefung (Stand 05.12.2026)
 #
 # Erzeugt aus tools/gegenproben_pruefen.py. Jede Zeile ist ein Anker, der im
-# heutigen Quelltext nicht mehr steht -- die betroffene Verfaelschung laeuft
-# ins Leere. Der Waechter (tests/test_gegenproben_anker.py) ist nur rot, wenn
-# ein NEUER Befund dazukommt; bekannte stehen hier, damit die CI nicht wegen
-# eines Altbestands abschaltet.
+# heutigen Quelltext nicht mehr steht ODER mehrfach in derselben Datei steht
+# (DESIGN Regel 9a: die Ersetzung trifft sonst die erste Fundstelle, und der
+# Test prueft womoeglich eine andere).
 #
-# Wer einen reparieren kann: Zeile loeschen.
+# Der Waechter (tests/test_gegenproben_anker.py) ist nur rot, wenn ein NEUER
+# Befund dazukommt; bekannte stehen hier, damit die CI nicht wegen eines
+# Altbestands abschaltet.
+#
+# Wer einen reparieren kann: Zeile loeschen. Zurzeit ist die Liste LEER --
+# am 05.12.2026 wurden alle zehn Befunde (acht mojo-Anker, anbieter/typ-
+# ungeprueft, deepseek/denktext-geht-nicht-zurueck) und danach die acht
+# Mehrfachtreffer nachgezogen; jeder mit einem Lauf belegt.
 #
 # Muster: <Datei>: <Name der Verfaelschung>
-rust/gegenprobe-anbieter.sh: typ-ungeprueft
-rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck

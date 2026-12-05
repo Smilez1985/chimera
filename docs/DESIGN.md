@@ -5199,6 +5199,30 @@ wird. Ist er das nicht, misst er nichts.
 Konkret für die Schleifen-Erkennung: eine echte Schleife simulieren und
 nachweisen, dass sie ohne Detektor durchläuft.
 
+### Architekturregel 9a — Ein Anker muss eindeutig sein
+
+Eine Gegenprobe nennt eine Stelle im Quelltext und verfälscht sie. Steht
+dieses Muster **mehrfach** im Code, ersetzt das Skript die erste Fundstelle —
+und der Test prüft womöglich eine andere. Ergebnis: Der Anker lebt, der
+Lauf meldet „Anker gefunden", die Zusage ist trotzdem ungeprüft. Derselbe
+blinde Prüfer wie ein toter Anker, nur schwerer zu sehen.
+
+Deshalb: **vor dem Schreiben die Trefferzahl zählen** und bei mehr als
+einem Treffer Kontext mitnehmen (Folgezeile, Einrückung, umgebende
+Zuweisung), bis das Muster genau einmal passt. `tools/gegenproben_pruefen.py`
+meldet Mehrfachtreffer als „nicht eindeutig zuordenbar" — das ist ein
+Befund, keine Fußnote.
+
+Dazu die zweite Hälfte: Ein Anker, den ein Umbau **verschoben** hat, wird an
+der heutigen Stelle neu gefasst, mit derselben Zusage — nicht das alte
+Muster erzwungen und nicht der Test an den neuen Code angepasst.
+
+Anlass (05.12.2026): an einem Abend vier Fälle — acht tote Anker in
+`gegenprobe-mojo.sh` (Umbau, 49 rot / 8 grün), `sidecar-nicht-ersetzt`,
+`status` mit symmetrischen Testzahlen, und `quota: ausgeschaltet-gefragt`,
+der zweimal stand (`quota.rs:622` `guthaben_verlauf`, `:680` `op_lesen`) und
+deshalb die falsche Stelle traf.
+
 Dass die Regel trägt, hat sich beim ersten Modul sofort gezeigt: Der Test
 zum atomaren Schreiben war zunächst **falsch gebaut** — er setzte ein
 kaputtes `TMPDIR`, aber `mktemp` mit explizitem Template ignoriert
@@ -8310,6 +8334,7 @@ bei der Ablage, nicht im Agenten.
 - **8h** — Dateien sind die Wahrheit, die Datenbank ist ein Index
 - **8a** — Stiller Erfolg ist die gefährlichste Fehlerart
 - **9** — Kein Test, der eine Formel nachrechnet
+- **9a** — Ein Anker muss eindeutig sein
 - **10** — Ein Versionssprung bricht keine Installation
 - **10a** — Board, Betriebssystem und Bootmethode sind drei Achsen
 - **10b** — Erkennung stützt sich auf `compatible`, nicht auf den Klartextnamen

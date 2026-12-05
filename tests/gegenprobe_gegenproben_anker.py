@@ -38,11 +38,19 @@ MUTATIONEN = [
 '''
 
 
-def baue(wurzel: Path, anker: str, quelle: str, doppelt: bool = False) -> None:
+def baue(wurzel: Path, anker: str, quelle: str, doppelt: bool = False,
+         shell: bool = False) -> None:
     (wurzel / "tests").mkdir(parents=True, exist_ok=True)
     (wurzel / "src").mkdir(parents=True, exist_ok=True)
-    text = GEGENPROBE.replace("WERT = 1", anker)
-    (wurzel / "tests" / "gegenprobe_x.py").write_text(text, encoding="utf-8")
+    if shell:
+        (wurzel / "rust").mkdir(parents=True, exist_ok=True)
+        (wurzel / "rust" / "gegenprobe-x.sh").write_text(
+            "#!/bin/sh\n"
+            f"mut doppelt '{anker}' 'ERSATZ'\n"
+            "# src/a.py\n", encoding="utf-8")
+    else:
+        text = GEGENPROBE.replace("WERT = 1", anker)
+        (wurzel / "tests" / "gegenprobe_x.py").write_text(text, encoding="utf-8")
     inhalt = quelle + ("\n" + quelle if doppelt else "") + "\n"
     (wurzel / "src" / "a.py").write_text(inhalt, encoding="utf-8")
 
@@ -94,6 +102,22 @@ def main() -> int:
             rot += 1
         else:
             print(f"  FAIL  mehrdeutiger Anker nicht gemeldet (rc {p.returncode})")
+
+        # 5. mehrdeutiger Anker in einer SHELL-Gegenprobe -> rc 1 und MEHRDEUTIG
+        #    (05.12.2026: Der Python-Zweig prueft Mehrfachtreffer, der
+        #    Shell-Zweig zaehlte nur Dateien. `quota: ausgeschaltet-gefragt`
+        #    stand zweimal in quota.rs -- die Ersetzung traf guthaben_verlauf
+        #    statt op_lesen, der Test blieb gruen, der Pruefer schwieg.)
+        gesamt += 1
+        w = Path(tmp) / "doppelt-shell"
+        baue(w, "WERT = 1", "WERT = 1", doppelt=True, shell=True)
+        p = lauf(w)
+        if p.returncode == 1 and "MEHRDEUTIG" in p.stdout:
+            print("  ok    mehrdeutiger Anker (Shell): gemeldet")
+            rot += 1
+        else:
+            print(f"  FAIL  mehrdeutiger Shell-Anker nicht gemeldet "
+                  f"(rc {p.returncode})\n{p.stdout.strip()[:300]}")
 
         # 4. der Waechter im Repo verlangt eine Mindestzahl
         gesamt += 1

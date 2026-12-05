@@ -153,11 +153,13 @@ mut aufnahme-ohne-freigabe \
 	'    if frei["erlaubt"] != true {
         return json!({
             "ok": false,
-            "fehler": {"code": "ssh_gesperrt",' \
+            "fehler": {"code": "ssh_gesperrt",
+                "text": format!("Die Aufnahme für' \
 	'    if false {
         return json!({
             "ok": false,
-            "fehler": {"code": "ssh_gesperrt",'
+            "fehler": {"code": "ssh_gesperrt",
+                "text": format!("Die Aufnahme für'
 # 27. Ein Vorschlag des Agenten wird aufgenommen.
 mut aufnahme-nimmt-vorschlag \
 	'    if e.get("herkunft").and_then(Value::as_str) != Some("nutzer") {
@@ -222,8 +224,10 @@ mut keyscan-leer-ist-erfolg \
 	'    Ok(gefunden.unwrap_or_else(|| json!({"typ":"ssh-ed25519","schluessel":"AAAA"})))'
 # 27. rsa gewinnt vor ed25519 (die Reihenfolge ist nicht zugesagt).
 mut keyscan-rsa-zuerst \
-	'            "ssh-ed25519" => 0,' \
-	'            "ssh-ed25519" => 9,'
+	'        let rang = match typ {
+            "ssh-ed25519" => 0,' \
+	'        let rang = match typ {
+            "ssh-ed25519" => 9,'
 
 # 28. Loopback gilt nicht mehr als gesperrt (SSRF-Schutz faellt).
 mut ssrf-loopback-erlaubt \
