@@ -3785,35 +3785,42 @@ sparen will, baut den Renderer in Rust (Stufe 2), nicht dieses Bild weg.
 **Nicht Teil dieses Entwurfs:** Ton (Regel 5g), Kamerabild, Fernsteuerung des
 Panels. Das Gateway liest nur.
 
-#### Der Agent liest den Spiegel selbst: Werkzeug `anzeige_bild`
+#### Der Agent sieht den Zustand des Gesichts: Werkzeug `gesicht`
 
-Auftrag smilez (05.12.2026): *„Anzeige-lesen muss für das llm von chimera aus
-erreichbar sein"*. Vorher konnte der Agent nur den **Mood-Namen** nennen; ob
-das Bild dazu passte, wusste er nicht. Zwei Wege waren verschlossen: die Route
-`/api/anzeige/bild` gehört Web-Modulen (Recht `anzeige-lesen` ist ein
-Modulrecht, kein Werkzeugrecht), und `safe_path` nagelt die Dateizugriffe des
-Agenten auf sein Zuhause (`CHIMERA_HOME`) fest — `/run` liegt außerhalb.
+Auftrag smilez (05.12.2026): *„er muss den Zustand des Gesichts sehen, ob in
+einem Spiegel oder im Display ist egal, die Spiegel zeigen exakt das gleiche
+an, er muss von den Spiegeln nicht mal wissen"*.
 
-Warum keine Ausnahme in `safe_path`: Der Spiegel gehört der Anzeige, nicht dem
-Agenten. Eine Freigabe „alles unter `/run`" wäre der Anfang davon, dass die
-Pfadprüfung Löcher bekommt. Stattdessen ein eigenes Werkzeug mit **festem
-Pfad und ohne Argumente** — es kann nur diese eine Datei lesen:
+Vorher kannte der Agent nur **seinen Wunsch** (`set_face`). Was wirklich auf
+der Anzeige steht, kann etwas anderes sein: ein Zustand (`denkt`,
+`arbeitet`), ein Ausdruck mit Dauer, der noch läuft, ein Idle-Filler, den der
+Zufall gesetzt hat. Genau diese Überlagerungen sind der interessante Teil —
+wer nur den eigenen Aufruf kennt, behauptet ein Gesicht, das so nicht steht.
 
-- Rückgabe: Maße, Format, Zähler und Bytezahl; das Bild wird zusätzlich als
-  **PNG** in den Arbeitsordner gelegt (`anzeige.png`), damit der Mensch im
-  Chat es öffnen kann.
-- **Kein Bild ins Modell**: die Anbieter bekommen Text, und 134 400 Byte
-  Pixel in eine Werkzeugantwort zu legen wäre Base64-Müll. Das PNG bereitet
-  den Weg für ein späteres Bild-fähiges Modell, ohne heute etwas zu
-  behaupten.
-- **Fehler werden benannt** (Regel 8a): fehlende Datei (Spiegel abgeschaltet
-  oder kein Panel), kaputter Kopf (fremde/alte Datei) und abgeschnittene
-  Pixel (Defekt, kein „halbes Bild") sind drei verschiedene Antworten.
-  Fehlt `PIL`, sagt es das — es schreibt nicht still nichts.
+Das Werkzeug liefert deshalb **den Zustand**, nicht „ein Bild":
 
-Tests: `tests/test_tools_anzeige.py` (6 ok, gültig/fehlend/kaputt/kurz/Katalog),
-Gegenprobe `tests/gegenprobe_tools_anzeige.py` **2/2 rot**.
+- **Ausdruck** `face.state.mood_name` — dieselbe Quelle, die das Panel speist
+- **Zustand** (`denkt`/`arbeitet`/`wartet`)
+- **Sperre**: läuft ein Ausdruck mit Dauer
+- **Idle-Filler** aktiv ja/nein (gehört dem Zufall, nicht dem Agenten)
+- **zuletzt selbst gesetzt** (`_agent_mood`)
+- **das Bild**: Maße, Format, Zähler — zusätzlich als PNG im Arbeitsordner,
+  damit der Mensch es öffnen kann. **Kein Bild ins Modell**: die Anbieter
+  bekommen Text; das PNG ist der Weg für ein späteres bildfähiges Modell.
 
+Woher das Bild kommt (die Veröffentlichung unter `/run/chimera/anzeige/bild`),
+ist ein Implementierungsdetail dieses Werkzeugs und steht **nicht** in seiner
+Beschreibung — der Agent muss von der Spiegldatei nichts wissen. Der Pfad ist
+fest, das Werkzeug nimmt **keine Argumente**: keine Ausnahme in `safe_path`,
+die Pfadprüfung bekommt kein Loch.
+
+Drei benannte Fehler statt stillem Erfolg (Regel 8a): keine Datei, kein
+gültiger Kopf, abgeschnittene Pixel; fehlendes `PIL` wird gesagt.
+
+Tests: `tests/test_tools_anzeige.py` **7 ok** (Zustand, gültiges Bild,
+fehlend, kaputter Kopf, abgeschnitten, Katalog), Gegenprobe
+`tests/gegenprobe_tools_anzeige.py` **3/3 rot** (fehlende Datei als Erfolg,
+unvollständig als gültig, Zustand verschwiegen).
 
 #### Die eigene Nachricht erscheint sofort (nicht erst aus dem Echo)
 

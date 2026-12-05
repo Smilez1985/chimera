@@ -1655,22 +1655,26 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **Beleg: Lauf 57 rot, 0 grün, 0 „MUSTER FEHLT".** `mojo.rs` selbst blieb
   unverändert (`git status` nur die Gegenprobe); Anker-Prüfer danach
   **2 Befunde** (nur noch `anbieter`, `deepseek`), Baseline nachgezogen.
-- **Der Agent kann jetzt sehen, was auf der Anzeige steht** (05.12.2026,
-  Auftrag smilez: *„Anzeige-lesen muss für das llm von chimera aus erreichbar
-  sein"*). Neues Werkzeug `anzeige_bild`: liest den Anzeigespiegel
-  `/run/chimera/anzeige/bild` (fester Pfad, **keine Argumente** — es kann nur
-  diese Datei lesen), nennt Maße, Format und Zähler und legt das Bild als
-  `anzeige.png` in den Arbeitsordner. Vorher nannte der Agent nur den
-  Mood-Namen: die Route `/api/anzeige/bild` gehört Web-Modulen (Recht
-  `anzeige-lesen`), und `safe_path` nagelt ihn auf `CHIMERA_HOME` fest.
+- **Der Agent sieht den Zustand seines Gesichts** (05.12.2026, Auftrag
+  smilez: *„er muss den Zustand des Gesichts sehen, ob in einem Spiegel oder
+  im Display ist egal … er muss von den Spiegeln nicht mal wissen"*). Neues
+  Werkzeug `gesicht`: nennt **Ausdruck** (`face.state.mood_name`), **Zustand**
+  (`denkt`/`arbeitet`/`wartet`), ob ein Ausdruck mit Dauer **sperrt**, ob ein
+  **Idle-Filler** läuft und welchen Ausdruck der Agent zuletzt selbst gesetzt
+  hat — dazu das gezeichnete Bild (Maße, Format, Zähler) als `anzeige.png`
+  im Arbeitsordner.
+  Vorher kannte der Agent nur seinen **Wunsch** (`set_face`); was wirklich
+  stand, konnte überlagert sein (Zustand, ablaufender Ausdruck, Filler) — er
+  hätte ein Gesicht behauptet, das so nicht steht. Die Route
+  `/api/anzeige/bild` war für ihn nicht nutzbar (`anzeige-lesen` ist ein
+  Modulrecht), und `safe_path` nagelt seine Dateien auf `CHIMERA_HOME` fest;
+  deshalb ein Werkzeug mit **festem Pfad und ohne Argumente** statt einer
+  Ausnahme in der Pfadprüfung.
   **Kein Bild ins Modell** — die Anbieter bekommen Text; das PNG ist für den
-  Menschen im Chat und für ein späteres Bild-fähiges Modell da.
-  Drei benannte Fehler statt stillem Erfolg (Regel 8a): fehlende Datei,
-  kaputter Kopf, abgeschnittene Pixel; fehlendes `PIL` wird gesagt, nicht
-  verschwiegen.
-  Belege: `tests/test_tools_anzeige.py` **6 ok**; Gegenprobe
-  `tests/gegenprobe_tools_anzeige.py` **2/2 rot** (fehlende Datei als Erfolg,
-  abgeschnittene Pixel als gültig).
+  Menschen und für ein späteres bildfähiges Modell.
+  Belege: `tests/test_tools_anzeige.py` **7 ok**; Gegenprobe
+  `tests/gegenprobe_tools_anzeige.py` **3/3 rot** (fehlende Datei als Erfolg,
+  unvollständig als gültig, Zustand verschwiegen); `test_agent` 215 ok.
 - **Ein Test der Speicherwacht kopierte `/run` und `/tmp` — und zwar in ein
   Ziel, das selbst in `/tmp` lag** (05.12.2026, gefunden durch einen hängenden
   `cargo test` über 15 Minuten). `tick()` hatte die Sicherungsquellen
