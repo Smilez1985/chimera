@@ -2,7 +2,7 @@
 #
 # Erzeugt aus tools/gegenproben_pruefen.py. Jede Zeile ist ein Anker, der im
 # heutigen Quelltext nicht mehr steht ODER mehrfach in derselben Datei steht
-# (DESIGN Regel 9a: die Ersetzung trifft sonst die erste Fundstelle, und der
+# (DESIGN, Regel "Ein Anker muss eindeutig sein": die Ersetzung trifft sonst die erste Fundstelle, und der
 # Test prueft womoeglich eine andere).
 #
 # Der Waechter (tests/test_gegenproben_anker.py) ist nur rot, wenn ein NEUER

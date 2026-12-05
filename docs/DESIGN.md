@@ -5236,7 +5236,7 @@ wird. Ist er das nicht, misst er nichts.
 Konkret für die Schleifen-Erkennung: eine echte Schleife simulieren und
 nachweisen, dass sie ohne Detektor durchläuft.
 
-### Architekturregel 9a — Ein Anker muss eindeutig sein
+### Regel „Ein Anker muss eindeutig sein"
 
 Eine Gegenprobe nennt eine Stelle im Quelltext und verfälscht sie. Steht
 dieses Muster **mehrfach** im Code, ersetzt das Skript die erste Fundstelle —
@@ -8371,7 +8371,6 @@ bei der Ablage, nicht im Agenten.
 - **8h** — Dateien sind die Wahrheit, die Datenbank ist ein Index
 - **8a** — Stiller Erfolg ist die gefährlichste Fehlerart
 - **9** — Kein Test, der eine Formel nachrechnet
-- **9a** — Ein Anker muss eindeutig sein
 - **10** — Ein Versionssprung bricht keine Installation
 - **10a** — Board, Betriebssystem und Bootmethode sind drei Achsen
 - **10b** — Erkennung stützt sich auf `compatible`, nicht auf den Klartextnamen
