@@ -332,6 +332,763 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   benannter Fehler zurückgegeben, mit dem Hinweis, die neue Adresse in der
   Suchquelle einzutragen. (DESIGN, Regel „Die Tore am Gateway", Stufe 5.)
 
+- **Der Neustart-Knopf redet mit den Sockets, die es schon gibt** (smilez,
+  29.11.2026: *„Die Dienste haben doch jeweils selbst eigene Sockets, reicht
+  der nicht für einen Neustart? Bitte schau erst was schon da ist, bevor du
+  neu baust"* — berechtigt, ich hatte es nicht getan). Gemessen: alle vier
+  Sockets sind `0660` und gehören Dienstnutzer + Gruppe; **alle vier Dienste
+  haben `Restart=on-failure` mit `RestartPreventExitStatus=2`**. Damit
+  braucht der Knopf **kein neues Recht**: der Dienst nimmt
+  `{"op":"neustart"}` auf **seinem eigenen** Socket an, antwortet und beendet
+  sich mit **Code 3** — systemd zieht ihn wieder hoch. Das ist die
+  schwächste Operation, die es dort gibt: wer am Ausführer-Socket sitzt,
+  durfte schon Befehle ausführen.
+  Betroffen: `chimera-sohelper` **und** `chimera-runner` (dasselbe Binary mit
+  `--rolle run`), der Python-Dienst über `sitzung.sock`; das Gateway startet
+  sich selbst wie bisher (Code 3, seit 25.11.). Die Web-Route
+  `/api/status/neustart` schickt den Auftrag an den passenden Socket, der
+  Knopf steht im Reiter „Status" an jeder Dienstzeile mit Rückfrage.
+  Beleg: `cargo test chimera-sohelper` **23 ok** (drei neue: `neustart` in
+  beiden Rollen, Marker in der Antwort, Code ≠ 0 und ≠ 2), `cargo test
+  chimera-tor` 595 ok.
+- **Tailscale-Authkey eintragen und verbinden — aus einer Maske, nicht aus dem
+  Chat** (smilez, 29.11.2026: *„die Maske kann es doch direkt an den Halter von
+  Passwörtern und Tokens durchreichen"*). Der Authkey geht über eine neue
+  Maske im Reiter „Netz" in die Geheim-Ablage
+  (`config/geheim/tailscale/authkey`, 0600) — derselbe Weg wie SSH-Passwort und
+  GitHub-Token. `verbinden` ruft `tailscale up` und übergibt den Schlüssel über
+  **`TS_AUTHKEY`**, nicht als Argument (`ps` würde ihn sonst zeigen). Die
+  Oberfläche erfährt nur, *ob* einer hinterlegt ist; Löschen ist ein eigener
+  Knopf. `--login-server` für eigenes Headscale ist ein optionales Feld (eine
+  Adresse ist kein Geheimnis) und wird auf `http(s)://` geprüft, **bevor**
+  irgendetwas gestartet wird.
+  Das geht ohne neue Rechte: das Gateway ist seit 13.11. `operator` von
+  `tailscaled` (am 29.11. gemessen: `"OperatorUser": "chimera-tor"`, Socket
+  0666), `tailscale up`/`down` lief also schon.
+  Beleg: `cargo test chimera-tor` **595 ok**, vier neue Fälle — ablegen/lesen/
+  löschen mit Modusprüfung 0600, vier unbrauchbare Werte abgelehnt, „ohne Key
+  sagt es was fehlt", und Login-Server ohne Schema abgelehnt *vor* dem
+  Prozessstart.
+- **Der GitHub-Token lässt sich sperren, und ein Vollzugriff-Token braucht
+  kein festes Repository** (smilez, 29.11.2026). Sperren heißt: der Token
+  bleibt liegen und wird **nicht benutzt** — `git` bekommt ihn dann gar nicht
+  erst über `GIT_ASKPASS`, `push` und `klon` nennen den Grund. Umkehrbar und
+  idempotent; Löschen bleibt der getrennte Weg. Dazu darf das Ziel jetzt
+  **pro Aufruf** mitkommen (`push` mit `repo`), geprüft mit derselben
+  Formprüfung wie beim Speichern — damit taugt ein Token für alle
+  Repositories, ohne dass eines fest eingetragen ist. Ohne Ziel und ohne
+  gespeichertes Repository bleibt es beim alten Fehlertext; geraten wird
+  nichts.
+  Beleg: `cargo test chimera-tor` **588 ok**, darunter drei neue Fälle —
+  `sperren_laesst_den_token_liegen` (sperren, zweimal sperren, freigeben,
+  Token danach unverändert da), `gesperrter_token_wird_nicht_benutzt`
+  (push und klon sagen „gesperrt", nach dem Freigeben nicht mehr) und
+  `ziel_darf_pro_aufruf_kommen` (`-x/y` und `ohne-schraegstrich` werden
+  abgelehnt, bevor eine Adresse gebaut wird).
+- **Modul 28 setzt `psi=1` in die Kernel-Kommandozeile** (29.11.2026).
+  `speicherlage.rs` misst den Speicherdruck über `/proc/pressure/memory`; die
+  Datei gibt es nur mit `psi=1` beim Start. Auf dem Pi stand der Parameter von
+  Hand in `/boot/firmware/cmdline.txt` (mit Sicherung daneben) — ein frisch
+  aufgesetztes Gerät hatte ihn nicht und fiel still auf MemAvailable zurück.
+  Der Schritt hängt das Wort **nur an** (bestehender Text bleibt Zeichen für
+  Zeichen vorne), sichert vorher mit Zeitstempel ins Manifest, setzt genau
+  eine Zeile voraus, liest nach dem Schreiben nach und ist idempotent („steht
+  schon" → nichts tun, keine zweite Sicherung). Der Rückbau
+  (`uninstaller/steps/28-remove-psi.sh`) nimmt **nur das Wort** heraus —
+  andere Parameter des Nutzers bleiben stehen. Kein Neustart durch den
+  Installer: PSI ist eine Startoption.
+  Beleg: `installer/tests/test-psi.sh` 39 ok, darunter eine
+  **Fehlereinspeisung** (Schreibvorgang schreibt „kaputt" → der Nachweis muss
+  rc 1 melden; ohne ihn wäre das ein stiller Erfolg);
+  `counter-check-psi.sh` 6/6 rot (Sicherung entfernt, Idempotenz weg,
+  mehrzeilige Datei angefasst, Teilstring statt Wort, Wort vorne angehängt,
+  Nachweis abgeschaltet). Portabilität: reines ASCII, keine Bashismen.
+- **Dateiwerkzeuge sehen das ganze Zuhause** — Rückfall vom selben Tag
+  behoben: weil die Werkzeuge im Dienst liefen, aber als Wurzel nur den
+  Arbeitsordner hatten, war `data/gedaechtnis` unerreichbar. Gelesen wird
+  jetzt im Zuhause, **geschrieben nur in `arbeit`, `gedaechtnis` und
+  `skills`**; Sitzungsablage, Einstellungen und `config` bleiben tabu.
+  Beleg: `cat …/gedaechtnis/GRUNDLAGEN.md` als Dienstnutzer → lesbar;
+  Schreibversuch nach `config/` → „liegt ausserhalb der schreibbaren Baeume".
+- **Warnungen erreichen jetzt auch die Statuszeile** (Befund 28.11.2026:
+  `statusline.QUELLEN` kannte `hitze`, aber **kein** Codepfad rief es;
+  `speicher` fehlte dort ganz — die LED warnte, die Zeile schwieg). Neue
+  Quelle `speicher` (Rang 950, eigener roter Stil), und `hitze_takt` sowie
+  `speicher_takt` legen ihre Warnung beim **Übergang** auf die Zeile und
+  nehmen sie beim Ende zurück. Die Laufzeit (300 s) ist ein Netz: fällt die
+  Rücknahme aus, verfällt die Zeile von selbst, statt für immer zu stehen.
+  Der Katalog der Zeile steht jetzt ebenfalls in Zehnern (1000 … 100) —
+  dieselbe Regel wie bei der LED, damit zwischen Nachbarn Platz bleibt.
+  Beleg: `tests/test_statuszeile_warnung.py` 16 ok,
+  `tests/gegenprobe_statuszeile_warnung.py` 3/3 rot (Quelle weg, Rückweg weg,
+  Laufzeit weg); alle `tests/test_*.py` grün.
+- **Warnton und LED rot bei knappem Speicher** (DESIGN: „Warnton, LED rot").
+  Beim **Übergang** in den Zustand `speicher` — nicht bei jeder Messung —
+  legt der Dienst die LED auf rot/pulsierend (neue Quelle `speicher`, Rang 95)
+  und spielt drei kurze Töne über `aplay`. Beides darf scheitern, ohne die
+  Warnung zu verlieren.
+  Beleg: `tests/test_speicher_alarm.py` 10 ok (rote LED mit 20 s Laufzeit,
+  drei Töne, genau EINE Meldung; ohne `aplay` bleibt die LED stehen).
+- **`/tmp` ist auf 128 MiB gedeckelt — hart** (Entscheidung smilez 27.11.2026:
+  *„Deckel auf 128 MB"*, nach der Messung bewusst die harte Variante). Auf dem
+  Pi war `/tmp` eine tmpfs mit **8,2 GiB** Obergrenze auf **462 MiB** RAM: ein
+  einzelner Fehlgriff füllte RAM und Auslagerung, und der OOM-Killer traf
+  irgendwen statt den Verursacher. Neues Modul 26 (`installer/lib/tmp.sh`,
+  `installer/steps/26-tmp.sh`) ändert **nur die fstab-Zeile** (alle anderen
+  Optionen bleiben), merkt die alte Zeile im Manifest, hängt `/tmp` sofort neu
+  ein (`mount -o remount`) und **liest in `/proc/mounts` nach**, statt dem
+  Rückgabewert von `mount` zu glauben. Ist `/tmp` keine tmpfs, wird nichts
+  angefasst. Gegenstück: `uninstaller/steps/26-remove-tmp.sh`.
+  **Messung, die die Entscheidung trägt** (Pi, 27.11.): eine tmpfs mit
+  `size=128M` nimmt genau 134 217 728 Byte auf, danach ENOSPC — `size=`
+  begrenzt die Dateigröße, **nicht** die Lage der Seiten. „Was drüber geht,
+  geht in den Swap" ist mit tmpfs nicht zu haben; das ist der Grund, warum der
+  Deckel hart ist und warum das hier steht.
+  Beleg am Pi: `findmnt /tmp` → `size=131072k`, fstab → `size=128M`, Dienste
+  aktiv, Installer „14 Modul(e), ohne Fehler" (`install-20261127-014128.log`).
+  Tests: `installer/tests/test-tmp.sh` 40 ok, `counter-check-tmp.sh` 5/5 rot.
+- **Speicherwacht: messen, sofort sichern, fragen — nicht eingreifen** (smilez
+  26.11.2026: *„logs und tempfs sollen aber sofort, vor User Antwort gesichert
+  werden, da es kein invasiver Eingriff ist"* / *„invasive Eingriffe nur auf
+  Rückfrage und Freigabe durch HITL"*). `speicherwacht.rs` misst den größten
+  RSS-Verbraucher (`/proc/<pid>/statm` + `comm`, Ausnahmen PID 1, `chimera*`,
+  `systemd*`, `kworker*`), sichert `/run` und `/tmp` ohne Rückfrage
+  (Tiefe ≤ 6, ≤ 8 MB je Datei, Sockets ignoriert) und baut nur einen
+  **Vorschlag** (`prozess_pausieren`, Ziel `name pid`) — ausgeführt wird nichts.
+  Mojo nennt bei knappem Speicher den Verbraucher samt Vorschlag im Befund
+  (`speicher.knapp`), dazu die Befunde `kernel.oom`, `kernel.panik` und
+  `temperatur` (70 Warn / 80 Fehler); **nicht messbar ist nie „ok"**.
+  Beleg am Pi: `Sicherung: 385 Dateien, 9043375 Bytes`,
+  `temperatur: [ok] CPU: 41.9 Grad`, `kernel: [..] Kernel-Protokoll nicht lesbar`.
+- **Die LED buchstabiert Zustandsnamen in Morse** (smilez 26.11.2026: *„der Code
+  soll den Namen des Fehlers, zB oom oder Kernel Error, in morse auf der Led
+  ausgeben … nicht hard Codes"*). `morse_name()` übersetzt den Namen
+  buchstabenweise (`oom` → `--- --- --`), `muster("morse:kernel_panik")` ist die
+  Naht für jede Quelle; `_` trennt **Wörter** (7 Einheiten), nicht Buchstaben.
+  Quellen `oom`, `kernel_panik`, `halt_and_catch_fire` zeigen ihren Namen;
+  `op "led"` kann Quelle und Muster von außen setzen und **nur lesen**
+  (Tastgrade der drei SoftPWM-Kanäle).
+  Beleg am Pi: `kernel_panik` gemessen als `…11111111111111 000 111 000…` —
+  Strich (14 Bilder), Pause, Punkt (3), Pause; Verhältnis 3:1.
+  Tests: `test_led` 64 ok, `test_led_morse` 40 ok, `gegenprobe_led` 11/11 rot.
+- **LED-Muster als Daten, mit Morse und SOS** (smilez 26.11.2026: *„led.py
+  muss alle Farben kennen die diese Led anzeigen kann! und alle denkbaren
+  Muster. auch sos und das Morsealphabet"*). Neues Modul
+  `display/led_muster.py`: Muster sind Listen aus `(an_ms, aus_ms)`, Morse
+  wird aus einer Tafel (A–Z, 0–9) erzeugt — `sos` **ist** `morse("SOS")`,
+  kein eigener Rhythmus. Unbekannte Zeichen und Muster werden **benannt**
+  abgelehnt, nie verschluckt oder ersetzt; `farben_pruefen()` sagt, ob die
+  Hardware die Farbe kann (einfarbige LED: nur an/aus).
+  Beleg: `tests/test_led_muster.py` 27 ok, `tests/gegenprobe_led_muster.py`
+  3/3 rot.
+- **Denkgesicht `THINKING` mit zwei gegenläufigen Zahnrädern** (smilez
+  25.11.2026: *„es fehlt ein thinking mood mit drehenden zanrädern … 2
+  gegenläufige über Kopf, in Denkblase möglich?"*). Neuer Ausdruck, neuer
+  Zubehörtyp `denkblase` (Wolke aus überlappenden Kreisen mit Schweif zum
+  Kopf) und `zahnrad_winkel(frame, richtung)` — der Winkel hängt am
+  **Bildzähler**, nicht an der Uhr, das zweite Rad läuft gegenläufig
+  (`richtung = −1.35`). `denkt` wählt `THINKING` zuerst, `CURIOUS` bleibt
+  Rückfall. Beleg: `tests/test_denkblase.py` 12 ok,
+  `tests/gegenprobe_denkblase.py` 2/2 rot (stehende Räder, `denkt` ohne
+  THINKING).
+- **`SPEICHER`: eigener harter Zustand für knappen Arbeitsspeicher** (smilez
+  25.11.2026: *„wir brauchen einen für RAM voll / oom Warner"*). Ausdruck mit
+  hängenden Lidern, Schweiß, orange; `app.speicher_stufe(mb, war)` entscheidet
+  mit Hysterese (Warnung unter 60 MB verfügbar, Ruhe ab 90 MB), der Dienst
+  meldet den Zustand im 30-s-Takt an Gesicht, Statuszeile und LED. Nicht
+  messbar ist **kein** Alarm. Beleg: `tests/test_speicherwacht.py` 14 ok,
+  `tests/gegenprobe_speicherwacht.py` 3/3 rot.
+- **Status-Tab zeigt Arbeitsspeicher und RAM-Disk getrennt** (smilez
+  25.11.2026: *„echt RAM Verbrauch und ram durch ramdisk belegt … getrennt
+  darstellen"*). „Arbeitsspeicher (Prozesse)" rechnet `MemTotal −
+  MemAvailable − Shmem`, die neue Zeile „RAM-Disk (tmpfs)" zeigt `Shmem`.
+  Fehlt das Feld, gibt es **keine** Zeile — eine 0 wäre eine Behauptung.
+  Beleg: zwei neue Rust-Tests (Aufteilung 412/100 MiB, „ohne Shmem eine
+  Zeile"), Status-Tests 23 ok.
+- **Kanalhinweis und Gesichtsausdruck sind eigene Systemmeldungen** (smilez,
+  16.11.2026: *„Kanal im prompt aber nicht als prompt Text, sondern als
+  system Meldung, Gesicht nur opt-in der Antwort ausgeben, als Systemmeldung
+  behandeln"*). Bisher klebte beides am Nutzertext
+  (`f"{channel.hint()}\n\n{text}"` bzw. `prompt + "\n\n[Gesicht: …]"`):
+  das Fenster musste den Prompt wieder zerlegen, und das Modell sah den
+  Ausdruck als Teil der Frage. Jetzt hängt `Loop._run` an: `user`(Frage) →
+  `system`(Kanal) → `system`(Gesicht). Die Ablage schreibt sie als
+  `{"art": "system", "rolle": "system", "inhalt": …, "quelle":
+  "kanal|gesicht"}` und gibt sie beim Abspielen als `role: system` zurück;
+  der Marker `_quelle` wird vor dem Ablegen aus dem Verlauf entfernt (er
+  wäre für die Anbieter-API ein fremdes Feld). Das Fenster zeigt sie über
+  den vorhandenen Haken „Systemtext" (`blaseSichtbar()` in `chat.js`).
+  **Anthropic:** `_system_nach_oben` hebt sie in den Top-Level-`system`-Text
+  — `messages` darf dort nur `user`/`assistant` führen (sonst HTTP 400).
+  **Verdichten:** Eine Systemmeldung ist kein Rundenbeginn, der Schnitt
+  bleibt an der Runde. Am Pi gegen DeepSeek vorher gemessen: Systemnachrichten
+  werden vor **und** nach der Nutzernachricht angenommen. Tests:
+  `tests/test_systemmeldungen.py` 20 ok, JS `chat_eingabe.mjs` 26 ok,
+  `tests/gegenprobe_systemmeldungen.py` 9/9 rot.
+- **Selbstauskunft als Werkzeug `selbst`** (Befund smilez 16.11.: *„die
+  vorschläge des modells die schon gebaut waren, könnte es aber nicht sehen,
+  sonst hätte es sie nicht vorgeschlagen … bitte die ursache prüfen und
+  beheben“*): Der Systemprompt sagte dem Modell nur, dass es ein Gerät mit
+  einem Gesicht ist — über den eigenen Stand erfuhr es nichts, also schlug es
+  vier längst gebaute Funktionen als Verbesserung vor. Neu liefert `selbst`
+  Fassung und Gerät, die Werkzeugliste der Toolbox, die Zahl der
+  Gesichtsausdrücke, den Freigabemodus je Werkzeug (vom Gateway), die offenen
+  Türen, die neuesten Einträge aus `CHANGELOG.md` („Schon gebaut") und die
+  offenen Titel aus `docs/ROADMAP.md` („Offen", Gesamtzahl gegen Auszug).
+  Gelesen wird aus dem laufenden System, **nicht** aus einer gepflegten
+  Datei — eine `system.md` würde genau so veralten wie die zwei
+  ROADMAP-Leichen, die am selben Tag auffielen. Im Prompt stehen drei Sätze
+  (Ort, Inhalt, „ein Vorschlag für Gebautes ist ein Fehler"); ein Absatz
+  dort wäre nach 5q in jeder Runde Cache und Tokens. Was nicht messbar ist,
+  wird als „nicht messbar" benannt. `tests/test_selbstbild.py` 25 ok,
+  `tests/gegenprobe_selbstbild.py` 6/6 rot.
+- **Systemtext im Chat ein-/ausblendbar** (Befund smilez 16.11.: *„in der
+  chatbubble wieder die system Nachrichten … die sollten ein-/ausblendbar
+  sein“*): Der Dienst stellt jedem Auftrag den Kanalhinweis voran und hängt
+  den Gesichtsausdruck an — beides steht so im Verlauf. Jetzt trennt
+  `zerlegen()` die `[…]`-Blöcke vom eigenen Text; sie sind **standardmäßig
+  aus** und lassen sich über „Systemtext“ in der Kopfzeile zeigen (Merker je
+  Gerät). Reine Funktion, an der echten Datei geprüft (7 Fälle).
+- **„Helligkeit jetzt“ — vorübergehend, nur für die aktuelle Zone**
+  (smilez 15.11.: *„ein davon abgekoppelter Helligkeitsschalter der nur die
+  aktuelle Tageszeit Zone regelt, evtl sogar nur temporär bis zum nächsten
+  Tag/Nacht Wechsel und dann wieder die im Tag/Nacht Modus eingestellte
+  Dimmstufe nimmt“*): neuer Wert `helligkeit_jetzt` samt `_bis` und `_zone`
+  in derselben Ablage. `get_display()` ersetzt damit **nur** den Wert der
+  Zone, in der er gesetzt wurde, und nur bis zum nächsten Wechsel — danach
+  gilt wieder die Dimmstufe aus dem Avatar-Reiter. Die Zone rechnet
+  `einstellungen.zone()` mit der Regel des Renderers (`_is_night`); 0 ist ein
+  gültiger Wert, deshalb löscht `"zurueck"` die Überlagerung. Kein zweiter
+  Faden, kein zweiter Timer: der Renderer fragt `get_display()` wie bisher.
+- **Eingabe im Chat ist ziehbar und wächst mit** (Auftrag smilez: *„den
+  prompt Bereich manipulierbar, dynamisch nach oben vergrösserbar machen"*):
+  Griff über dem Formular (Ziehen nach oben macht die Eingabe höher), Text
+  wächst mit bis 60 % der Fensterhöhe, nie unter die gezogene Höhe; die Höhe
+  wird je Gerät im Browser gemerkt. Reine Rechnungen `eingabeHoehe` und
+  `griffHoehe` in `chat.js`.
+- **Modul „Avatar" mit Frisur, Haarfarbe und Kontrast** (15.11.2026, Auftrag
+  smilez: *„Feld ‚Anzeige' in ‚Avatar' umbenennen … die Auswahl der Haare
+  (von noisy übernehmen was geht) … manuelle Vorschau"*): Die Kennung bleibt
+  `anzeige` (Manifest, Recht, Pfad, Spiegeldatei) — nur die Beschriftung im
+  Menü und auf der Seite heißt jetzt **Avatar**. Daneben, rechts vom Gesicht,
+  liegen die Einstellungen: Frisur (neun Werte, aus den
+  `draw_hair_*-Methoden` des Renderers, die aus dem Noisy-Port schon da
+  waren), Haarfarbe (Farbwähler) und Kontrast für helle Räume.
+  **Ein Schreiber:** der Dienst, `einstellungen/avatar.json` in seinem
+  Benutzerbereich (`os.replace`, 0644, Vorgaben bei kaputter Datei **mit
+  Hinweis**). Das Gateway reicht nur durch — neue Ops `avatar_lesen`,
+  `avatar_setzen` über den Sitzungs-Socket, neue Routen
+  `GET/POST /api/anzeige/einstellung` mit dem neuen Recht
+  `anzeige-schreiben`. Kein Neustart nötig: der Renderer liest die Werte über
+  `state.rt` beim nächsten Bild.
+  **Kostüm-Regel:** Jeder mitgelieferte Ausdruck setzt `hair.color` — die alte
+  Bedingung „Ausdruck hat keine eigene Farbe" lief deshalb immer ins Leere und
+  der Farbwähler wäre ein Bedienelement ohne Wirkung gewesen. Jetzt gilt: Wer
+  im Ausdruck eine eigene **Frisur** nennt, stellt damit den ganzen Haarschnitt
+  (`CLASSIC` trägt eine weiße Perücke); sonst gilt die Einstellung.
+  **Der Renderer liest nachsichtig** (`_rt_wert`): `rt` ist nicht mehr Noisys
+  volle `RuntimeConfig`, und ein fehlendes `get_speed()` darf bei zwei Bildern
+  je Sekunde nicht zum Ausfall werden.
+- **Vorschau eines Ausdrucks aus dem Browser** (15.11.2026): `POST
+  /api/anzeige/vorschau {name}` und `GET /api/anzeige/ausdruecke`. Die Dauer
+  entscheidet eine reine Funktion (`render/einstellungen.py`): ein Ausdruck
+  **mit** `dauer_s` läuft **einmal ganz** (die `BONG`-Regel vom 15.11.),
+  ein Dauerzustand **30 s**, dann zurück. Der Ablauf ist der des Renderers
+  (`mood_bis`) — kein zweiter Timer. Die Seite sagt vor dem Klick, was
+  passieren wird.
+- **Tab-Symbol und Anmeldemaske im Rahmen** (15.11.2026, zwei Meldungen von
+  smilez): Der Tab hat jetzt ein Symbol als `data:image/svg+xml` (keine
+  zusätzliche Route, kein 404). Und die Anmeldung liegt nicht mehr **im**
+  Modulbereich: `zeigeModul` leert nur noch `#buehne`, Anmeldung und
+  Einrichtung sind Geschwister davon. Ein 401 aus irgendeinem Aufruf baut die
+  Module ab (ihr `disconnectedCallback` hält die Abfragen an) und zeigt die
+  Maske mit dem Grund „Sitzung abgelaufen"; ein 409 führt zur Einrichtung
+  statt zu einem Fenster, in dem nichts mehr geht.
+- **Vorschau ohne Gerät** (15.11.2026): `tools/vorschau.py` zeichnet einen
+  Ausdruck in Panelgröße als PNG — mit demselben `NoisyRenderer`, der auch
+  auf dem Pi zeichnet (`NullPanel` statt Whisplay), also kein zweiter
+  Zeichenweg. `--mood ROCK` nimmt einen Namen aus der Bibliothek
+  (Groß/klein egal), `--datei eigener-ausdruck.json` prüft einen eigenen
+  Ausdruck (`validate`) und zeigt ihn, `--liste` nennt alle Namen,
+  `--bilder N` ergibt einen Streifen für die Bewegung. `--seed` macht ihn
+  wiederholbar; `--breite/--hoehe` folgen der Panelregel (240×280 ist die
+  Whisplay-Vorgabe, nicht die Wahrheit). Unbekannter Name, kaputtes JSON
+  oder eine ungültige Datei enden mit **benanntem Grund** und ohne Datei.
+  Das Werkzeug steht in `docs/CLI.md`.
+  **Der Fund, den es gleich gefunden hat:** `draw_free_shapes` — der
+  Zeichner für die vom Modell erfundenen Formen (`mood/draw.py`, Regel 1a) —
+  war seit dem Einbau **nie aufgerufen** worden. Die Formen wurden geprüft,
+  in den Mood gelegt und dann nicht gezeichnet: „gültig" hieß nicht
+  „sichtbar". Jetzt zeichnet `render()` sie in vier Ebenen
+  (`behind`/`body`/`face`/`front`), an den Stellen, die `LAYERS` nennt.
+  Das ist der erste Fall, in dem die Vorschau ohne Gerät einen Fehler
+  gefunden hat, bevor ihn jemand auf dem Pi gesehen hätte.
+- **Anzeigespiegel** (15.11.2026, Auftrag smilez: *„das Gesicht … im
+  Chatfenster oben rechts spiegeln"*): neue Regel „Anzeigespiegel" im DESIGN
+  mit eigenem Entwurf, dazu die Umsetzung in drei Schichten.
+  *Schreibseite:* `display/spiegel.py` veröffentlicht den Puffer, den das
+  Panel ohnehin gerechnet hat (`Panel.bild_bytes`, neu für Whisplay,
+  NullPanel und NachholPanel), nach `/run/chimera/anzeige/bild` — 32 Byte
+  Kopf (Kennung, Fassung, Format, Breite, Höhe, Zähler) plus RGB565, also
+  **134 400 Byte** je Bild bei 240×280 (zwei Byte je Punkt, nicht drei).
+  Geschrieben wird nach `bild.neu` und atomar umbenannt: ein Leser sieht nie
+  ein halbes Bild. Ein **gleiches** Bild wird nicht erneut veröffentlicht —
+  der Zähler bleibt stehen. Fehler werden **einmal** genannt, nicht im
+  Bildtakt. Abschaltbar über `CHIMERA_SPIEGEL=0`.
+  *Gateway:* neues Modul `anzeige` mit dem Recht `anzeige-lesen` und
+  `GET /api/anzeige/bild?seit=<Zähler>` — unverändert heißt `204` ohne ein
+  Byte; sonst die Datei Byte für Byte. Fehlt das Bild, antwortet die Route
+  `503` mit benanntem Grund, nicht mit einem schwarzen Rechteck (Regel 8a).
+  **Kein WebSocket:** `tiny_http` kann keine, eine Fremdbibliothek verstößt
+  gegen Regel 14, und der Chat fragt seit jeher ab (`/api/chat/strom?seit=`).
+  *Oberfläche:* Element `<chimera-anzeige>` (Modul `anzeige`) wandelt RGB565
+  im Browser nach RGBA und liegt **fest** über dem Verlauf (Vorgabe smilez:
+  *„das Gesicht muss immer da liegen bleiben, wo es abgelegt wird … der Text
+  muss darum herum scrollen"*) — oben rechts startend, per Zeiger auf beiden
+  Achsen verschiebbar, Lage im Browser gemerkt. Blasen, die es überdecken,
+  bekommen auf seiner Seite einen Rand in seiner Breite und brechen um
+  (Rechnung je Anzeigebild, `ChimeraChat.weichtAus`); ein `float` flösse mit
+  dem Text mit, `position: fixed` ließe den Text darunter durch. Der Chat schaltet es
+  über einen Haken im Kopf ein und aus (Merker im Browser, Ansichts- und
+  keine Geräteeinstellung); das Skript des Moduls wird bei Bedarf
+  nachgeladen. Der Abruf läuft **nur im aktiven Reiter**: `disconnectedCallback`
+  hält ihn an, zusätzlich pausiert er bei `document.hidden`.
+  *Nebenbei:* `#liste` im Chat ist jetzt Blockfluss statt Flex, das Gesicht
+  liegt in einer eigenen Bühne darüber — in einem Flex-Container kann keine
+  Blase schmaler werden, ohne die anderen zu verschieben. Der Dienst bekommt ein
+  eigenes `RuntimeDirectory=chimera/anzeige` (sonst gehörte `/run/chimera`
+  `root:root` und der Spiegel wäre still aus).
+- **Obere Infoleiste und ehrliche Kennwerte** (15.11.2026, Auftrag smilez):
+  neue Regel „Anzeigefelder" mit zwei Leisten — `seite="oben"` in
+  `display/feld.py`, `StatusLine` zeichnet beide (oben an Zeile 0, unten am
+  Rand) und die Höhe eines Bandes darf das Feld begründen (`hoehe_fuer`).
+  Neues Feld `display/felder/oben.py`: **Temperatur mit Ampelfarbe**
+  (grün < 50 °C, gelb ab 50, rot ab 65, Grenzen als reine Funktion
+  `farbe_fuer`) und die zwei **Sprachsymbole** (Mikrofon, Lautsprecher) —
+  durchgestrichen, solange aus. Der Modellname unten ist **zentriert,
+  bricht um und bekommt dann die doppelte Höhe**; ein Name ohne Leerzeichen
+  wird hart geteilt statt gekürzt (vorher lief er links über den Rand).
+- **`audio_schalter.py`** (15.11.2026, smilez: *„wir schalten einfach hart
+  per Software Mic und audio ab wenn unbenutzt und an wenn benutzt"*): am
+  Whisplay-HAT gibt es **keinen** Mute-Schalter (gemessen: nur `mic` und
+  `speaker`, beide nur Lautstärke) — „aus" heißt 0 %, „an" der gemerkte Wert
+  (`mit_lautsprecher` für den Erinnerungston, `alles_aus` beim Dienststart).
+  Gibt es einen echten Mute-Schalter (`pswitch`/`cswitch`), wird der benutzt
+  — er ist schneller und lässt die Lautstärke stehen; sonst fällt der
+  Schalter auf Lautstärke 0 % zurück. **„Set and forget"** (smilez,
+  15.11.2026): Die Lautstärke wird einmal eingestellt und liegt in
+  `config/audio.json`; geschaltet wird danach nur noch an/aus, damit nach
+  einem Neustart nicht auf einen Vorgabewert gesprungen wird.
+  Fehler werden gesagt (`letzter_fehler`), nicht verschluckt.
+  **Keine Kanalwahl in Software**: Das linke Mikro klirrt, aber das ist seit
+  11.10.2026 gemessen (`displays/mikro.py`, Modul 46) — auf dem Gerät liegt
+  dafür `chimera_mikro` mit nur dem guten Kanal. Aufnahme öffnet dieses Gerät
+  (`AUFNAHME_GERAET`), statt eine zweite Wahrheit zu pflegen.
+- **Selbsttätige Aktionen (Ambiente)** (15.11.2026, Auftrag smilez: *„ab und
+  zu Bing rauchen oder Joint rauchen, morgens Kaffee trinken"*): neues Modul
+  `agent/ambiente.py` — Fenster nach Tageszeit (06–10 Kaffee/Gähnen/Strecken,
+  10–18 ROCK/MUSIC/CHILL, 18–23 BONG/JOINT/CHILL, 23–06 Ruhe), Mindestabstand
+  20 min, 90 min Sperre je Ausdruck, Auslösung mit 35 % je fälligem Takt.
+  Gewählt wird nur, wenn **nichts läuft** (`Session.busy`, `Face.laeuft`) und
+  nur, was die Bibliothek wirklich hat. Eingehängt in die bestehende 30-s-
+  Schleife von `__main__.dienst` — kein zweiter Faden. Unterschied zu Noisys
+  Vorbild (`noisy_orchestrator.py:712-772`) ist im DESIGN begründet: dort
+  kein Abstand, keine Sperre, keine Rücksicht auf laufende Ausdrücke.
+- **`Face.laeuft`** (15.11.2026): sagt von außen, ob ein endlicher Ausdruck
+  gerade Zustände sperrt — die Bedingung, an der Ambiente und ehrlicher
+  Zustand hängen.
+- **Verbrauch: eigene Zählung und Abrechnung nebeneinander** (15.11.2026,
+  Auftrag smilez „ohne Grafana"): neues Modul `verbrauch.rs` —
+  `op: verbrauch_notieren` (der Dienst meldet je Umlauf Tokens, Tag kommt
+  aus seiner Ortszeit) und `op: verbrauch_lesen`, Ablage
+  `state/verbrauch/JJJJ-MM-TT.json` (je Tag und Modell, 0640, atomar).
+  Python reicht den `verbrauch`-Block jeder Antwort jetzt durch
+  (`Reply.verbrauch` → `Result.verbrauch` → `Turn.verbrauch`), statt ihn
+  wegzuwerfen. Die Abrechnungsseite kommt aus dem **Kontostand-Verlauf**
+  (`state/quota/<id>-verlauf.json`, Ringpuffer 500 Stände), weil DeepSeek
+  keinen Usage-Endpunkt hat; `quota::veraenderung` rechnet die Abnahme je
+  Währung. `/api/verbrauch` und ein Reiter „Verbrauch" im Modul „Konten"
+  zeigen beides nebeneinander — Tabelle plus CSS-Balken, keine Bibliothek.
+  Am Pi belegt: 1 Aufruf, 12 613 Eingabe / 2 Ausgabe, 12 416 Cache-Treffer.
+- **Kurse höchstens zweimal am Tag** (15.11.2026): `KURS_FRISCHE_S` = 12 h;
+  ein erzwungener Abruf (Knopf „Neu holen") hält zusätzlich
+  `KURS_MINDESTABSTAND_S` = 10 min ein — die Kursquelle ist fremd.
+- **Guthaben erscheint in Euro, Kurse stehen oben** (15.11.2026, Auftrag
+  smilez): `quota::kurse` holt die EZB-Referenzkurse über
+  `api.frankfurter.dev` (USD/CNY gegen EUR, kein Schlüssel), legt sie in
+  `state/quota/kurse.json` (0600, 12 h frisch) und rechnet an **einer**
+  Stelle um (`quota::mit_euro`): je Pool `euro`, `euro_aufgeladen`,
+  `euro_geschenkt`, je Anbieter `summe_euro` — aber nur, wenn **alle** Pools
+  einen Kurs haben; sonst gibt es keine Summe statt einer zu kleinen.
+  `konten.js` zeigt den Originalbetrag mit dem Euro-Wert in Klammern, die
+  Kurszeile über den Karten mit Datum der Quelle, und „Gesamt" je Anbieter
+  (DeepSeek: USD + CNY, weil beide dasselbe Konto zahlen). Das Werkzeug
+  `guthaben` sagt dieselben Euro-Werte an (Komma, wie gesprochen). Am Pi
+  belegt: Kurse vom 13.11. (USD 0,904814 · CNY 0,135615), DeepSeek CN¥43,33
+  ≈ 5,88 € und 6,98 USD ≈ 6,32 € → gesamt 12,20 €. Tests: cargo 490 (+5 in
+  `quota`), `test_agent` 180.
+- **Telegram im Web einrichten** (14.11.2026, Auftrag smilez): neues Modul
+  „Telegram" (`web/module/telegram/`, Symbol ✈️, hinter „Fernzugriff") und
+  die Gateway-Ops `stand`, `token`, `absender`, `erlaubt`, `loeschen`.
+  `rust/crates/tor/src/telegram_einstellung.rs` legt Token und Positivliste
+  in `config/geheim/telegram/einstellung.json` ab (**0600**, Besitzer
+  `chimera-tor`, für den Agenten unlesbar). Der Nutzer tippt **nur** den
+  Token: Die Server-Adresse ist fest, Bot-Name und Kennung kommen aus
+  `getMe`, die Absender aus `getUpdates` zum Ankreuzen. Der Token wird
+  **erst geprüft, dann gespeichert** (kein toter Eintrag), erscheint in
+  keiner Antwort und wird in Fehlermeldungen geschwärzt. `telegram::konfig`
+  liest zuerst die Ablage, dann die `.env` (Altinstallationen laufen
+  weiter); eine kaputte Ablage ist ein Fehler, kein stiller Rückfall.
+  Wirksam beim nächsten Start des Gateways — die Oberfläche sagt es.
+  Tests: 8 neue in `telegram_einstellung` + 4 in `web::tests` (cargo 479);
+  `rust/gegenprobe-telegram.sh` jetzt **20 Mutationen, alle rot**
+  (u. a. toter Token wird abgelegt, `stand` verrät den Token, 0600 wird 0644,
+  kaputte Ablage gilt als leer, Formprüfung entfällt).
+- **Verdichten mit Verweis statt Zusammenfassung durch ein Modell** (Regel 8d,
+  14.11.): `src/chimera/agent/verdichten.py` baut das verdichtete Fenster
+  **mechanisch** — kein Modellaufruf, damit 0 Tokens und nichts erfunden.
+  Ins Fenster kommen die Fundstellen („Zeilen a–b in `verlauf.jsonl`"), die
+  **offenen Punkte** und **Entscheidungen wörtlich** (nie beschnitten) und die
+  **letzten 3 Runden wörtlich**. Der Schnitt liegt **immer auf einem
+  Rundenbeginn** — ein Werkzeugergebnis („Ergebnis von …") beginnt keine
+  Runde, sonst zerriss eine Werkzeugrunde (Papier `analyse/OPENMINIS-MUSTER.md`
+  §2.3, Punkt 7). Eine frühere Verdichtung im Kopf behält ihre **Verweise**
+  (Abschnitt „Frühere Verdichtung"), sonst führt keine Spur mehr zu den ganz
+  alten Zeilen. Neu: `Verlauf.zeilenbereich()` /
+  `Ablage.nachrichten_zeilen(…, abstand=)` liefern die Zeilenspanne aus der
+  Ablage; `Ablage.lesen_zeilen()` liest nur den gewünschten Bereich. Werkzeug
+  **`nachlesen`** (höchstens 60 Zeilen je Aufruf, 600 Zeichen je Zeile) holt
+  den Wortlaut zurück. `Agent._compact()` fragt kein Modell mehr.
+  Tests: `tests/test_verdichten.py` 46 ok; Gegenprobe
+  `tests/gegenprobe_verdichten.py` mit 14 Verfälschungen, **alle rot**.
+  Drei davon haben den Test zuerst überführt: „Punkt A wörtlich" war grün,
+  weil der Abschnittsanfang den Wortlaut ohnehin nennt; die Grenze von
+  `nachlesen` wurde gegen ihre eigene Konstante geprüft; und der
+  Rundenschnitt war an der Hilfsfunktion statt am Ergebnis gemessen.
+- **Dritter Freigabe-Modus `offen_nach_vorschlag` und Vorschläge des Agenten**
+  (Regel „Freigabe je Werkzeug auf Zeit", 14.11.): `positivliste` und `offen`
+  bleiben, dazu ein Modus, in dem offen nur gilt, was der Nutzer **angenommen**
+  hat. Der Agent bekommt genau eine Operation (`freigabe_vorschlag`, Werkzeug
+  `freigabe_vorschlag` in `agent/tools.py`), die ausschließlich in die neue
+  Liste `vorschlaege` schreibt (mit `herkunft: agent`, `seit`, `notiz`) —
+  `pruefen` liest sie nie. Die Annahme über `freigabe_setzen` (`annehmen`/
+  `verwerfen`, ein Ziel statt eines Schalters) trägt das Ziel in `positiv` ein;
+  ein abgelehnter Vorschlag kommt **nicht** auf die Negativliste. Vorschläge
+  gibt es nur im dritten Modus (`modus_keine_vorschlaege` sonst), höchstens 20
+  je Werkzeug, und ein Teilauftrag wirft sie nicht weg. Negativliste gewinnt
+  auch gegen eine Annahme — dann fällt der Vorschlag weg (er soll nicht
+  liegen bleiben und später wirken). Web-Modul: dritter Knopf, Zustandstext
+  „offen nach Vorschlag (n angenommen)" (nicht „offen"), Vorschlagsliste mit
+  Annehmen/Verwerfen. Rust 467 Tests (12 neue in `freigaben`, 1 Werkzeug-Test),
+  `gegenprobe-freigaben.sh` 16 Mutationen, alle rot; JS-Anzeigetest 32 ok,
+  JS-Gegenprobe 9 ok.
+- **Wahl auch in der CLI** (`chimera --anbieter`, `--modell`, `--denken`):
+  Die drei Optionen schreiben in dieselbe `wahl.json` wie Web und Telegram —
+  eine Wahl gilt der Sitzung, nicht einem Lauf — und jede Frage der
+  Terminal-Tür schickt sie mit (`chimera.chat_wahl`: `lesen`, `setzen`,
+  `auftrag`; Regeln prüft weiter das Gateway, kein zweiter Satz in Python).
+  `None` heisst „nicht angegeben" und lässt das Feld stehen, `''` **löscht**
+  es; ein abgelehnter Wert endet mit 2, statt still ohne Wahl weiterzulaufen.
+  Die Telegram-Tür im Dienst (`bot/telegram.py`) schickt die Wahl ebenfalls
+  mit — sie galt bisher nur dort, wo das Gateway die Tür führt. Tests:
+  `tests/test_chat_wahl.py` (30), Gegenprobe 8/8 rot, `docs/CLI.md` ergänzt.
+- **Das Gateway holt den Hostschluessel selbst** (`ssh_schluessel_lesen`,
+  13.11., Entscheidung smilez): statt die Zeile aus `ssh-keyscan` einzutippen,
+  startet das Gateway das Programm als **Kindprozess mit fester `argv`**
+  (`-T 5 -p <port> -t ssh-ed25519,ecdsa-sha2-nistp256,ssh-rsa <adresse>`,
+  keine Shell) und bricht nach 15 s hart ab — kein eigener SSH-Code, KEX und
+  Signatur macht die geprueftes OpenSSH-Implementierung. Der Abruf
+  **schreibt nichts**: er liefert Typ, Blob, gerechneten Fingerabdruck und
+  einen Befund (`neu` / `unveraendert` / `geaendert`); in die Tabelle kommt
+  der Schluessel erst durch `setzen`, also durch den Nutzer. Ein **geaenderter**
+  Schluessel wird mit beiden Fingerabdruecken gemeldet und nicht uebernommen;
+  eine Antwort fuer ein anderes Ziel (`[adresse]:port` bei Port != 22) bricht
+  mit Grund ab; je Abruf eine Zeile in `state/log/ssh.log`, auch beim Erfolg.
+  Im Modul „Fernzugriff" ein Knopf **Hostschluessel holen** mit Bestaetigung
+  (bei „geaendert" rot: „Trotzdem uebernehmen"), die Zeile von Hand bleibt als
+  Rueckweg. Op im Verteiler, Route `/api/ssh/schluessel`. Tests: cargo 394
+  (7 neue: feste argv, Deutung mit Kommentaren, ed25519-Vorliebe, fremdes
+  Ziel, leer ist ein Befund, drei Vergleichsfaelle, nichts geschrieben) und
+  ein Web-Test fuer die Route; `rust/gegenprobe-ssh.sh` auf **27 Mutationen**
+  erweitert (4 neue, alle rot).
+  **Am Gerät belegt** (`chimera-pi`, Stand `da78746`): `ssh-keyscan` ist da
+  (`openssh-client 1:10.0p1`), der Abruf eines echten Hosts (die eigene
+  `localhost`) lieferte Typ, Blob und gerechneten Fingerabdruck, nach dem
+  Bestätigen meldete derselbe Abruf „unveraendert“. Fuer den dritten Fall
+  stand in der Tabelle bewusst der ECDSA-Schluessel: der Abruf meldete
+  **„geaendert“** mit beiden Fingerabdruecken und die Datei blieb
+  unberuehrt (md5 vorher = nachher). Protokoll: zwei Zeilen in
+  `state/log/ssh.log`, eine je Abruf.
+- **Der Ton erinnert an offene Freigaben** (13.11., Entscheidung smilez;
+  dritte Stufe von „kein Ablauf mehr“): `src/chimera/freigabe_erinnerung.py`
+  fragt über `op: freigabe_lesen` nach offenen Freigaben und spielt alle
+  `erinnern_alle` Sekunden (mindestens 60, **Vorgabe 0 = aus**) einen kurzen
+  Ton —
+  **wiederholt, bis die Freigabe geschlossen ist**, auch wenn niemand da ist.
+  Erster Ton erst **nach** dem Abstand (wer gerade freigegeben hat, soll nicht
+  im selben Moment einen Ton bekommen); nach einer Pause klingelt es einmal,
+  nicht nachgeholt. Ein Ton für alle fälligen Werkzeuge, nicht je Werkzeug
+  einer. Kein `numpy` (Regel 5g): die Welle entsteht in `array`, gespielt
+  wird mit `aplay -q -D <gerät> <datei>` und fester `argv`; ein Fehler wird
+  gemeldet, nicht geworfen. Eingehängt in die bestehende Dienstschleife
+  (`__main__.dienst`, 30-s-Takt) statt in einen zweiten Faden.
+  `tests/test_freigabe_erinnerung.py` (38 Punkte, u. a. der Dienst ruft
+  `erinnere` wirklich im Takt — „gebaut ist erst, wenn verdrahtet ist“),
+  Gegenprobe `tests/gegenprobe_freigabe_erinnerung.py` (6 Mutationen).
+- **Tailnet-Zustand auf der Statusseite — gelesen, nicht gesteuert** (13.11.):
+  `rust/crates/tor/src/tailscale.rs` liest die **LocalAPI** von `tailscaled`
+  (`/var/run/tailscale/tailscaled.sock`, `GET /localapi/v0/status`) und macht
+  daraus eine Zeile in der Gruppe „Netz“: Zustand, eigener Name, erste eigene
+  Adresse, „x/y Peers online“. Ausschließlich `GET` — die LocalAPI kann auch
+  ändern, das Gateway nicht. **Opt-in:** fehlt der Socket, steht dort
+  „nicht eingerichtet (tailscaled läuft hier nicht)“ und nichts bricht; der
+  Pfad ist über `CHIMERA_TAILSCALE_SOCKET` überschreibbar. Dazu die Op
+  `tailscale` am Gateway (dieselben Felder als JSON) und die DESIGN-Regel
+  „Tailscale — gelesen, nicht gesteuert“. Vier Tests, darunter ein
+  `Transfer-Encoding: chunked`-Fall (die LocalAPI liefert so) und der
+  Opt-out-Fall; durchgespielt gegen eine LocalAPI-Attrappe im Sandkasten
+  (`eingerichtet: true`, 2 von 3 Peers online).
+- **Rechte je Host an `sshd(8)` nachgeprüft** (12.11.): **Vorgabe `zaun` =
+  `restrict`** — ein Wort in derselben `authorized_keys`-Zeile, kostet auf dem
+  Ziel nichts und schaltet PTY, Weiterleitungen und `~/.ssh/rc` ab;
+  `force` = `restrict,command="<zaun>"` ist die freiwillig engste Stufe und
+  die einzige, die eine Datei auf dem Ziel verlangt; `voll` = keine Optionen
+  (das Verhalten von `ssh-copy-id`).
+  **`rbash` heißt jetzt `zaun` und wird abgelehnt**: eine eingeschränkte
+  Shell lässt sich über Editoren, `less` oder `BASH_ENV` aushebeln — sie sieht
+  nach Zaun aus und ist keiner. `restrict` schaltet laut Doku alle
+  Beschränkungen ein (auch künftige), statt sie einzeln aufzuzählen.
+- **Die Wahl ist überall schaltbar — GUI und Kommandozeile** (DESIGN 5h):
+  Neues eingebautes Web-Modul `wahl` (`web/module/wahl/`, Rechte
+  `wahl-lesen`/`wahl-schreiben`) zeigt Teilstücke, Modellkette und
+  Suchquellen und schaltet den Strom über `POST /api/wahl/strom`. Die
+  Kommandozeile bekommt `chimera-tor --wahl [PFAD]` und
+  `chimera-tor --wahl-stream an/aus [PFAD]`. **Eine Stelle für „ein Feld
+  setzen":** `daten::wahl_feld_setzen` prüft Feldnamen (`stream`, sonst
+  `feld_unbekannt`) und Typ (`true`/`false`, sonst `wert_ungueltig`), liest
+  die Datei und erhält alle anderen Felder; `wahl.rs` ist die dünne Hülle für
+  Telegram und Web, damit keine Tür ihre eigene Fassung von „lesen, ändern,
+  schreiben" hat. Eine kaputte `wahl.json` wird gemeldet (`wahl_kaputt`,
+  HTTP 409) und **nicht** überschrieben. Tests: 5 in `wahl` (Statustest,
+  Erhalt der Kette, fremdes Feld, falscher Typ, kaputte Datei) und 5 in
+  `web::tests` (Anzeigen, Speichern, Typ, Recht/Methode, Konflikt).
+  Gegenprobe `rust/gegenprobe-wahl.sh`: 4 Verfälschungen, alle rot; die erste
+  Fassung der Gegenprobe war wertlos (Filter `wahl::` traf die Web-Tests
+  nicht) — das fiel beim Fahren auf, nicht beim Lesen.
+  Am Gateway geprüft (`--dienst --socket` mit eigenen Pfaden):
+  `--wahl` → `stream:false`, `--wahl-stream an` → Datei `stream: true`,
+  Kette unberührt, `--wahl-stream vielleicht` → rc 2.
+- **Die Kette lässt sich sortieren und kürzen** (12.11., DESIGN 5h): Im
+  Modul `wahl` hat jeder Eintrag ▲/▼/✕; gesendet wird immer die **ganze**
+  Liste an `POST /api/wahl/reihenfolge` — keine Teilzustände, keine zweite
+  Prüfung. `daten::feld_wert_pruefen` ist aus `wahl_feld_setzen`
+  herausgezogen und prüft je Feld: `stream` muss `true`/`false` sein,
+  `reihenfolge` eine Liste gültiger Verweise `<anbieter-id>/<modell>`, ohne
+  Doppelte, höchstens 64 Einträge; jeder Verstoß nennt den Eintrag
+  (`wert_ungueltig`) und schreibt nichts. Die Web-Tür meldet eine kaputte
+  Datei weiterhin als 409, eine abgelehnte Eingabe als 400. Tests: 2 in
+  `wahl` (sortieren/kürzen, Schrott und Doppelte), 2 in `web::tests`
+  (Oberfläche sortiert, kein Schrott in der Datei); Gegenprobe
+  `rust/gegenprobe-wahl.sh` jetzt mit **7** Verfälschungen, alle rot
+  (Verweis, Doppelte, rohe Liste kamen dazu).
+- **Websuche, erste Stufe** (DESIGN Regel 5r): `op: web_suche` im Gateway
+  (`suche.rs`) und das Werkzeug `web_suche` im Agenten. Quellen in
+  `wahl.json` unter `suche.quellen`, in Reihenfolge: `searxng:<adresse>`
+  (eigene Instanz, `format=json`; ein 403 nennt `search.formats` als Grund)
+  und `ollama` (`https://ollama.com/api/web_search`, `OLLAMA_API_KEY` aus
+  der Umgebung des Gateways). Fällt eine Quelle aus, wird die nächste
+  versucht; ohne Quelle kommt `keine_quelle` mit Beispiel, nie ein stiller
+  Ausfall. Treffer: 5 (bis 10), 400 Zeichen Auszug, 8.000 gesamt, nichts
+  auf Platte. Der Agent hat weiter kein Netz — er fragt über den Socket.
+  Tests: 8 in `suche` (Quellen lesen, Kürzen, 403-Text, Ausfall der ersten
+  Quelle, fehlender Schlüssel) und 6 in `test_agent` (Gateway wird gefragt,
+  Antwort wird lesbar, „keine Quelle" wird genannt).
+- **Suchquelle `ddg` (DuckDuckGo lite), kostenlos und ohne Schlüssel**
+  (`suche.rs`): die Ziele stehen prozent-kodiert im `uddg=`-Parameter des
+  Weiterleitungs-Links, Auszüge in `class='result-snippet'`. Bewusst
+  **Opt-in** (5r): kein Vertrag, die Seite kann brechen. Liefert sie keine
+  Treffer, ist das ein benannter Fehler statt eines leeren Erfolgs.
+  2 Tests mit einem echten Seitenausschnitt (Ziele, Entitäten, Kürzung,
+  Bot-Seite ohne Treffer) und einer für `%XX`/`+`.
+  **Am chimera-pi belegt (`dc9b8c2`):** `suche.quellen: ["ddg"]` in
+  `wahl.json`, dann `op: web_suche` → drei deutsche Treffer (Wikipedia,
+  Hostinger, Centron), und ein Auftrag an den Agenten („Suche im Netz …")
+  kam mit zwei Treffern samt URL zurück — der Weg Agent → Gateway → Netz
+  ist damit durchgängig belegt, ohne dass der Dienst selbst ins Netz geht.
+- **Werkzeugschemas gehen nur an Modelle, die sie können** (DESIGN, Regel
+  „Aufrufe, nicht Text“): Steht im Katalog `tools: false`, schickt das Gateway
+  keine `tools` mit und sagt das in der Antwort
+  (`werkzeuge_abgeschaltet`). `tools: null` (nicht gemessen) gilt nicht als
+  „nein“ — da gehen sie raus wie bisher. Test: beide Fälle samt
+  Anfragekörper.
+- **`stream` ist umschaltbar** (DESIGN, Regel „Aufrufe, nicht Text“): Das
+  Gateway liest `stream` aus `wahl.json` (Vorgabe **aus**) und setzt den Wert
+  ausdrücklich — Ollama hat sonst `true`. Ist er an, werden die NDJSON-
+  Teilstücke zusammengesetzt (`ollama::strom_sammeln`: Text anhängen,
+  Werkzeugaufrufe je `index` zusammenführen, Argumente aus Objekt **oder**
+  Text, Fehlerzeile wird nicht als Antwort verkauft), und das Ergebnis geht
+  durch dieselbe Auswertung wie eine Antwort ohne Strom. In Telegram schaltet
+  `/stream an` bzw. `/stream aus`; `/stream` allein zeigt den Zustand.
+  Tests: 2 in `ollama` (Strom mit Aufruf über zwei Zeilen, Fehlerzeile),
+  1 in `dienst` (Schalter wirkt, Teilstücke kommen als ein Text an),
+  1 in `telegram` (Befehl mit und ohne Wert).
+- **Die Reihenfolge aus `wahl.json` gilt vor der Serverreihenfolge**
+  (`daten::bevorzugt`, `ollama::modell_waehlen`): Was der Nutzer vorn hat,
+  wird genommen — aber nur, wenn der Server das Modell noch meldet und die
+  Messung ihm nicht die Werkzeuge abspricht. Ohne Datei bleibt es bei der
+  Reihenfolge des Servers.
+- **Das Modell kommt aus der Serverliste** (`rust/crates/tor/src/ollama.rs`,
+  `dienst.rs`): `ollama::modell_waehlen` ist der eine Ort für die Regel —
+  ein genanntes Modell gilt; sonst das **erste in der Reihenfolge des
+  Servers**, das der Katalog mit `tools: true` gemessen hat; sonst
+  `kein_modell` mit Klartext-Grund („kein Modell", „keines kann
+  Werkzeuge", „nicht gemessen"), und es wird nichts geschickt. `op: modelle`
+  nennt dieselbe Wahl als `wahl` (und `wahl_grund`), damit der Dienst sie
+  nicht nachbaut — er nimmt sie fürs Kontextfenster (5a). Ist für **kein**
+  Modell etwas gemessen, misst das Gateway einmal selbst (12 s) und
+  entscheidet neu; sonst bliebe ein Anbieter, den die Netzsuche nicht
+  auffrischt (`auto: false`), dauerhaft ohne Antwort. Tests: 4 in
+  `ollama`, 3 in `dienst` (u. a. „ohne taugliches Modell wird nichts
+  geschickt" — der Testserver bekommt nur die Modellliste) und 5 in
+  `tests/test_gateway_provider.py`. **Am chimera-pi belegt (11.11.):**
+  `op: modelle` meldet `wahl: qwen3.6:27b` (erster Eintrag der Serverliste mit
+  `tools`), und ein `op: chat` **ohne** Modellangabe antwortet mit genau
+  diesem Modell — kalt 120,7 s, Text „bereit".
+- **`tools/gateway-binary.sh`:** legt ein gebautes Binary ab und schreibt
+  Prüfsumme und Stand dazu; prüft vorher, dass es läuft und die `VERSION`
+  der Quelle nennt (`--ohne-probe` für fremde Architekturen, mit Warnung).
+- **ACP-Transportschicht** (`rust/crates/acp/src/transport.rs`): Der Kern
+  kennt nur einen `Strom` aus JSON-Zeilen; `Stdio` hängt ihn an stdin/stdout
+  (der Fall, den eine IDE erwartet), weitere Transporte (Unix-Socket,
+  HTTP/WebSocket) setzen dasselbe Merkmal um. `bedienen()` läuft bis zum
+  Verbindungsende; eine kaputte Zeile beendet die Sitzung **nicht** — der
+  Client bekommt `-32700` und die nächste Anfrage wird beantwortet. Meldungen
+  eines Zuges gehen vor dessen Antwort raus, sonst sähe der Client die
+  Aktualisierung erst nach dem Ende. Fünf Tests mit In-Memory-Strömen
+  (drei Anfragen → drei Antworten plus Meldung, kaputte Zeile, leere Eingabe,
+  Meldung ohne `id`, eine Ausgabezeile je Nachricht).
+- **ACP-Kern** (`rust/crates/acp`, `chimera-acp`): JSON-RPC 2.0 mit
+  Zeilenrahmen und der Mindestumfang aus der Regel „ACP“ — `initialize`
+  (Protokollversion 1, nur Fähigkeiten, die es gibt), `session/new`,
+  `session/prompt` mit `stopReason`, `session/update` als Meldung,
+  `session/cancel` als Meldung ohne Antwort. Unbekannte Methoden, kaputte
+  Zeilen und fehlende Parameter werden zu Fehlerantworten mit dem Code, den
+  JSON-RPC 2.0 dafür vorsieht (`id: null`, wenn die Anfrage selbst unlesbar
+  war) — ein Client mit Tippfehler kann weiterreden. Der Zeilenrahmen kommt
+  aus `gemein::zeile`, der Kern ist synchron und ohne Laufzeit; was ein Zug
+  inhaltlich tut, hängt am Trait `Agent`. 17 Tests, dazu vier Grenzfälle
+  (Meldung ohne `id`, `id: null` als echte Anfrage, Bildblock wird
+  abgelehnt statt geschluckt, mehrere Textblöcke bleiben getrennt).
+- **Mojo:** Neuer Bereich `netz` — TCP-Probe auf öffentliche Adressen; fehlt das Netz, startet Mojo das WLAN neu (`nmcli`/`wpa_cli`/`wpa_supplicant`/`ifup`). Gezielt abfragbar mit `--mojo --bereich netz`.
+- **Prioritäts-Verwalter** (`chimera.arbiter`): löst auf, wer das
+  Ausgabegerät bespielen darf. Quellen mit fester Basis-Priorität, ein
+  Platz je Quelle, Auflösung in drei Stufen (Priorität → jüngster
+  Zeitstempel → feste Quellenreihenfolge). Kurze Laufzeit plus
+  Erneuerungsbedingung statt langer Laufzeit, damit kein Eintrag
+  hängenbleibt, den jemand zu löschen vergisst.
+- **Dokumentation:** `docs/research/ACP.md` klärt die drei Protokolle mit dem Kürzel ACP und liest den Agent Client Protocol samt Android Studio Rabbit 2; `docs/research/ACP-MCP.md` vergleicht ihn mit MCP; die Regel „ACP“ legt Chimera als Agent hinter einer eigenen Tür fest. Die Regel „MQTT“ legt einen Broker in Rust fest, der gespeicherte Moods auf dem Display auslöst; PaKaChi-SM ist das Vorbild.
+- **Ton:** Overlays werden zur Laufzeit geladen (`python3 -m chimera.displays
+  ton whisplay`); die Bootkonfiguration bleibt neutral, damit dieselbe
+  Karte auch in GamePi13 und E-Paper-Geräten startet.
+- **Boot:** `chimera-hardware.service` erkennt bei jedem Start die Anzeige,
+  lädt den Ton und übergibt beides an den Dienst — nach einem Kartentausch
+  startet das Gerät ohne Installerlauf richtig (`chimera-install --hardware`).
+- **GitHub Actions** (`.github/workflows/tests.yml`): Python-Tests auf 3.11
+  und 3.13, Installer-Tests unter **dash und BusyBox** (beide unterscheiden
+  sich von bash, aber nicht gleich), Syntaxprüfung aller Skripte, dazu ein
+  Trockenlauf gegen ein erfundenes Wurzelverzeichnis — der prüft, dass der
+  Installer im Trockenlauf wirklich nichts anfasst, auch keine Sicherung.
+- **Modul 20 (`20-pakete.sh`) läuft vor allem anderen.** Es prüft und holt,
+  was die späteren Module brauchen — und prüft danach, ob das Werkzeug
+  wirklich *aufrufbar* ist, nicht nur ob apt Erfolg meldet. Anlass: Der
+  erste echte Lauf scheiterte mitten in der Arbeit an fehlendem `make`.
+- **Bestandsverzeichnis (`lib/bestand.sh`, `/var/lib/chimera/bestand.tsv`).**
+  Jede Änderung am System wird mit Modul, Art und Pfad festgehalten —
+  Grundlage für eine spätere Deinstallation. Entscheidend ist die
+  Unterscheidung `neu` gegen `vorher_da`: `apt-get install` meldet Erfolg
+  auch für bereits installierte Pakete, und was es vor Chimera gab, darf
+  eine Deinstallation nicht entfernen.
+- **Modul 30 (`30-headers.sh`) holt die Kernel-Headers** — eigenes Modul,
+  weil das richtige Paket an Board *und* Kernelfassung hängt. Geprüft wird
+  das Bauverzeichnis, nicht der Paketstatus: Ein Paket kann installiert
+  sein und trotzdem zur falschen Kernelfassung gehören.
+- **Netzzugriffe überleben Unterbrechungen (`lib/netz.sh`).** Ein Ausfall
+  ist eine Pause, kein Ende: Downloads setzen fort (`curl -C -`), zwischen
+  den Versuchen wird auf das Netz gewartet, und **jeder** Abbruch wird
+  gemeldet. Ein stiller Wiederholungsversuch sieht von außen aus wie ein
+  Hänger. Erreichbarkeit wird über TCP geprüft, nicht über ICMP; fehlt das
+  Werkzeug dafür, heißt das „nicht prüfbar", nicht „nicht erreichbar".
+- **Der Zusammenbau** (`chimera.app`, `python3 -m chimera`). Den gab es
+  vorher nicht — der Agent wurde nirgends instanziiert. Setzt nichts
+  voraus: ohne Anbieter, ohne Panel, ohne Skills läuft es und sagt, was
+  fehlt.
+- **LED-Taktfrequenz je Anzeige einstellbar** (`display.json` →
+  `led_frequenz_hz`, Vorgabe 100 Hz, Whisplay 60 Hz). Drei Kanäle takten
+  damit billiger: am Pi 9,6 % → **8,1 %** eines Kerns im Leerlauf. Am Gerät
+  geprüft, dass 60 Hz nicht flimmern.
+- **Tastenentprellung über den Pegel:** Die Taste prellt am Gerät bis 136 ms;
+  Flankenketten wurden als mehrere Klicks gezählt (ein Druck ergab „dreifach").
+  Jetzt weckt die Flanke nur den Faden, der auf 80 ms Ruhe wartet und dann den
+  echten Pegel liest — gemeldet wird der Übergang, nicht die Flanke. Am Gerät
+  belegt: fünf Gesten, je eine Protokollzeile.
+- **Fünf Tastengesten** (`display/gesten.py`): kurz (<0,7 s), lang (0,7–2 s),
+  halten (ab 2,0 s, während gehalten), `halten_ende` als Gegenstück (für
+  Push-to-Talk), doppelt und dreifach im Klickfenster (0,8 s). Reine
+  Zustandsmaschine nach Regel 7d; `GestenTakt` wartet auf die Frist und weckt
+  sie. Der Druck quittiert sofort per LED, die erkannte Geste geht ins
+  Protokoll. Test `test_gesten.py` 29 ok, Gegenprobe 8 ok.
+- **Blinzeln hängt an der Uhr, nicht an der Bildzahl:** Abstand 3,0–8,7 s,
+  Dauer 0,20–0,47 s (vorher 45–130 bzw. 3–7 Bilder, was nur bei 15 Bildern/s
+  stimmte). Die Ruhe-Schleife schläft genau bis zum Blinzelbeginn, statt mit
+  festem Vorlauf zu laufen — ein Vorlauf von 0,6 s kostete je Blinzeln fast
+  eine Sekunde voller Rate (14,6 % statt 10,8 %).
+- **Anzeige: Komponenten-Pipeline, Blink-Engine, Nachlauf-Effekte und
+  Software-Dimming** kamen mit dem Renderer aus Noisy und laufen auf Zuständen
+  statt auf einem Orchestrator; Muster sind reine Funktionen der Zeit
+  (Regel 7d).
+- **Ausdruck: Herkunft, Anlage- und Nutzungszeit** stehen an jedem
+  Bibliothekseintrag; Einträge, die nur für einen Anlass gebaut wurden, werden
+  nach dem Gebrauch wieder aufgeräumt.
+- **uv für die Python-Abhängigkeiten in Modul 50** (`installer/lib/python.sh`).
+  Vorgabe smilez (2.11./5.11.): uv löst Abhängigkeiten als Ganzes auf und ist
+  auf dem Pi schneller als pip. Bauform:
+  - uv liegt in einem **eigenen Werkzeug-venv** `<CHIMERA_OPT>/tools/uv` und
+    wird **nur angelegt, wenn es fehlt**; installiert wird es mit pip (der
+    die Prüfsummen der PyPI prüft).
+  - `pydep_holen()` nimmt uv `pip install --python <venv>`; vorgeladene
+    Wheels gehen als `--find-links` mit — **nur wenn das Verzeichnis
+    existiert** (ein fehlendes bricht uv ab, gemessen).
+  - **Harte Zeitgrenze** `CHIMERA_UV_FRIST` (Vorgabe 600 s) über `timeout`;
+    fehlt `timeout`, läuft der Aufruf ohne Grenze.
+  - **Rückfall auf pip** bei jedem uv-Fehlschlag — derselbe Abruf, dieselbe
+    Warte-Schleife. Schalter `CHIMERA_UV=aus`.
+  - Das Ergebnis zählt weiterhin: `pydep_ensure` misst nach dem Abruf, der
+    Exitcode von uv oder pip entscheidet nichts.
+  Tests `installer/tests/test-uv.sh` 20 ok (Werkzeug-venv, zweiter Aufruf
+  richtet nichts mehr ein, venv nicht anlegbar → pip, uv scheitert → pip,
+  uv **und** pip scheitern → Befund, Zeitgrenze greift in 1 s, `--find-links`
+  nur bei vorhandenem Verzeichnis). Gegenproben: Zeitgrenze ausgebaut → 2 rot,
+  Rückfall ausgebaut → 3 rot. `test-python-env.sh` 53 ok, `test-portability.sh`
+  10 ok. **Am Pi gemessen (5.11., je eigener Cache, kalt, dieselben Pakete
+  Pillow 13.0.0 + numpy 2.5.4): pip 41 s, uv 10 s.** uv liegt dort als
+  0.13.7 (aarch64) unter `/opt/chimera/tools/uv`; der Lauf war grün, LED ok.
+  Dabei fiel ein echter Fehler auf: Zuerst stand die Bereitstellung nur im
+  Abrufzweig — auf einem Gerät, dessen Abhängigkeiten schon erfüllt sind,
+  wurde uv also **nie** angelegt (Lauf grün, kein uv). Jetzt wird es auch im
+  fertigen Fall bereitgestellt.
+- **Die CI fährt nur noch die betroffenen Tests** (30.11.2026, Auftrag
+  smilez: *„ein ci test system das die Tests nur einmal laufen lassen muss und
+  später nur die nutzt wo sich was geändert"*). `tools/testauswahl.py` leitet
+  die Zuordnung Test → Abhängigkeit aus dem Code ab: Importe (mit dem
+  Importgraph der Module, damit eine Änderung an `tools.py` den Test mitzieht,
+  der `loop` importiert), Pfadangaben als Zeichenkette **und** als Kette
+  (`HIER / "js" / "x.mjs"`, auch an einer Variablen), Shell-Ziele
+  (`$HERE/lib/…`) und Nachbarimporte (`import test_x`). Eine Ebene tiefer:
+  ein JS-Rahmen nennt die echte `.mjs`, eine Gegenprobe ihre Testdatei.
+  Was sich nicht zuordnen lässt, läuft immer — 4 von 195.
+  Beleg: `tests/test_testauswahl.py` 10 ok; `gegenprobe_testauswahl.py`
+  **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
+  Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
 - **Der Anker-Prüfer sieht jetzt die ganze Wahrheit** (04.12.2026, Fortsetzung
   des Eintrags unter „Hinzugefügt"). Der erste Wurf las nur `mutiere`-Aufrufe
@@ -356,7 +1113,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   dabei „MUSTER FEHLT: sidecar-nicht-ersetzt" und zählte das als grün.
   Belege: `tools/gegenproben_pruefen.py` 346 Anker / 0 neue Befunde;
   Gegenprobe des Wächters 4/4; `test_gegenproben_anker` grün.
-- **Die Anker der Gegenproben werden jetzt geprüft — automatisch**- **Das Zuruf-Werkzeug `ruhezeit` setzt jetzt auch Sperre und Standzeit**
+- **Das Zuruf-Werkzeug `ruhezeit` setzt jetzt auch Sperre und Standzeit**
   (04.12.2026). Bisher nur die Ruhezeit vor der Idle-Animation; `filler_sperre`
   und `filler_sekunden` waren nur über den Reiter erreichbar. Jetzt ein Weg für
   alle vier Werte (`von`/`bis`, `sperre`, `sekunden`; ohne Angabe nennt es
@@ -407,6 +1164,405 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   „nicht erreichbar" aufzutauchen. Beleg: `url_tests` (2), Gegenprobe
   gemessen (Prüfung entfernt → rot).
 
+- **Tailnet sagt jetzt, was gemeint ist.** „Stopped · chimera-pi" las sich,
+  als sei das *Gerät* gestoppt; gemeint ist das Tailnet, der Name ist nur der
+  Knoten. Jetzt „Tailnet aus (Knoten chimera-pi)" bzw. „Tailnet an — Knoten
+  …". Die Peer-Zahl erscheint **nur, solange das Tailnet läuft** (im
+  ausgeschalteten Zustand meldet tailscaled die zuletzt gesehenen Peers), und
+  nach dem Schalten wird bis zu 3 s gewartet, bis tailscaled den neuen
+  Zustand meldet — statt eine halbe Sekunde den alten zu zeigen.
+- **Der Zufall stellt nicht mehr das Gesicht — Systemzustände haben Vorrang**
+  (smilez 25.11.2026: *„heute überschreibt der random Wechsel die system
+  stati … system überschreibt filler"*). Am Gerät gemessen: ein endloser
+  Zufallsausdruck (`ROCK`) wurde zum **Idle-Gesicht** (`wartet` → `ROCK`
+  statt `IDLE`), ein endlicher (`JOINT`, 13 s) **schluckte** sogar einen
+  hereinkommenden Zustand (`denkt` blieb `JOINT`). Neu: `Face.set_filler()`
+  setzt kein Agentengesicht und sperrt nichts, `show_state()` bricht einen
+  laufenden Filler ab, nach Ablauf steht wieder `IDLE`.
+- **Filler sind Handlungen statt Grundstimmung** (smilez 25.11.2026: *„bei
+  idle muss idle mood sein, bis auf nach einer random Ruhezeit … Kaffee,
+  Joint oder Bong … alles andere seltener, nie morgens oder abends"*).
+  Kandidaten nur noch `COFFEE`, `JOINT`, `BONG`; Fenster 05–11 / 11–18 /
+  18–24 / 00–05, tagsüber Musik mit kleinem Gewicht, die drei als Gast.
+  `CHANCE` entfällt: nach der Ruhezeit läuft **genau ein** Filler, einmal
+  ganz (feste Länge, sonst `FILLER_SEKUNDEN = 20 s`), nie zweimal derselbe.
+- **Der Kanalhinweis steht nicht mehr im Prompt** — `session.ask` gibt ihn
+  getrennt mit (`kanal=`), `Channel.hint()` bleibt unverändert. Alte Verläufe
+  mit `[Kanal: …]` im Text bleiben lesbar: `zerlegen()` blendet sie weiterhin
+  aus, umgebaut wird nichts (Regel 8d).
+- **Ambiente würfelt wieder, statt abzuspulen** (15.11.2026, smilez: *„jetzt
+  steht da seit Stunden das face chill und die Wechsellogik scheint nicht zu
+  greifen"*): Bei drei Namen im Fenster, 20 min Abstand und 90 min Sperre
+  blieb je Takt genau **ein** Kandidat übrig — das Protokoll am Pi sagte in
+  jeder Zeile „1 möglich", und die Folge war fest: `ROCK → CHILL → MUSIC →
+  ROCK`. Die Sperre war länger als der Umlauf. Neu: Fenster verbreitert
+  (10–18 zehn statt drei Namen), `MIN_ABSTAND_S` 20 → **10 min**,
+  `SPERRE_JE_AUSDRUCK_S` 90 → **35 min**. Zwei Zusagen halten den Wurf
+  offen: nie zweimal derselbe Ausdruck hintereinander (solange es eine
+  Alternative gibt) und — bei dünner Bibliothek — die beiden am längsten
+  nicht gezeigten zur Wahl, statt eines erzwungenen. Protokollzeile nennt
+  jetzt „X von Y möglich". Tests 30, Gegenprobe 8/8 rot.
+- **Ein Gähnen öffnet und schließt den Mund** (15.11.2026, smilez: *„die
+  Animation yawn dauert zu lange, sieht aus als wolle er mich fressen"*):
+  `mouth.style == "yawn"` war ein festes Oval ohne Bewegung. Neu
+  `gaehn_mund(phase)` (zu → offen → zu, reine Rechnung) und
+  `Renderer.einmal_zyklus()` — gedeckelte Phase wie beim Zug-Zyklus, aber
+  **ohne Modulo**: sie läuft einmal und bleibt am Ende. `YAWN` bekommt
+  `dauer_s = 2.4`.
+- **Die Umgebung handelt erst nach echter Ruhe** (15.11.2026, smilez: *„warum
+  kommt yawn bei ‚Work auf Bing prüfen'?"*): `RUHE_NACH_TURN_S` = 5 min seit
+  der letzten Frage, sonst kein selbsttätiger Ausdruck. Direkt nach einer
+  Antwort zu gähnen wirkt unhöflich, nicht lebendig.
+- **Ein endlicher Ausdruck läuft ganz und sperrt, ein endloser sperrt nicht**
+  (15.11.2026, smilez: *„bong friert mitten in der mood Animation ein"*):
+  `Face._dauer_von` hebt die Modellangabe auf die eigene Länge des Ausdrucks
+  (`max(dauer, dauer_s)`) — vorher nahm `set_face BONG dauer=4` einen
+  13-Sekunden-Zug nach 4 s zurück. `dauer` 0 heißt bei endlichem Ausdruck
+  „einmal ganz". `Face._haelt` sperrt jetzt **nur** einen laufenden endlichen
+  Ausdruck; ein endloser (ROCK) ist das stehende Gesicht und wird von
+  Zuständen abgelöst, statt sie für immer zu blockieren.
+- **Das Gesicht behauptet keine Tätigkeit mehr, die nicht läuft**
+  (15.11.2026, smilez: *„zeigt er Work … aber da das llm nicht arbeitet ist
+  der Zustand gelogen"*): `STATE_ANSPRUCH` sammelt die Ausdrücke, die einem
+  Zustand gehören (WORK, CURIOUS, SPEAK, LISTEN, CHAOS, SAD); `_ruhegesicht`
+  nimmt sie in der Ruhe zurück. Stimmungen ohne Tätigkeitsanspruch (BONG,
+  ROCK, COFFEE, eigene Moods) bleiben stehen.
+- **Vier Regeln nachgezogen, bevor gebaut wird** (15.11.2026, nach dem
+  Deploy am Pi): (1) „Aufrufe, nicht Text" — ein **nacktes** JSON-Objekt
+  zählt als Werkzeugaufruf, wenn der Name ein bekanntes Werkzeug ist
+  (gesehen am Pi: das Modell schrieb den Aufruf ohne Codezaun, er landete als
+  Antwort beim Nutzer, nichts wurde ausgeführt); (2) dieselbe Regel — zwei
+  Rüge-Texte statt einem, weil `RUEGE_TEXT_AUFTRAG` „nicht ausgeführt" sagte,
+  während der Rückfall genau das tut; (3) „Sprechgesicht" Punkt 8 — der
+  Ablauf einer Frist setzt `_agent_mood` auf den **vorherigen** Ausdruck,
+  nicht auf leer (am Pi: `IDLE` statt WORK); (4) Muster 5 in „Übernommene
+  Muster aus OpenMinis" — `max_turns` von 8 auf 30 und eine **Wrap-up-Runde**
+  ohne Werkzeuge am Deckel, weil 8 Umläufe × 3 Werkzeuge die Schleifenbremse
+  (Warnung ab 10 gleichen Aufrufen) nie erreichen konnten. Der Bau steht in
+  `docs/ROADMAP.md`, „Aus dem Deploy vom 15.11.2026".
+- **Zwei Funktionen heißen jetzt verschieden** (15.11.2026): `ablage.ohne_textaufrufe`
+  und `loop.ohne_textaufrufe` taten Verschiedenes (Nachrichtenliste beim
+  Laden gegen Zeichenkette je Runde) — ein Name mit zwei Bedeutungen, beim
+  Verwechseln kein Fehler, sondern ein falsches Ergebnis. Jetzt
+  `ablage.fenster_bereinigen` und `loop.text_bereinigen`; Tests, Gegenprobe
+  und DESIGN-Verweise mit umbenannt.
+- **Die zwei offenen Aufträge vom 15.11. stehen jetzt im Design** (15.11.2026):
+  Design-Erst-Regel nachgezogen, bevor gebaut wird. `docs/DESIGN.md` 3.3b
+  „Nachtrag" hält „der Agent baut sein Gesicht selbst" fest (Werkzeug
+  `mood_anlegen` existiert, **niemand ruft es auf**; Kern ist `STATE_MOODS` in
+  `agent/face.py`, sonst zeigt niemand die gebauten Ausdrücke), die Regel
+  „Anzeigefelder" den Auftrag „zwei Infoleisten à 13 px" (bisher nur eine
+  Leiste unten, `FACE_CY` rechnet gegen die volle Höhe). Beide samt offenen
+  Entscheidungen auch in `docs/ROADMAP.md` (Betrieb), dazu der flaky
+  Socket-Test `dienst::tests::verwaister_socket_wird_ersetzt`.
+- **Der Systemprompt führt das Gesicht** (14.11.2026, Auftrag smilez): neuer
+  fester Abschnitt `GESICHT_TEMPLATE` in `agent/loop.py` — kürzester Weg
+  (`set_face <NAME>`), neue Ausdrücke nur **bei einer Änderung**, die vier
+  Werkzeuge in einer Zeile (`set_face`, `moods`, `mood_anlegen`,
+  `mood_entfernen`, dazu `read_skill`-freier Hinweis). Der **aktive**
+  Ausdruck steht nicht dort, sondern als letzte Zeile der neuen Nachricht
+  (`[Gesicht: active=mood_idle]`, `Agent._mit_laufzeit`), weil ein
+  wechselnder Wert im Systemprompt jeden Cache ungültig macht (DESIGN 5q).
+  Ohne Gesicht entfällt beides. Tests: 14 neue in `tests/test_agent.py`
+  (164 ok), `tests/gegenprobe_gesicht_prompt.py` **5/5 rot**.
+- **Ein Verlaufsabruf liest nur noch die Seite, nicht den ganzen Verlauf**
+  (8d): `Ablage.lesen_seite(sid, max, vor)` liest rückwärts in 64-KiB-Blöcken,
+  `anzahl(sid)` zählt Zeilen ohne Dicts. Die Op `lesen` im Sitzungs-Socket
+  nutzt beides; `lesen()` bleibt für Export, Übergabe und das Abspielen des
+  Fensters. Gemessen mit 20 000 Einträgen: Speicherspitze 24 KiB gegen 13 MiB,
+  Seite gleich wie `sitzung_socket.seite()` (9 Wertepaare, Blockgrenzen
+  absichtlich mitten in Zeilen). Eine halb geschriebene letzte Zeile
+  verschiebt die Seite nicht; `anzahl` zählt die Zeilen der Datei. Der Test
+  ist zugleich das Abnahmekriterium für `chimera-sitzung` in Rust.
+  Gegenproben: vier Mutationen (Grenzverlust, `vor` ignoriert, leere Zeilen
+  mitgezählt, alles-lesen) — jede wird rot.
+- **Vier Entscheidungen vom 14.11. ins Design eingetragen** (noch kein Code;
+  die Reihenfolge steht in `docs/ROADMAP.md`, Phase „Echte Lücken"):
+  (a) **Freigabe bekommt einen dritten Modus** `offen_nach_vorschlag` —
+  `positivliste` und `offen` bleiben beide bestehen; im dritten Modus gilt
+  offen nur für Ziele, die der Nutzer **angenommen** hat, ein Vorschlag des
+  Agenten wirkt nie von selbst (DESIGN, Regel „Freigabe je Werkzeug auf Zeit").
+  (b) **Übergabe in drei Modi** `zustand` (Vorgabe, 0 Tokens), `modell`,
+  `hybrid` (Entwurf vorlegen, Modell ergänzt) — die Zuteilungstabelle trennt
+  dafür Entwurf (Rust) und Modellergänzung (Python). (c) **Regel
+  „Lebenszeichen"**: eigener Faden schreibt `WATCHDOG=1`, der Hauptfaden darf
+  `busy` mit Frist setzen, Unit `Type=notify`; Mojo bleibt die zweite Ebene.
+  (d) **Netzblick** als Entwurf: passiv als Vorgabe (sendet nichts), aktiv
+  nur gegen eingetragene `host:port`, kein Portscan; Name noch offen.
+  Dazu zwei Lücken benannt statt gebaut: der Agent liest Protokolle nur über
+  eine Gateway-Tür mit Quellenliste und Schwärzung (10e), und die Status-Op
+  `status_lesen` bedient Route und Werkzeug aus **derselben** `sonden()`-Liste
+  (5m). Festgehalten ist außerdem, dass **kein zweites Modell** als Prüfer
+  kommt (Regel „Wer prüft, führt aus").
+- **Statusbereich ist jetzt eine Liste von Feldern** (Regel „Anzeigefelder",
+  14.11.): Statt einer Zeile zeichnet `display/statusline.py` Felder aus
+  `display/felder/<name>.py` — ein neues Feld ist eine neue Datei, kein
+  Katalog (`importlib`-Auffindung wie bei den Skills, mit gemeldeten
+  Ladeproblemen). `display/layout.py` verteilt die Höhe als reine Funktion:
+  Bänder ohne Lücke und ohne Überschneidung, bei Platzmangel fällt das
+  unwichtigste Feld **ganz** weg statt auf unlesbare Höhe zu schrumpfen, der
+  freie Platz geht an das wichtigste; passen nicht einmal die Mindesthöhen,
+  ist das ein `Platzfehler` statt eines halben Bildes. `display/feld.py`
+  kürzt Text mit „…" und bricht auf zwei Zeilen um — abgeschnitten wird
+  nichts mehr, und Glyphen werden an der Bandkante geklemmt (vorher stand
+  die letzte Zeile am Gerät über dem Bildrand). Felder: `meldung` (Gewinner
+  des Verwalters bzw. Ausdrucksname, groß) und `kennwerte` (Modell ·
+  Anbieter · Akku, klein, links). Der Dienst füllt die Kennwerte aus dem
+  letzten Umlauf (`app._status_kontext`), nicht aus einer zweiten Quelle.
+  Tests: `tests/test_anzeigefelder.py` 28 ok, Gegenprobe 4/4 rot,
+  `test_statusline.py` 25 und `test_statuszeile_inhalt.py` 33 unverändert
+  grün.
+- **Dokumente auf den gebauten Stand gezogen** (14.11., nach einem
+  Abgleich von README, DESIGN, INSTALLER, PROVIDER, HYBRID-PLAN und
+  DISPLAYS gegen Code und Gerät): Entfernt wurde nichts — was noch nicht
+  gebaut ist, steht jetzt ausdrücklich als „Nicht gebaut" daneben.
+  README: Sprachschicht (sherpa-onnx, TTS, VAD, Wake-Word) als ungebaut
+  gekennzeichnet, Anbieterliste um DeepSeek ergänzt, Anthropic als
+  „Connector da, im Betrieb nicht erreichbar" ehrlich benannt, LiteLLM und
+  MCP als geplant, „mehrere Anzeigen" auf „eine gebaut" korrigiert, Web-UI
+  als vorhanden statt „vielleicht später", Gateway-Abschnitt ergänzt,
+  Statuszeile mit CI-Vorabmarken statt „nothing is tagged", Zustandstabelle
+  mit Spalte „Built?". DESIGN: Kopf auf 14.11. datiert, „eingebaut sind
+  chat und status" auf neun Module, „fünf Ablagen" auf sechs (Hosts),
+  `ReadWritePaths` vollständig (neun Pfade), Rechteliste am Code,
+  `op: wahl_feld_setzen` statt `wahl_setzen`, `backup_file`-Beispiel als
+  geschlossen markiert; Marken „Nicht gebaut" bei 5o (Briefkasten),
+  5q (Cache), 5u (Werksreset) und 8c/8d (`erinnern`, `nachlesen`) sowie im
+  Regelverzeichnis. INSTALLER: „Entwurf, noch nicht implementiert" ersetzt
+  (13 Module, 17 lib, 49 Tests, im Betrieb), Modultabelle um 27/46/55
+  ergänzt, 99-gateway/99-sohelper statt „99 migrate (geplant)".
+  HYBRID-PLAN: „der Agent fehlt" auf „beide Hälften stehen", Testzahl
+  berichtigt. DISPLAYS: Whisplay 15 statt 30 Bilder/s, Stand präzisiert.
+  PROVIDER: MCP und Audio-Prozess als Entwurf markiert, „Werkzeuge
+  unverändert" berichtigt, Hinweis auf `cost = FREE` bei DeepSeek.
+- **Anbieter, Modell und Denkstufe sind im Chat wählbar** (Auftrag smilez
+  14.11.: „DeepSeek soll überall wählbar sein"): Op `modelle_auswahl` /
+  `/api/chat/auswahl` liefert je Anbieter `chat` (nur **gemessene**
+  `tools: true`), `spezial` (mit Art: vision/bild/audio/embedding) und
+  `unbekannt` — die beiden letzten zeigt das Chat-Modul als Rubrik an, aber
+  nicht wählbar. Je Modell stehen die **belegten Denkstufen** dabei (Ollama:
+  `thinking` in den Fähigkeiten ⇒ aus/an; DeepSeek: aus/niedrig/hoch/max laut
+  Doku). Der Chat schickt `anbieter`/`modell`/`denken` mit jeder Frage; die
+  Sitzung reicht sie über `Agent.run` bis in die Registry, die damit **nur
+  das gewählte Ziel** nimmt — kein stiller Rückfall auf einen anderen
+  Anbieter (das war die Lücke aus `provider/gateway.py`, wo fest
+  `"anbieter": "ollama"` stand). `GatewayOllama` heißt jetzt
+  `GatewayAnbieter` (alter Name bleibt als Alias) und bekommt seine Kennung
+  im Konstruktor; der Dienst registriert alle Anbieter aus
+  `op: anbieter_liste`, deren Typ ein Chat-Modul hat. Tests: 5 in `dienst`
+  (Rubriken, Denkstufen), 6 in `tests/test_gateway_provider.py` (Wahl ohne
+  Rückfall, gewählte Kennung im Auftrag).
+- **Die Kennung eines Anbieters wird gebildet, nicht abgefragt** (14.11.,
+  Nutzerbefund: „ich weiß nicht was er in dem Feld Kennung will"): `<id>` ist
+  der Dateiname von `config/anbieter/<id>.json` und `config/geheim/<id>`,
+  also ein interner Name. Das Modul „Anbieter" bildet sie jetzt aus der
+  Bezeichnung (`kennungAus`, Umlaute ausgeschrieben, höchstens 32 Zeichen,
+  kein Trenner vorn/hinten), zeigt sie gedämpft und lässt sie nur dann
+  gelten, wenn der Nutzer sie selbst anfasst; im Bereich „Schlüssel
+  hinterlegen" ist sie eine **Auswahl** der vorhandenen Anbieter. Der Server
+  antwortet bei einer ungültigen Kennung mit Regel **und** Vorschlag
+  (`daten::id_fehlertext` / `id_vorschlag`) statt nur „ist ungueltig".
+  Tests: 2 neue in `daten`, `tests/js/anbieter_kennung.mjs` (17 Fälle gegen
+  dieselbe Regel wie `id_gueltig`), Gegenprobe mit 5 Mutationen.
+- **Der Erinnerungston ist opt-in** (smilez, 13.11.): Er war für **offene
+  Rückfragen** gedacht, nicht für jede Freigabe. `erinnern_alle` ist jetzt
+  **Vorgabe 0 = aus**; wer ihn will, wählt im Modul „alle 5/10/30 Minuten".
+  Eine Freigabe bleibt auch ohne Ton offen (Zaun und Negativliste gelten
+  weiter) — ein Dauerpiepen bei jeder Freigabe wäre nur Lärm. Karte, `/frei`
+  und der Protokolltext sagen „ohne Ton", solange keiner bestellt ist; der
+  Dienst plant für einen Eintrag mit 0 gar nichts. Tests: cargo
+  (`erinnern_alle` 0 erlaubt, Vorgabe aus), JS 24 Punkte („Vorgabe ist ohne
+  Ton"), Python 48 („0 heisst aus"); Gegenproben um je eine Mutation
+  erweitert (`ton-wird-aufgedraengt`, `aus-wird-trotzdem-gespielt`).
+  Der Ton bei **offenen Rückfragen** ist damit noch nicht gebaut — er steht
+  als eigener Punkt in der ROADMAP. **Am Gerät belegt** (Stand `da78746`):
+  eine Freigabe ohne `erinnern_alle` bekommt `0`, und in 2 Minuten Journal
+  steht keine einzige Erinnerung; mit `erinnern_alle: 60` klingelte es
+  (Messtext im Eintrag „Die Erinnerung klingelt am Gerät“).
+- **Messreste gehören nicht nach `/tmp`** (13.11.): Am Pi lagen 276 MB alter
+  Messbäume in `/tmp` — und `/tmp` ist dort eine tmpfs, also RAM. `free`
+  meldete 309 MB „benutzt", während alle Prozesse zusammen 36 MB belegten
+  (Gateway 1,8 MB, Ausführer 0,6 MB, Python-Dienst 48 MB). Geräumt; Messbäume
+  und Zwischenstände gehören nach `/opt/chimera/logs/messungen/<thema>/`
+  (Disk), nicht in eine tmpfs, die ein Neustart ohnehin leert. DESIGN,
+  Regel 10q.
+- **Drei Regeln nachgeschärft** (Review 11.11., nur Blaupause): Der
+  Cache eines Laufs beantwortet nur die Frage, die gestellt wurde
+  (`--bereich netz` hört nicht auf ein globales „ok"), eine Reparatur läuft
+  zur Zeit (`state/mojo.lock`, nicht blockierend), `context_window` kommt aus
+  der Serverabfrage statt aus einer Konstante, und atomares Schreiben heißt
+  jetzt vollständig: eindeutiger Sidecar-Name je Schreiber, `fsync` vor dem
+  Umbenennen, `copymode` für bestehende Rechte.
+- **Das Gateway ordnet ausgehende Ziele ein** (DESIGN 5n): `ip_im_lan` gilt
+  künftig auch für ausgehende Verbindungen, geprüft wird die aufgelöste
+  Adresse und jeder Sprung. Lokal und LAN ohne Rückfrage, Internet nur für
+  eingetragene Anbieter; eine neue Adresse wird einmal zurückgefragt. Damit
+  gehen Display und Sprachmodell über dasselbe Tor wie alles andere.
+- **Gedächtnis: keine Verdichtung per Modell mehr** (DESIGN 8c): Monats- und
+  Jahresordner statt Zusammenfassung, Wegweiser-Datei mit Sprungmarken
+  (`## JJJJ-Www`), erzeugt im Harness aus Überschriften, Zeitstempeln,
+  offenen Punkten und Entscheidungen — ohne Tokens, ohne erfundene Prosa. Im
+  Kontext steht die aktuelle Woche, ältere Einträge holt `erinnern`.
+- **ACP: das Display ist verleihbar** (DESIGN „ACP“ Punkt 10) — Ergänzung,
+  keine Umwidmung: Ein gekoppeltes Gerät spricht dasselbe Display an
+  (vorhandene Moods, Status), mit eigener Kennung und ohne Werkzeuge.
+- **Blaupause: Modellwahl nach dem Vorbild des eigenen Forks von
+  openclawgotchi** (smilez, 10.11.; DESIGN 5n): gespeicherte Wahl, eine
+  Stelle für die Auflösung, nur Modelle mit `tools`. Der Abgleich nennt,
+  was Chimera davon schon hat (Adresse beim Gateway, Platzhalter, Katalog
+  mit `tools`) und was fehlt (gespeicherte Wahl, Frage im Installer).
+- **Blaupause: Regel 10g bekräftigt** (smilez, 10.11.): erst nachsehen, was
+  da ist, was die Änderung berührt und wo sie anknüpft; mit der Blaupause
+  vergleichen, bevor gebaut wird. Die Reihenfolge der Sicherheitsarbeit
+  (Sperre, Ausführer, Claude ins Gateway mit Schwärzung, übrige Tore) ist
+  genehmigt und steht in der ROADMAP.
+- **Blaupause: Bauplan für die Sperre des Agent-Dienstes** (DESIGN 5n,
+  „Bauplan, Stufe 1“): jede berührte Stelle mit Ist und Soll, dazu der
+  Vorrang von Regel 5l bei der `.env` — drei Stellen im Design und der
+  Installer sagen noch, der Agent lese sie.
+- **Blaupause: Regel 5n verschärft — Netz ausschließlich über das Gateway,
+  ohne Rückfall.** Vorgabe smilez (10.11.): Alles, was Chimera tut und Netz
+  braucht, geht über das Gateway, und nur wenn dessen Tore den Aufruf
+  durchlassen (feste Regeln, kein Modell). Neu im Design: kein direkter Weg
+  aus dem Dienst mehr, auch nicht als Rückfall; die Unit des Dienstes lädt
+  die `.env` nicht (Dateirechte genügen nicht, systemd reicht die Werte
+  durch); der Ausführer hat nie Netz. Dazu der am Pi gemessene Stand: Die
+  Unit trägt keine Netzsperre, ein Prozess unter dem Nutzer `chimera`
+  erreicht Internet und LAN, die Namen der Zugänge stehen in der Umgebung
+  des Dienstes. `provider/` und `bot/telegram.py` bleiben, gehen aber selbst
+  durch das Gateway. Alle Tore liegen am Gateway: zu den heutigen kommen
+  die Schwärzung vor der Cloud, eine Positivliste für `web_abruf` und die
+  Rückfrage beim Nutzer. Nur Design und Roadmap — nichts davon ist gebaut.
+- **ACP-Bibliothek gemessen und verworfen: der Mindestumfang wird selbst
+  gebaut.** Die Rust-Crate `agent-client-protocol` (3.6.0 und 5.0.0) gegen
+  denselben JSON-RPC-Zeilenrahmen mit `serde_json` — gleiche Arbeit, gleiche
+  Antworten: 2,07 MB gegen 516 kB Binärdatei, 5 034 ms gegen 370 ms für
+  20 000 Anfragen, 984 kB und 10 Fäden gegen 424 kB und einen Faden, 105 ms
+  gegen 26 ms bis zur ersten Antwort. Die Crate brächte `tokio` mit, das
+  Gateway läuft ohne Laufzeit; sie bleibt Referenz für die Feldnamen, nicht
+  Abhängigkeit. Bericht samt Grenzen der Messung (nur `initialize`, nicht das
+  Streaming) in `docs/messungen/2026-11-06-acp-bibliothek.md`.
+- **Platzprüfung vor dem Snapshot rechnet den Bedarf, statt einen Richtwert zu
+  prüfen** (`neustart.rs`, `platzbedarf_mb`). Bisher galt „100 MB frei" als
+  Bedingung — auch für einen Snapshot von 200 MB. Jetzt zählt die Summe der
+  zu sichernden Dateien, **doppelt** (der neue Snapshot und das Archiv des
+  vorherigen liegen kurzzeitig beide auf der Karte), mit 100 MB als
+  Untergrenze für den Fall, dass eine Größe nicht lesbar ist. Die Meldung
+  nennt Zahl, Bedarf und Herkunft. Tests: 60-MB-Datei → 120 MB Bedarf,
+  kleine Dateien → Untergrenze, unlesbare Datei → Bedarf unbekannt, 110 MB
+  frei für 60 MB Dateien → kein Snapshot (Gegenprobe: Faktor 1 → genau diese
+  zwei Tests rot).
+- **Python-Abhängigkeiten werden bei jedem Lauf aufgefrischt — kein Lock.**
+  Vorgabe smilez (5.11.): *immer die neueste Fassung, die mit allem anderen
+  kompatibel ist.* Ein Abhängigkeit kann vor dem ersten Installerlauf auf dem
+  Gerät liegen und dabei veraltet sein; „läuft, also nichts zu tun" hieße,
+  eine geschlossene Sicherheitslücke nie einzusammeln. `--upgrade` ist damit
+  Vorgabe in `pydep_holen` (`CHIMERA_PIP_UPGRADE=aus` schaltet es ab), und
+  Modul 50 endet nicht mehr vorzeitig mit „bereit", wenn die Umgebung steht.
+  Ablauf: `pip freeze` nach `state/python-stand.txt` → auffrischen →
+  Nachweis → bei Bruch den gesicherten Stand zurückspielen (erst dann wird
+  die Sicherung überschrieben; andersherum rollt der Rückfall auf den
+  kaputten Stand — der neue Test hat genau das gefunden). Ohne Netz keine
+  Warte-Schleife, solange die Umgebung vollständig ist (Auffrischung, kein
+  Herstellen). `uv pip compile` als Lock ist damit **verworfen**: Es friert
+  Fassungen ein und liefert Updates erst beim Neukompilieren. Gemessen am Pi:
+  die Auffrischprüfung kostet 888 ms („Would make no changes").
+  Tests `test-python-env.sh` 63 ok (Stand-Sicherung, „Fassungen
+  unverändert", Bruch → Rückfall → Umgebung wieder messbar; Gegenprobe ohne
+  die Prüfung nach der Änderung → kein Rückfall, Mutation per `cmp` belegt),
+  `test-uv.sh` 28 ok (Vorgabe `--upgrade`, Schalter aus).
+- **uv für Modul 50 eingeführt und am Pi gemessen**
+  (`docs/messungen/2026-11-05-vorab-laden-und-uv.md`). Je Lauf kalt
+  (venv, pip-/uv-Cache weg), sieben Läufe: ohne uv 82–85 s in Modul 50
+  (Gesamt 107–126 s), mit uv 53–58 s (Gesamt 79–81 s) — **uv spart rund
+  30 s**. uv liegt in einem eigenen Werkzeug-venv (`/opt/chimera/tools/uv`),
+  wird nur angelegt, wenn es fehlt, und hat eine harte Zeitgrenze
+  (`CHIMERA_UV_FRIST`, 600 s); scheitert es, geht derselbe Abruf über pip.
+  Achtung auf die Lehre aus der Messreihe: `uv pip download` gibt es nicht,
+  und Holen ohne Installieren kann nur pip.
+- **Herkunft um die PiSugar-Repos erweitert** (`HERKUNFT `docs/HERKUNFT.md`, Abschnitt „PiSugar Whisplay"`): Lizenzgrenze
+  je Teilbaum, der Stand unseres Treiber-Nachbaus gegen den heutigen
+  Upstream (nur Joystick, Pull-up und MangoPi sind dazugekommen), und die
+  vier Sprachmuster, die nachgebaut werden statt kopiert. Ergebnis in
+  `ROADMAP`: Energie-VAD mit nachgeführtem Geräuschpegel, Satzstrom-TTS,
+  ALSA-Besitz, `dmix`/`dsnoop`, eigene Lautstärkekurve, Gesten der Taste.
+- **Unbekannte Boards brechen den Installer nicht mehr ab** (Regel 10k).
+  Unbekannt heißt ungetestet, nicht unvereinbar: Wer Chimera auf einem
+  Pi 4 versuchen will, darf das nach einer ehrlichen Warnung und einer
+  bewussten Bestätigung. Was weiterhin **nicht** passiert, ist ein
+  geratenes Overlay in der Bootkonfiguration — dieser eine Schritt kostet
+  bei einem Gerät ohne Bildschirm den Ausbau der SD-Karte. Ohne Profil
+  laufen die boardunabhängigen Module, die bootnahen melden sich ab.
+  Exitcode 1 heißt jetzt „kein Profil, läuft weiter", 2 „niemand hat
+  zugestimmt"; nicht-interaktiv braucht es `CHIMERA_ASSUME_YES=1`.
+  eine Modulkonstante — auf dem Radxa heißt die Zone anders als auf dem Pi
+  (Regel 10c).
+- **`docs/DESIGN.md`, Abschnitt „Keine Secrets im Repo" verschärft und als Regel 13a gefasst:** Vor jedem Push läuft eine
+  Prüfung auf Geheimnisse und Personenbezug, und sie belegt vorher, dass
+  sie überhaupt etwas finden kann. Hinzugekommen in der Liste des
+  Unerwünschten: private IP-Adressen, MAC-Adressen, Heimnetz-Hostnamen,
+  private Mailadressen. Das Prüfwerkzeug selbst bleibt außerhalb des
+  Repos — es nennt die Muster und damit die Form der geschützten Werte.
+- **Installer: der abgekoppelte Helfer hat einen Laufzettel**
+  (`/run/chimera-installhelper.status`). Die transiente Unit lässt sich über
+  `systemctl` nicht abfragen („Failed to open /run/systemd/transient/…") und
+  läuft trotzdem; der Zustand wird deshalb neben der Unit geführt, statt aus
+  ihr gelesen.
+- **Installerschritt 50 installiert Python-Abhaengigkeiten ohne `--upgrade`.**
+  `pydep_ensure` uebergibt pip nur die *nicht erfuellten* Anforderungen
+  (fehlend oder zu alt). Mit `--upgrade` haette pip auch eine *genuegende*
+  Fassung auf die jeweils neueste gehoben — ohne bleibt die erfuellte stehen.
+  Getestet mit `test-python-env.sh` (50 ok, auch der Fall „zu altes numpy im
+  Angebot"), also keine Verhaltensaenderung an einer Messstelle: pip
+  installiert eine unerfuellte Anforderung ohnehin. Ehrlich dazu: Der
+  beobachtete Fall `numpy 2.5.4` statt `1.26.4` kam **nicht** von `--upgrade`,
+  sondern von der Anforderung ohne Obergrenze (`numpy>=1.26`) — das steht als
+  offener Punkt in der Roadmap.
+- **`installer/tests/test-python-env.sh` laeuft ohne Netz.** Pillow und numpy
+  kommen aus Attrappen-Wheels, die der Test mit `tests/fake-wheel.py` selbst
+  baut (`PIP_NO_INDEX=1`, `PIP_FIND_LINKS`); auch `pip install --upgrade pip`
+  findet nichts und scheitert folgenlos. Anlass: Der Test holte die echten
+  Pakete von PyPI — im Sandbox wurde der Lauf dabei abgeschossen, und das
+  Ergebnis hing davon ab, ob und wie schnell der Rechner Internet hat.
+  **Belegt:** mit vergiftetem Proxy (`http_proxy=http://127.0.0.1:9`) 50 ok,
+  0 fehlgeschlagen, unter dash und BusyBox. Die Attrappen tragen nur Metadaten
+  und ein leeres Modul; deshalb prueft der Test Anzeigemodule ueber die
+  Registry (`panel_klasse`) statt durch Zeichnen, und `--pruefen` meldet
+  „Gesicht: Baustein fehlt (PIL)" als Auskunft, nicht als Fehler.
+- **CI: Der Rust-Job laeuft nur noch, wenn sich am Binary etwas aendert.**
+  Er liegt jetzt in `.github/workflows/rust.yml` mit Pfadfilter (`rust/**`,
+  `VERSION`, die Workflow-Datei selbst) statt in `tests.yml`. Anlass: Jeder
+  Doku-Commit startete einen arm64-Runner, baute `cargo test`, `cargo deny`
+  und das Release-Binary und legte ein Artefakt ab — fuer ein Ergebnis, das
+  im Voraus feststand (Modul 55 haelt ueber `state/rust-stand` ohnehin
+  still). Die Auswahl trifft GitHub **vor** dem Start des Runners; ein
+  Vorschalt-Job haette ihn schon bezahlt. `VERSION` gehoert in den Filter,
+  weil das Binary seine Version traegt. Weil ein Lauf damit immer eine echte
+  Aenderung ist, veroeffentlicht er das Prerelease `rust-<commit>` jetzt
+  direkt (vorher an `workflow_dispatch` gebunden, sodass nach jedem
+  Rust-Commit von Hand nachgestossen werden musste und der Job zweimal
+  baute). Von Hand bleibt `gh workflow run rust.yml --ref entwicklung`.
+- **Dokumentation: Verweise nennen den Abschnitt beim Namen.** 113
+  Paragrafenverweise in sieben Dokumenten, im Quelltext und in den Werkzeugen
+  zeigen auf Abschnittsnamen statt auf `§9` („`docs/INSTALLER.md`, Abschnitt
+  „Was welches Modul aus dem Changelog einspielt""). Im Repo steht kein `§`
+  mehr; `tests/test_regelnamen.py` hält neue Nummern fern.
+- **Der zweite Reparaturlauf wartet, statt auszufallen** (smilez, 11.11.):
+  Ist `state/mojo.lock` belegt, wartet `--miracle` bis zu fünf Minuten
+  (`CHIMERA_MOJO_FRIST`) und kommt danach dran. Nach dem Warten wird **frisch
+  gemessen** — der Oracle-Cache wird nicht befragt, weil die Befunde von
+  vorhin überholt sind. Erst wenn die Sperre nach der Frist noch belegt ist,
+  endet der Lauf mit 75. Tests: warten bis frei, aufgeben nach Frist,
+  Gegenprobe (nicht warten → rot). 266 Tests grün.
+- **Modul „Fernzugriff" kann einen Host zur Aufnahme anlegen** (13.11.): neues
+  Häkchen „zur Aufnahme anlegen" (setzt `aufnahme: true`, Hostschlüssel bleibt
+  leer); nach dem Hinterlegen des Passworts wird die Karte **neu aufgebaut**,
+  damit „Jetzt aufnehmen" überhaupt entsteht (vorher blieb der Knopf aus, weil
+  er an `geheim` hängt und nur beim Neuaufbau entsteht). Am echten Browser
+  belegt: Formular legt den Host an („lokal gespeichert"), Passwortfeld
+  hinterlegt das Geheimnis, der Knopf erscheint, der Klick ruft die API auf
+  und zeigt deren Antwort im Modul (Fingerabdruck, Zeile, „Eintrag
+  bestätigen").
 ### Entfernt
 - **Tote Sicherung im Speicher-Modul** (01.12.2026). `backup_file` stand an
   genau einer Stelle (`installer/lib/speicher.sh`, zramswap) und war
@@ -435,6 +1591,30 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **125 Changelog-Einträge waren verloren — wiederhergestellt** (05.12.2026,
+  beim Nachziehen von ROADMAP und CHANGELOG bemerkt). Drei Commits hatten beim
+  Einfügen neuer Einträge den halben Abschnitt überschrieben statt ergänzt:
+  `d419f2a` (30.11., −1618 Zeilen, laut Nachricht nur „Kapsel entfernen"),
+  `398f5fd` (01.12., −741) und `bb7da12` (01.12., −53). Der Changelog ging von
+  3404 auf 1786 Zeilen zurück; ganze Themen verschwanden (Changelog-Wächter,
+  Bestandsverzeichnis, Boot-Schritte, Hostschlüssel, Blink-Engine). Aufgefallen
+  ist es an der ROADMAP: sie führte „Kanalhinweis im Verlauf" als *erledigt,
+  siehe CHANGELOG* — dort stand der Eintrag nicht mehr.
+  **Wiederhergestellt:** `tools/changelog_verlust.py` findet Commits mit
+  Netto-Verlust, `tools/changelog_wiederherstellen.py` holt die Blöcke aus dem
+  jeweiligen Vorgängerstand zurück (überspringt, was heute inhaltlich schon
+  steht, und die absichtlich gestrichene Kapsel) und setzt sie ans Ende ihres
+  Abschnitts — dort stehen die ältesten Einträge, die Reihenfolge bleibt
+  chronologisch. 112 Blöcke zurück, 1156 Zeilen; **2 ok** in
+  `tests/test_changelog.py` (Struktur und „ROADMAP ohne Haken").
+  Zweiter Fund in derselben Zeile: `3c1b575` hatte beim Einfügen des
+  Anker-Eintrags den Titel des vorigen Eintrags ohne Zeilenumbruch angehängt
+  (er endet auf `automatisch**`, direkt danach beginnt der nächste Titel) —
+  getrennt, und `tests/test_changelog.py` prüft das jetzt (Punkt 6).
+  **Lehre:** Ein Werkzeug, das in eine Datei schreibt, prüft vorher, ob die
+  Zielstelle genau einmal vorkommt und ob danach **noch da ist, was davor da
+  war** (Zeilenbilanz vor/nach). Ein Test, der nur die Struktur prüft, sieht
+  den Verlust von 125 Einträgen nicht.
 - **Sechs Rust-Gegenproben lieferten immer „Erfolg"** (04.12.2026). Sie
   endeten mit einem `echo` als letztem Befehl — der Rückgabecode war damit
   **0, egal was passiert war**. `gegenprobe-daten.sh` meldete „== 1 gruen ==",
