@@ -104,6 +104,16 @@ def pruefe(text):
         if n == 0:
             fehler.append(f"Abschnitt '{name}' hat keinen einzigen Punkt")
 
+    # 6. Kein verklebter Eintrag: zwei fette Titel in einer Zeile.
+    #    Anlass 05.12.2026: beim Einfuegen eines Eintrags wurde der Titel des
+    #    vorigen ohne Zeilenumbruch angehaengt (`...automatisch**- **Das
+    #    Zuruf-Werkzeug...`). Fuer die Strukturpruefung sah das wie ein Punkt
+    #    aus, gelesen hat es niemand.
+    for nr, z in enumerate(zeilen, 1):
+        if re.search(r"\*\*\s*-\s+\*\*", z):
+            fehler.append(f"Zeile {nr}: zwei Eintraege in einer Zeile "
+                          "(Titel ohne Umbruch angehaengt)")
+
     return fehler
 
 
@@ -175,6 +185,11 @@ if GEGENPROBE:
     faelle.append(("leerer Abschnitt",
                    gut.replace("### Sicherheit", "### Sicherheit", 1)
                    + "\n### Sicherheit\n"))
+    # Verklebter Eintrag (05.12.2026: der Titel des vorigen Eintrags wurde ohne
+    # Umbruch an den neuen gehaengt -- Struktur sauber, Inhalt verklebt).
+    erste = next(z for z in gut.split("\n") if z.startswith("- **") and z.endswith("**"))
+    faelle.append(("zwei Eintraege in einer Zeile",
+                   gut.replace(erste, erste + "- **nachtrag**", 1)))
 
     for was, text in faelle:
         if text == gut:

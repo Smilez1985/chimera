@@ -15,22 +15,10 @@ Aus der Sitzung, in der Chatfenster, Reiter „Einstellungen" und die
 SSRF-Sperre gebaut wurden. **Erledigtes steht im CHANGELOG**, hier nur der
 Rest.
 
-- **Umgebungsparameter einstellbar** — *erledigt (04.12.2026):* siehe
-  CHANGELOG. `SPERRE_JE_AUSDRUCK_S` wurde zu `filler_sperre_minuten`,
-  `FILLER_SEKUNDEN` zu `filler_sekunden`, `FENSTER` zu `filler_fenster` —
-  die Zeittabelle ist seit 04.12. im Reiter Einstellungen als
-  **Stundenraster** bedienbar (vorher war sie über keinen Weg zu setzen;
-  der Grund stand in der Prüfung, nicht in der Oberfläche).
 - **Modultexte auf Englisch** — die Hülle (Anmeldung, Abmelden, Warnstreifen)
   und die Reiterbeschriftung sind zweisprachig, die Texte *in* den Modulen
   sind deutsch. Dafür braucht jedes Modul eine Sprachtabelle an
   `window.chimera.sprache`. Kein Umbau der Logik, nur Texte.
-- **Kanalhinweis im Verlauf** — *erledigt 16.11.2026, siehe CHANGELOG:*
-  Kanalhinweis und Gesichtsausdruck stehen jetzt als eigene Systemmeldungen
-  (`art: system` in der Ablage, `role: system` im Fenster) statt im
-  gespeicherten Prompt. Anmerkung für später: Der alte Hinweis in
-  bestehenden Verläufen bleibt als Text stehen — `zerlegen()` blendet ihn
-  weiterhin aus.
 - **Sprache der Browsersprache folgen** — heute gilt ohne Merker die
   Browsersprache nur für die Reiter; die Hülle fällt auf Deutsch zurück,
   wenn der Merker fehlt (bewusst, weil die Modultexte deutsch sind). Mit
@@ -122,6 +110,36 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   weil das argv im Code gebaut wird — aber es ist die einzige Stelle, an der
   „Netz" und „Programmstart" in einem Prozess liegen. Wenn dort ein zweiter
   Fall dazukommt, gehört das geprüft.
+
+## Offen aus dem 04.12.2026 (Gegenproben und Prüfwerkzeuge)
+
+Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
+346 Anker). **Erledigtes steht im CHANGELOG**, hier nur der Rest.
+
+- **`rust/gegenprobe-mojo.sh`: acht Anker treffen den heutigen Code nicht
+  mehr** (04.12.2026). Belegt durch einen Lauf: **49 Verfälschungen rot, 8
+  grün** — die acht grünen sind tot, nicht bestanden: `oracle-aendert`,
+  `nachpruefung-ignoriert`, `rueckgabewert-zaehlt`,
+  `schluessel-ohne-gegenstand`, `schwelle`, `anlauf-gilt-als-behoben`,
+  `ausgesetzt-wartet`, `stufe-2-aus`. Ursache: `mojo.rs` wurde umgebaut; heute
+  steht dort `b.schwere >= Schwere::Warn && b.reparatur…stufe() <= TIER_MAX`
+  (Z. 1369), die Verfälschung erwartet
+  `if b.schwere < Schwere::Warn || r.stufe() > TIER_MAX {`.
+  Vorgehen wie bei `sidecar-nicht-ersetzt`: **gleiche Zusage, neue Stelle**
+  im heutigen Code suchen, nicht das alte Muster erzwingen.
+- **Zwei Einzelbefunde, je ein toter Anker:**
+  `rust/gegenprobe-anbieter.sh: typ-ungeprueft` und
+  `rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck`.
+  Zusammen mit den acht oben sind das die **10 Zeilen** in
+  `tools/gegenproben-befunde.txt`; wer einen repariert, **streicht die Zeile**
+  (der Wächter ist nur bei *neuen* Befunden rot).
+- **Elf der 16 Rust-Gegenproben sind noch nie gelaufen** (04.12.2026): gelaufen
+  sind bisher `web`, `status`, `vorlage`, `daten`, `mojo`. Offen: `abruf`,
+  `anbieter`, `chatwahl`, `deepseek`, `denken`, `freigaben`, `netzsuche`,
+  `quota`, `ssh`, `telegram`, `wahl`. `tools/gegenproben_rust.sh` ohne
+  Argumente läuft alle (5–15 Minuten je Lauf) — **abkoppeln**, nicht im Turn
+  warten. Erwartung: weitere tote Anker wie in `mojo`, weil sie monatelang
+  niemand ausgeführt hat.
 
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
