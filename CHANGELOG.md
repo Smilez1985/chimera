@@ -1591,6 +1591,36 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Das `chimera-sohelper`-Binary im Repo war älter als die Umbenennung — der
+  Befehlsausführer lief ins Leere** (05.12.2026, vom Chimera-Agenten gemeldet
+  und am Pi nachgeprüft). Bei der Umbenennung `chimera-tor` → `chimera-gateway`
+  (30.11.) wurde der Socket `/run/chimera/tor.sock` zu `gateway.sock`; der
+  Quelltext sagt das seit `52a00a5` auch so. Das **abgelegte Binary** in
+  `sohelper/` blieb aber vom **29.11. 20:22** (`d2ccb26`) und enthielt weiter
+  `/run/chimera/tor.sock`.
+  Folge am Pi: `chimera-runner` fragt vor jeder Freigabe das Gateway über
+  diesen Pfad. Der Socket existiert nicht mehr, also antwortet der Runner
+  „Abgelehnt: 'ls' ist nicht freigegeben: das Gateway ist nicht erreichbar
+  (/run/chimera/tor.sock: No such file or directory)" — **`run_command` war
+  seit dem 30.11. tot**, obwohl alle vier Dienste `active` waren und
+  `gateway.sock` lag. Die Meldung schickt in zwei falsche Richtungen
+  („Freigabe" und „Gateway gestorben"); der Agent hat sie entsprechend
+  gedeutet: „das Gateway ist gestorben".
+  Dazu ein zweiter Fehler am Gerät: der Runner lief seit 29.11. 07:45 mit
+  einem **gelöschten** Abbild (`/proc/<pid>/exe → chimera-sohelper (deleted)`) —
+  der Dienst war beim Ablegen des Binaries am 29.11. 20:29 nicht neu gestartet
+  worden.
+  Neu: Binary aus dem CI-Artefakt zu `222563d` (Prüfsumme `a8f940d001e2…`),
+  abgelegt mit `tools/binary-ablegen.sh --art sohelper`, am Pi über
+  `chimera-install --only 55`, Dienste neu gestartet.
+  Beleg: `strings` am Binary nennt nur noch `gateway.sock` und
+  `sohelper.sock`; **Probe am Socket** — `{"op":"run","command":"id"}` an
+  `/run/chimera/runner.sock` → `{"ok":true,"text":"uid=982(chimera-run) …"}`.
+  Rückweg gesichert: altes Binary unter `/var/tmp/sohelper-vor-fix`.
+  **Lehre:** `binary-ablegen.sh` prüft, dass das Binary läuft und seine
+  Version nennt — es prüft **nicht**, ob es zum Quelltext passt. Die
+  GLOBAL-Regel „wer Rust ändert, legt das Binary im selben Zug ab" gilt je
+  Binary: bei der Umbenennung wurde `gateway/` nachgezogen, `sohelper/` nicht.
 - **Acht Anker der `mojo`-Gegenprobe trafen den heutigen Code nicht mehr**
   (05.12.2026). Der Lauf von `rust/gegenprobe-mojo.sh` meldete vorher
   **49 rot, 8 grün** — die acht grünen waren nicht bestanden, sondern tot:
