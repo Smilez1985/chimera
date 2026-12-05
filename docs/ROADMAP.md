@@ -116,23 +116,13 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 346 Anker). **Erledigtes steht im CHANGELOG**, hier nur der Rest.
 
-- **`rust/gegenprobe-mojo.sh`: acht Anker treffen den heutigen Code nicht
-  mehr** (04.12.2026). Belegt durch einen Lauf: **49 Verfälschungen rot, 8
-  grün** — die acht grünen sind tot, nicht bestanden: `oracle-aendert`,
-  `nachpruefung-ignoriert`, `rueckgabewert-zaehlt`,
-  `schluessel-ohne-gegenstand`, `schwelle`, `anlauf-gilt-als-behoben`,
-  `ausgesetzt-wartet`, `stufe-2-aus`. Ursache: `mojo.rs` wurde umgebaut; heute
-  steht dort `b.schwere >= Schwere::Warn && b.reparatur…stufe() <= TIER_MAX`
-  (Z. 1369), die Verfälschung erwartet
-  `if b.schwere < Schwere::Warn || r.stufe() > TIER_MAX {`.
-  Vorgehen wie bei `sidecar-nicht-ersetzt`: **gleiche Zusage, neue Stelle**
-  im heutigen Code suchen, nicht das alte Muster erzwingen.
 - **Zwei Einzelbefunde, je ein toter Anker:**
   `rust/gegenprobe-anbieter.sh: typ-ungeprueft` und
   `rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck`.
-  Zusammen mit den acht oben sind das die **10 Zeilen** in
-  `tools/gegenproben-befunde.txt`; wer einen repariert, **streicht die Zeile**
-  (der Wächter ist nur bei *neuen* Befunden rot).
+  Das sind die letzten **zwei Zeilen** in `tools/gegenproben-befunde.txt`;
+  wer einen repariert, **streicht die Zeile** (der Wächter ist nur bei
+  *neuen* Befunden rot). Vorgehen wie bei `mojo` am 05.12.: die Zusage im
+  heutigen Code suchen, nicht das alte Muster erzwingen.
 - **Elf der 16 Rust-Gegenproben sind noch nie gelaufen** (04.12.2026): gelaufen
   sind bisher `web`, `status`, `vorlage`, `daten`, `mojo`. Offen: `abruf`,
   `anbieter`, `chatwahl`, `deepseek`, `denken`, `freigaben`, `netzsuche`,

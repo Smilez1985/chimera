@@ -26,22 +26,28 @@ EOF
   cp /tmp/gpm-orig.rs "$f"
 }
 # 1. Oracle veraendert doch etwas
-mut oracle-aendert 'if !fix {
-        return Bericht { befunde: erste, versuche: Vec::new(), fix: false };
-    }' 'if false {
-        return Bericht { befunde: erste, versuche: Vec::new(), fix: false };
+mut oracle-aendert '    if !fix {
+        return Bericht { befunde, versuche: Vec::new(), fix: false };
+    }' '    if false {
+        return Bericht { befunde, versuche: Vec::new(), fix: false };
     }'
 # 2. Nachpruefung ignoriert: Befund gilt immer als behoben
-mut nachpruefung-ignoriert 'v.bestehen_geblieben = noch.contains(&(v.bereich.clone(), v.gegenstand.clone()));' 'v.bestehen_geblieben = false;'
+mut nachpruefung-ignoriert 'noch.contains(&(v.bereich.clone(), v.gegenstand.clone()));' 'false;'
 # 3. unreparierbar wird nicht markiert
 mut unreparierbar-nicht-markiert 'b.unreparierbar = true;' 'b.unreparierbar = false;'
 # 4. Rueckgabewert der Reparatur zaehlt statt der Messung
-mut rueckgabewert-zaehlt 'v.bestehen_geblieben = noch.contains(&(v.bereich.clone(), v.gegenstand.clone()));' 'v.bestehen_geblieben = v.fehler.is_some();'
+mut rueckgabewert-zaehlt 'noch.contains(&(v.bereich.clone(), v.gegenstand.clone()));' 'v.fehler.is_some();'
 # 5. Reparatur laeuft mehrfach
 mut mehrfach 'let fehler = sys.ausfuehren(r).err();' 'let _ = sys.ausfuehren(r); let fehler = sys.ausfuehren(r).err();'
 # 6. Schluessel ohne Gegenstand: zwei Sockets werden verwechselt
 # Zwei Befunde am selben Bereich, aber an verschiedenen Gegenstaenden, werden verwechselt
-mut schluessel-ohne-gegenstand 'versuche.iter().any(|v| v.bestehen_geblieben && v.bereich == b.bereich && v.gegenstand == b.gegenstand)' 'versuche.iter().any(|v| v.bestehen_geblieben && v.bereich == b.bereich)'
+mut schluessel-ohne-gegenstand 'let versucht: Vec<(String, String)> = versuche
+        .iter()
+        .filter(|v| v.bestehen_geblieben)
+        .map(|v| (v.bereich.clone(), v.gegenstand.clone()))' 'let versucht: Vec<(String, String)> = versuche
+        .iter()
+        .filter(|v| v.bestehen_geblieben)
+        .map(|v| (v.bereich.clone(), String::new()))'
 # 7. Status 203 wird nicht erkannt
 mut ursache-203 '("exit-code", Some(203)) =>' '("exit-code", Some(2030)) =>'
 # 8. Status 217 wird nicht erkannt
@@ -77,7 +83,9 @@ mut socket-ohne-reparatur 'Some(rep),
 # 18. Exitcode ignoriert die Schwere
 mut exitcode 'self.schlimmste().rang()' '0'
 # 19. Warnung ohne Reparatur wird trotzdem angefasst (Schwelle)
-mut schwelle 'if b.schwere < Schwere::Warn || r.stufe() > TIER_MAX {' 'if r.stufe() > TIER_MAX {'
+mut schwelle 'b.schwere >= Schwere::Warn
+                    && !b.unreparierbar' 'b.schwere >= Schwere::Info
+                    && !b.unreparierbar'
 # 20. JSON ohne Ursache
 mut json-ohne-ursache 'v["ursache"] = json!({"text": u.text, "beleg": u.beleg, "weg": u.weg, "bestimmt": u.bestimmt, "nur_mensch": u.nur_mensch});' ''
 # 21. Text ohne Ursache
@@ -113,13 +121,13 @@ mut budget-ignoriert 'if sys.fehlversuche(&key) >= BUDGET {' 'if false {'
 # 33. Wirkungsloser Versuch wird nicht gemerkt
 mut fehlversuch-nicht-gemerkt 'sys.fehlversuch_merken(&schluessel(&v.bereich, &v.gegenstand));' '();'
 # 34. Ein Anlauf gilt als behoben
-mut anlauf-gilt-als-behoben '.filter(|b| b.schwere >= Schwere::Info)
-        .map(|b| (b.bereich.clone(), b.gegenstand.clone()))' '.filter(|b| b.schwere >= Schwere::Warn)
-        .map(|b| (b.bereich.clone(), b.gegenstand.clone()))'
+mut anlauf-gilt-als-behoben '            .filter(|b| b.schwere >= Schwere::Info)
+            .map(|b| (b.bereich.clone(), b.gegenstand.clone()))' '            .filter(|b| b.schwere >= Schwere::Warn)
+            .map(|b| (b.bereich.clone(), b.gegenstand.clone()))'
 # 35. Das Budget zaehlt auch alte Versuche
 mut budget-alte 'jetzt.saturating_sub(**t) < FEHLVERSUCH_FRIST_S' 'true'
 # 36. Ausgesetzt wartet trotzdem
-mut ausgesetzt-wartet 'if versuche.iter().any(|v| !v.ausgesetzt) {' 'if !versuche.is_empty() {'
+mut ausgesetzt-wartet 'if diese.iter().all(|v| v.ausgesetzt) {' 'if !diese.is_empty() {'
 # 37. Signal gilt als nicht heilbar
 mut signal-ohne-neustart '"Das Kernelprotokoll auf Speichermangel pruefen (dmesg | grep -i kill); bei Signal 11 den Fehler im Programm suchen.",
             ).mit_neustart())' '"Das Kernelprotokoll auf Speichermangel pruefen (dmesg | grep -i kill); bei Signal 11 den Fehler im Programm suchen.",
@@ -148,7 +156,7 @@ mut karte-falscher-ort 'std::env::var("CHIMERA_LOG_KARTE")' 'std::env::var("CHIM
 # 46. Fehlendes Paket wird nicht nachgeladen
 mut paket-nachladen-aus 'if u.paket_nachladen {' 'if false {'
 # 47. Stufe 2 laeuft nicht von allein
-mut stufe-2-aus 'r.stufe() > TIER_MAX' 'r.stufe() > 1'
+mut stufe-2-aus 'r.stufe() <= TIER_MAX' 'r.stufe() <= 1'
 # 48. Fehlendes Paket gilt nicht als Paket-Ursache
 mut paket-muster-ohne-paket 'u.mit_paket()' 'u'
 # 49. RAM-Fehlmenge falsch (0 statt Zahl)

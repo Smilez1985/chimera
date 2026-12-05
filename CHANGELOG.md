@@ -1591,6 +1591,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Acht Anker der `mojo`-Gegenprobe trafen den heutigen Code nicht mehr**
+  (05.12.2026). Der Lauf von `rust/gegenprobe-mojo.sh` meldete vorher
+  **49 rot, 8 grün** — die acht grünen waren nicht bestanden, sondern tot:
+  nach dem Umbau von `mojo.rs` fand das Muster seine Stelle nicht mehr und
+  zählte als Erfolg. Neu gefasst an der **heutigen** Stelle, mit derselben
+  Zusage: `oracle-aendert` (Variable heißt `befunde`, nicht `erste`),
+  `nachpruefung-ignoriert` und `rueckgabewert-zaehlt` (die Zuweisung steht
+  jetzt über zwei Zeilen), `schluessel-ohne-gegenstand` (der Schlüssel ist
+  heute `versucht`, nicht `versuche.iter().any(...)`), `schwelle`
+  (Schwere-Filter statt `if b.schwere < …`), `anlauf-gilt-als-behoben`
+  (Einrückung 12 statt 8), `ausgesetzt-wartet` (heute `all(ausgesetzt)`
+  statt `any(!ausgesetzt)`) und `stufe-2-aus` (heute `<= TIER_MAX` statt
+  `> TIER_MAX`).
+  **Beleg: Lauf 57 rot, 0 grün, 0 „MUSTER FEHLT".** `mojo.rs` selbst blieb
+  unverändert (`git status` nur die Gegenprobe); Anker-Prüfer danach
+  **2 Befunde** (nur noch `anbieter`, `deepseek`), Baseline nachgezogen.
 - **125 Changelog-Einträge waren verloren — wiederhergestellt** (05.12.2026,
   beim Nachziehen von ROADMAP und CHANGELOG bemerkt). Drei Commits hatten beim
   Einfügen neuer Einträge den halben Abschnitt überschrieben statt ergänzt:
