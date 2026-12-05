@@ -1655,6 +1655,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **Beleg: Lauf 57 rot, 0 grün, 0 „MUSTER FEHLT".** `mojo.rs` selbst blieb
   unverändert (`git status` nur die Gegenprobe); Anker-Prüfer danach
   **2 Befunde** (nur noch `anbieter`, `deepseek`), Baseline nachgezogen.
+- **Der Agent kann jetzt sehen, was auf der Anzeige steht** (05.12.2026,
+  Auftrag smilez: *„Anzeige-lesen muss für das llm von chimera aus erreichbar
+  sein"*). Neues Werkzeug `anzeige_bild`: liest den Anzeigespiegel
+  `/run/chimera/anzeige/bild` (fester Pfad, **keine Argumente** — es kann nur
+  diese Datei lesen), nennt Maße, Format und Zähler und legt das Bild als
+  `anzeige.png` in den Arbeitsordner. Vorher nannte der Agent nur den
+  Mood-Namen: die Route `/api/anzeige/bild` gehört Web-Modulen (Recht
+  `anzeige-lesen`), und `safe_path` nagelt ihn auf `CHIMERA_HOME` fest.
+  **Kein Bild ins Modell** — die Anbieter bekommen Text; das PNG ist für den
+  Menschen im Chat und für ein späteres Bild-fähiges Modell da.
+  Drei benannte Fehler statt stillem Erfolg (Regel 8a): fehlende Datei,
+  kaputter Kopf, abgeschnittene Pixel; fehlendes `PIL` wird gesagt, nicht
+  verschwiegen.
+  Belege: `tests/test_tools_anzeige.py` **6 ok**; Gegenprobe
+  `tests/gegenprobe_tools_anzeige.py` **2/2 rot** (fehlende Datei als Erfolg,
+  abgeschnittene Pixel als gültig).
 - **Ein Test der Speicherwacht kopierte `/run` und `/tmp` — und zwar in ein
   Ziel, das selbst in `/tmp` lag** (05.12.2026, gefunden durch einen hängenden
   `cargo test` über 15 Minuten). `tick()` hatte die Sicherungsquellen
@@ -1687,7 +1703,8 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   `deepseek: denktext-geht-nicht-zurueck` (Bedingung heißt heute
   `!gedacht.is_empty() || tool_calls.is_some()`), `telegram: toter-token-abgelegt`
   (sed-Muster auf den `Err`-Zweig griff nicht mehr; jetzt ersetzt die
-  Verfälschung `api.ich()` durch ein festes `Ok`).
+  Verfälschung `api.ich()` durch ein festes `Ok` — Lauf **22 ok, 0
+  fehlgeschlagen**).
   Dazu acht **Mehrfachtreffer** aus dem geschärften Prüfer: `mojo`
   `permission-neustart` (traf `MUSTER` statt `NEUSTART_HILFT`) und
   `muster-voll-als-ram` (Analysetabelle statt Ausgabetext), `ssh`
