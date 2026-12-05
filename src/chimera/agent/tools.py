@@ -42,7 +42,7 @@ SPIEGEL_PFAD = Path("/run/chimera/anzeige/bild")
 
 
 def _rgb565_nach_rgb(roh: bytes) -> bytes:
-    """RGB565 (Big-Endian) nach RGB888 — ohne numpy, Bild fuer Bild einmal."""
+    """RGB565 (Big-Endian) nach RGB888 — zweimal ein Bitfeld, kein numpy."""
     aus = bytearray(len(roh) // 2 * 3)
     j = 0
     for i in range(0, len(roh) - 1, 2):
@@ -55,6 +55,44 @@ def _rgb565_nach_rgb(roh: bytes) -> bytes:
         aus[j + 2] = (b * 255 + 15) // 31
         j += 3
     return bytes(aus)
+
+
+def _bild_zeilen(root: Path) -> list[str]:
+    """Was gerade gezeichnet ist (Bild) — und wohin die PNG-Kopie ging.
+
+    Die Anzeige veröffentlicht ihr letztes Bild als ``/run/chimera/anzeige/bild``
+    (Kopf + RGB565). Hier wird es gelesen, gedeutet und als PNG abgelegt,
+    damit der Mensch im Chat es öffnen kann. Drei Fehler, drei Antworten
+    (Regel 8a): keine Datei, kein gültiger Kopf, abgeschnittene Pixel.
+    """
+    try:
+        daten = SPIEGEL_PFAD.read_bytes()
+    except FileNotFoundError:
+        return [f"Bild: keins unter {SPIEGEL_PFAD} — die Anzeige veröffentlicht "
+                "nichts (CHIMERA_SPIEGEL=0, oder der Dienst läuft ohne Panel)."]
+    except OSError as exc:
+        return [f"Bild: nicht lesbar ({exc})"]
+    from ..display import spiegel as sp
+    kopf = sp.kopf_lesen(daten)
+    if kopf is None:
+        return [f"Bild: {SPIEGEL_PFAD} hat keinen gültigen Kopf "
+                f"({len(daten)} Byte) — alte oder fremde Datei?"]
+    breite, hoehe = int(kopf["breite"]), int(kopf["hoehe"])
+    erwartet = sp.KOPF_LAENGE + breite * hoehe * 2
+    zeile = (f"Bild: {breite}x{hoehe}, Format {kopf['format']}, "
+             f"Zähler {kopf['zaehler']}, {len(daten)} Byte")
+    if len(daten) < erwartet:
+        return [zeile + f" — **unvollständig** (erwartet {erwartet} Byte), "
+                        "das ist ein Defekt, kein halbes Bild"]
+    ziel = root / "anzeige.png"
+    try:
+        from PIL import Image
+        bild = Image.frombytes("RGB", (breite, hoehe),
+                               _rgb565_nach_rgb(daten[sp.KOPF_LAENGE:erwartet]))
+        bild.save(ziel)
+        return [zeile + f", als PNG abgelegt: {ziel}"]
+    except Exception as exc:                      # nicht still scheitern
+        return [zeile + f", PNG nicht geschrieben ({type(exc).__name__}: {exc})"]
 
 
 def _zahl(wert) -> str:
@@ -594,12 +632,12 @@ class Toolbox:
         ), self._list_dir)
 
         self.add(ToolSpec(
-            "anzeige_bild",
-            "Was gerade auf der Anzeige steht: Maße, Zähler und eine "
-            "PNG-Kopie im Arbeitsordner. Fester Pfad, keine Argumente.",
+            "gesicht",
+            "Was das Gesicht gerade zeigt: Ausdruck, Zustand, laufende "
+            "Sperre, Idle-Filler und das gezeichnete Bild. Keine Argumente.",
             {},
             (),
-        ), self._anzeige_bild)
+        ), self._gesicht)
 
         self.add(ToolSpec(
             "web_suche",
@@ -791,50 +829,41 @@ class Toolbox:
     def _run_command(self, command: str) -> str:
         return self._frage("run", command=command)
 
-    def _anzeige_bild(self) -> str:
-        """Was gerade auf der Anzeige steht — Maße, Zähler und eine PNG-Kopie.
+    def _gesicht(self) -> str:
+        """Was das Gesicht gerade zeigt — Zustand, Ausdruck und das Bild.
 
-        Anlass (smilez, 05.12.2026: *„Anzeige-lesen muss für das llm von
-        chimera aus erreichbar sein"*). Vorher konnte der Agent nur den
-        Mood-Namen nennen, nicht prüfen, ob das Bild dazu passt: die Route
-        ``/api/anzeige/bild`` gehört Web-Modulen (Recht ``anzeige-lesen``),
-        und `safe_path` nagelt ihn auf sein Zuhause fest.
+        Auftrag smilez (05.12.2026): *„er muss den Zustand des Gesichts sehen,
+        ob in einem Spiegel oder im Display ist egal"*. Der Agent soll nicht
+        nur seinen eigenen Wunsch (``set_face``) kennen, sondern das, was
+        **wirklich** steht — Zustände (denkt/arbeitet/wartet), ablaufende
+        Ausdrücke und Idle-Filler können seinen Wunsch überlagern.
 
-        Kein Bild im Modell (die Anbieter bekommen Text), deshalb: Kopf
-        auswerten und das Bild als PNG in den Arbeitsordner legen — damit ist
-        es für den Menschen im Chat greifbar und für ein späteres
-        Bild-fähiges Modell vorbereitet.
+        Der Zustand kommt direkt aus der Anzeige im Dienst (dieselbe Quelle,
+        die das Panel speist); das Bild ist die zweite Hälfte und wird als
+        PNG in den Arbeitsordner gelegt. Woher das Bild kommt, ist ein
+        Detail — der Agent muss von der Spiegldatei nichts wissen.
         """
-        try:
-            daten = SPIEGEL_PFAD.read_bytes()
-        except FileNotFoundError:
-            return ("Abgelehnt: kein Anzeigespiegel unter "
-                    f"{SPIEGEL_PFAD} — die Anzeige veröffentlicht nichts "
-                    "(CHIMERA_SPIEGEL=0, oder der Dienst läuft ohne Panel).")
-        except OSError as exc:
-            return f"Abgelehnt: Anzeigespiegel nicht lesbar ({exc})"
-        from ..display import spiegel as sp
-        kopf = sp.kopf_lesen(daten)
-        if kopf is None:
-            return (f"Abgelehnt: {SPIEGEL_PFAD} hat keinen gültigen Kopf "
-                    f"({len(daten)} Byte) — alte oder fremde Datei?")
-        breite, hoehe = int(kopf["breite"]), int(kopf["hoehe"])
-        erwartet = sp.KOPF_LAENGE + breite * hoehe * 2
-        teile = [f"Anzeige: {breite}x{hoehe}, Format {kopf['format']}, "
-                 f"Zähler {kopf['zaehler']}, {len(daten)} Byte"]
-        if len(daten) < erwartet:
-            teile.append(f"**unvollständig** (erwartet {erwartet} Byte) — "
-                         "das ist kein halbes Bild, sondern ein Defekt")
-            return "\n".join(teile)
-        ziel = self.root / "anzeige.png"
-        try:
-            from PIL import Image
-            roh = daten[sp.KOPF_LAENGE:erwartet]
-            bild = Image.frombytes("RGB", (breite, hoehe), _rgb565_nach_rgb(roh))
-            bild.save(ziel)
-            teile.append(f"als PNG abgelegt: {ziel}")
-        except Exception as exc:                      # nicht still scheitern
-            teile.append(f"PNG nicht geschrieben ({type(exc).__name__}: {exc})")
+        teile = []
+        face = getattr(self, "face", None)
+        if face is None:
+            teile.append("Gesicht: keins angeschlossen (Dienst ohne Anzeige).")
+        else:
+            st = getattr(face, "state", None)
+            ausdruck = getattr(st, "mood_name", None) or "?"
+            teile.append(f"Gesicht: Ausdruck {ausdruck!r}")
+            zustand = getattr(face, "_zustand", None)
+            if zustand and zustand != "wartet":
+                teile.append(f"Zustand: {zustand}")
+            else:
+                teile.append("Zustand: wartet (kein laufender Auftrag)")
+            if getattr(face, "laeuft", False):
+                teile.append("Sperre: ein Ausdruck mit Dauer läuft noch")
+            if getattr(face, "_filler", False):
+                teile.append("Idle-Filler aktiv (gehört dem Zufall, nicht dem Agenten)")
+            eigen = getattr(face, "_agent_mood", "") or ""
+            if eigen:
+                teile.append(f"Zuletzt selbst gesetzt: {eigen}")
+        teile.extend(_bild_zeilen(self.root))
         return "\n".join(teile)
 
     def _read_file(self, path: str) -> str:

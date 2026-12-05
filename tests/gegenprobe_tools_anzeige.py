@@ -18,11 +18,14 @@ DATEI = ROOT / "src" / "chimera" / "agent" / "tools.py"
 
 MUTATIONEN = [
     ("fehlende-datei-ist-erfolg",
-     '            return ("Abgelehnt: kein Anzeigespiegel unter "',
-     '            return ("kein Anzeigespiegel unter "'),
+     '        return [f"Bild: keins unter {SPIEGEL_PFAD} — die Anzeige veröffentlicht "',
+     '        return ["Bild: in Ordnung"]'),
     ("unvollstaendig-ist-gleich-gueltig",
-     '        if len(daten) < erwartet:',
-     '        if False:'),
+     '    if len(daten) < erwartet:',
+     '    if False:'),
+    ("zustand-verschwiegen",
+     '            if zustand and zustand != "wartet":',
+     '            if False:'),
 ]
 
 

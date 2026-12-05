@@ -1,9 +1,8 @@
-"""Das Werkzeug ``anzeige_bild`` — der Agent liest, was gezeichnet ist.
+"""Das Werkzeug ``gesicht`` — der Agent sieht, was das Gesicht zeigt.
 
-Auftrag smilez (05.12.2026): *„Anzeige-lesen muss für das llm von chimera aus
-erreichbar sein"*. Vorher nannte der Agent nur den Mood-Namen; das Bild selbst
-war für ihn nicht erreichbar (die Route gehört Web-Modulen, `safe_path` nagelt
-ihn auf sein Zuhause fest).
+Auftrag smilez (05.12.2026): *„er muss den Zustand des Gesichts sehen,
+ob in einem Spiegel oder im Display ist egal"*. Vorher kannte der Agent nur
+seinen Wunsch (`set_face`), nicht das, was wirklich steht.
 
 Geprüft wird:
 1. Ein gültiger Spiegel liefert Maße, Zähler und legt ein PNG ab.
@@ -46,7 +45,7 @@ def kopf(breite, hoehe, zaehler):
 
 
 def main() -> int:
-    print("=== Werkzeug anzeige_bild ===")
+    print("=== Werkzeug gesicht ===")
     with tempfile.TemporaryDirectory(prefix="anzeige-") as tmp:
         arbeit = Path(tmp) / "arbeit"
         arbeit.mkdir()
@@ -58,7 +57,7 @@ def main() -> int:
 
             # 1. gültig
             pfad.write_bytes(kopf(4, 2, 7) + b"\x00" * (4 * 2 * 2))
-            a = box._anzeige_bild()
+            a = box._gesicht()
             if "4x2" in a and "Zähler 7" in a and "PNG" in a:
                 ok("gültiger Spiegel: Maße, Zähler und PNG genannt")
             else:
@@ -70,31 +69,45 @@ def main() -> int:
 
             # 2. fehlend
             pfad.unlink()
-            a = box._anzeige_bild()
-            if a.startswith("Abgelehnt") and "kein Anzeigespiegel" in a:
+            a = box._gesicht()
+            if "keins unter" in a:
                 ok("fehlender Spiegel: benannt abgelehnt")
             else:
                 bad(f"fehlender Spiegel: {a!r}")
 
             # 3. kaputter Kopf
             pfad.write_bytes(b"XXXX" + b"\x00" * 40)
-            a = box._anzeige_bild()
-            if a.startswith("Abgelehnt") and "keinen gültigen Kopf" in a:
+            a = box._gesicht()
+            if "keinen gültigen Kopf" in a:
                 ok("kaputter Kopf: benannt abgelehnt")
             else:
                 bad(f"kaputter Kopf: {a!r}")
 
             # 4. abgeschnittene Pixel
             pfad.write_bytes(kopf(4, 2, 1) + b"\x00" * 10)
-            a = box._anzeige_bild()
+            a = box._gesicht()
             if "unvollständig" in a:
                 ok("abgeschnittene Pixel: als Defekt benannt")
             else:
                 bad(f"abgeschnittene Pixel: {a!r}")
 
-            # 5. im Katalog
+            # 5. der Zustand des Gesichts (Kern des Auftrags)
+            from types import SimpleNamespace
+            zustand = SimpleNamespace(mood_name="DENKT")
+            box.face = SimpleNamespace(state=zustand, _zustand="denkt",
+                                       laeuft=True, _filler=True,
+                                       _agent_mood="WORK")
+            pfad.write_bytes(kopf(4, 2, 3) + b"\x00" * (4 * 2 * 2))
+            a = box._gesicht()
+            fehlt = [w for w in ("DENKT", "denkt", "Sperre", "Idle-Filler", "WORK") if w not in a]
+            if not fehlt:
+                ok("Zustand des Gesichts vollständig: Ausdruck, Zustand, Sperre, Filler, eigener Ausdruck")
+            else:
+                bad(f"Zustand unvollständig, es fehlt {fehlt}: {a!r}")
+
+            # 6. im Katalog
             namen = [s.name for s in box.specs()]
-            if "anzeige_bild" in namen:
+            if "gesicht" in namen:
                 ok("Werkzeug steht im Katalog")
             else:
                 bad(f"nicht im Katalog: {namen}")
