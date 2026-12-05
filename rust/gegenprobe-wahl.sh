@@ -66,7 +66,7 @@ mut verweis-ungeprueft "$D" 'if verweis_teilen(text).is_none() {' 'if false {' '
 # 6. Doppelte Eintraege werden durchgelassen.
 mut doppelt-erlaubt "$D" 'if sauber.iter().any(|x| x == text) {' 'if false {' 'wahl'
 # 7. Die Kette wird nicht geprueft (Typ/Laenge): rohe Liste in die Datei.
-mut kette-roh "$D" 'let mut sauber: Vec<String> = Vec::with_capacity(liste.len());' 'let mut sauber: Vec<String> = liste.iter().filter_map(Value::as_str).map(str::to_string).collect(); if !sauber.is_empty() { return Ok(json!(sauber)); }' 'wahl'
+mut kette-roh "$D" '            let mut sauber: Vec<String> = Vec::with_capacity(liste.len());' 'let mut sauber: Vec<String> = liste.iter().filter_map(Value::as_str).map(str::to_string).collect(); if !sauber.is_empty() { return Ok(json!(sauber)); }' 'wahl'
 # 4. Die Web-Tuer ohne Rechtspruefung.
 mut tuer-ohne-recht "$W" '    if !schreibrecht_vergeben(m, recht) {
         return fehler(403, &format!("kein Modul hat das Recht '"'"'{recht}'"'"'"));
@@ -74,8 +74,15 @@ mut tuer-ohne-recht "$W" '    if !schreibrecht_vergeben(m, recht) {
     if nur_post != (a.methode == "POST") {
         return fehler(405, "Methode nicht erlaubt");
     }
-    match was {' '    match was {' 'wahl'
-
+    match was {' \
+	'    if false {
+        return fehler(403, &format!("kein Modul hat das Recht '"'"'{recht}'"'"'"));
+    }
+    if nur_post != (a.methode == "POST") {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    match was {' \
+	'wahl'
 zurueck
 echo "== $gruen gruen =="
 

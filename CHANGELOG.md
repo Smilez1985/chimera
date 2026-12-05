@@ -1621,6 +1621,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Version nennt — es prüft **nicht**, ob es zum Quelltext passt. Die
   GLOBAL-Regel „wer Rust ändert, legt das Binary im selben Zug ab" gilt je
   Binary: bei der Umbenennung wurde `gateway/` nachgezogen, `sohelper/` nicht.
+- **Der Anker-Prüfer war blind für mehrfache Anker in derselben Datei**
+  (05.12.2026, DESIGN **Regel 9a**). Eine Gegenprobe ersetzt mit
+  `s.replace(a, b, 1)` — die **erste** Fundstelle. Steht das Muster zweimal im
+  Code, verfälscht sie womöglich die falsche Stelle, und der Test bleibt grün.
+  `tools/gegenproben_pruefen.py` prüfte das im Python-Zweig, im **Shell**-Zweig
+  zählte er nur, in wie vielen *Dateien* der Anker steht: zweimal in derselben
+  Datei galt als eindeutig.
+  Gefunden durch den Lauf von `gegenprobe-quota.sh`:
+  `ausgeschaltet-gefragt` stand in `quota.rs` an **zwei** Stellen (622
+  `guthaben_verlauf`, 680 `op_lesen`), die Ersetzung traf die erste, der Test
+  prüft die zweite — „GRUEN (schlecht)". Anker mit der Folgezeile eindeutig
+  gemacht.
+  Neu: Mehrfachtreffer in einer Datei sind ein Befund `MEHRDEUTIG <n>x in
+  <datei>`. Regel im DESIGN (9a, mit Anlass und Verweis auf den Vorgang) und
+  im GLOBAL-Regelwerk („Anker muss genau einmal vorkommen").
+  Belege: `tests/gegenprobe_gegenproben_anker.py` **5/5** mit dem neuen Stand,
+  **4/5** mit dem alten — der einzige Unterschied ist der neue Fall
+  „mehrdeutiger Shell-Anker" (alter Stand: `rc 0`, kein Befund).
 - **Acht Anker der `mojo`-Gegenprobe trafen den heutigen Code nicht mehr**
   (05.12.2026). Der Lauf von `rust/gegenprobe-mojo.sh` meldete vorher
   **49 rot, 8 grün** — die acht grünen waren nicht bestanden, sondern tot:
@@ -1637,6 +1655,33 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **Beleg: Lauf 57 rot, 0 grün, 0 „MUSTER FEHLT".** `mojo.rs` selbst blieb
   unverändert (`git status` nur die Gegenprobe); Anker-Prüfer danach
   **2 Befunde** (nur noch `anbieter`, `deepseek`), Baseline nachgezogen.
+- **Zehn tote Anker und acht Mehrfachtreffer in den Gegenproben — alle
+  nachgezogen und belegt** (05.12.2026, Fortsetzung von „Der Anker-Prüfer war
+  blind …"). Nach dem Anker-Prüfer liefen **alle 16 Rust-Gegenproben** zum
+  ersten Mal vollständig: `web`, `status`, `vorlage`, `daten`, `mojo` (04.12.)
+  und `abruf`, `chatwahl`, `denken`, `freigaben`, `netzsuche`, `quota`, `ssh`,
+  `wahl`, `anbieter`, `deepseek` (05.12.) — **0 grün** nach dem Nachziehen.
+  Gefunden und repariert, je mit Lauf belegt:
+  `mojo` (acht Anker, 57 rot / 0 grün — Details im Eintrag unten), `quota:
+  ausgeschaltet-gefragt` (Anker stand in `guthaben_verlauf` **und** `op_lesen`),
+  `anbieter: typ-ungeprueft` (saß auf `ollama_adresse`, der Test läuft über den
+  `chat`-Zweig — jetzt `Ok((typ, adr)) if typ == "ollama" => { chat_ollama(…)`),
+  `deepseek: denktext-geht-nicht-zurueck` (Bedingung heißt heute
+  `!gedacht.is_empty() || tool_calls.is_some()`), `telegram: toter-token-abgelegt`
+  (sed-Muster auf den `Err`-Zweig griff nicht mehr; jetzt ersetzt die
+  Verfälschung `api.ich()` durch ein festes `Ok`).
+  Dazu acht **Mehrfachtreffer** aus dem geschärften Prüfer: `mojo`
+  `permission-neustart` (traf `MUSTER` statt `NEUSTART_HILFT`) und
+  `muster-voll-als-ram` (Analysetabelle statt Ausgabetext), `ssh`
+  `aufnahme-ohne-freigabe` (Textzeile „Die Aufnahme für …") und
+  `keyscan-rsa-zuerst` (Rang statt Altvergleich), `wahl` `kette-roh`
+  (`reihenfolge`, nicht `suche`) und `tuer-ohne-recht` (Block bis `match was {`),
+  `anbieter` `recht-ungeprueft`/`methode-ungeprueft` (die Tür an der Folgezeile
+  `let mut anfrage: Value = …` erkannt).
+  **Belege:** `tools/gegenproben_rust.sh` je Skript `rc=0 / 0 gruen`;
+  `tools/gegenproben_pruefen.py` **346 Anker / 0 Befunde**; Baseline
+  `tools/gegenproben-befunde.txt` leer; `tests/gegenprobe_gegenproben_anker.py`
+  5/5.
 - **125 Changelog-Einträge waren verloren — wiederhergestellt** (05.12.2026,
   beim Nachziehen von ROADMAP und CHANGELOG bemerkt). Drei Commits hatten beim
   Einfügen neuer Einträge den halben Abschnitt überschrieben statt ergänzt:

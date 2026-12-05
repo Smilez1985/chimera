@@ -27,10 +27,29 @@ EOF
 }
 # Recht: auch nachgelegte Module vergeben das Recht
 mut nachgelegt-zaehlt web.rs 'x.eingebaut && x.rechte.iter().any(|r| r == recht))' 'x.rechte.iter().any(|r| r == recht))' web::
-# Recht wird nicht geprueft
-mut recht-ungeprueft web.rs 'if !schreibrecht_vergeben(m, recht) {' 'if false {' web::
-# Methode wird nicht geprueft
-mut methode-ungeprueft web.rs 'if nur_post != (a.methode == "POST") {' 'if false {' web::
+# Recht wird nicht geprueft (Anbieter-Tuer; die Zeile steht in drei Tueren,
+# die Tuer wird deshalb an der Folgezeile erkannt -- 05.12.2026, Regel 9a)
+mut recht-ungeprueft web.rs 'if !schreibrecht_vergeben(m, recht) {
+        return fehler(403, &format!("kein Modul hat das Recht '"'"'{recht}'"'"'"));
+    }
+    if nur_post != (a.methode == "POST") {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    let mut anfrage: Value = if a.methode == "POST" {' 'if false {
+        return fehler(403, &format!("kein Modul hat das Recht '"'"'{recht}'"'"'"));
+    }
+    if nur_post != (a.methode == "POST") {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    let mut anfrage: Value = if a.methode == "POST" {' web::
+# Methode wird nicht geprueft (dieselbe Tuer)
+mut methode-ungeprueft web.rs '    if nur_post != (a.methode == "POST") {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    let mut anfrage: Value = if a.methode == "POST" {' '    if false {
+        return fehler(405, "Methode nicht erlaubt");
+    }
+    let mut anfrage: Value = if a.methode == "POST" {' web::
 # Katalog-Id nicht geprueft (Ausbruch)
 mut katalog-id web.rs 'Some(id) if crate::daten::id_gueltig(id) => {
                 json!({"ok": true, "id": id, "katalog"' 'Some(id) => {
@@ -41,8 +60,12 @@ mut adresse-ungeprueft daten.rs 'Some(t) if t.starts_with("http://") || t.starts
 mut aus-wird-bedient dienst.rs 'if a.get("an").and_then(Value::as_bool) == Some(false) {
             return Err' 'if false {
             return Err' dienst::
-# Typ nicht geprueft
-mut typ-ungeprueft dienst.rs 'if a["typ"] != "ollama" {' 'if false {' dienst::
+# Typ nicht geprueft: jeder Typ, der nicht deepseek ist, wird als Ollama bedient.
+# (Der Llm-Guard steht zweimal -- modelle und chat; der Chat-Pfad ist der
+# geprüfte, deshalb ist der Anker die Zeile darunter.)
+mut typ-ungeprueft dienst.rs 'Ok((typ, adr)) if typ == "ollama" => {
+            chat_ollama(id, ollama::adresse_aus(adr.as_deref()), anfrage, stand)' 'Ok((typ, adr)) if typ != "deepseek" => {
+            chat_ollama(id, ollama::adresse_aus(adr.as_deref()), anfrage, stand)' dienst::
 # Katalog wird bei Fehler ueberschrieben statt in Ruhe gelassen
 mut katalog-bei-fehler dienst.rs 'Err(f) => return f,
     };

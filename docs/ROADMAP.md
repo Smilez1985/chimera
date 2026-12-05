@@ -116,20 +116,23 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 346 Anker). **Erledigtes steht im CHANGELOG**, hier nur der Rest.
 
-- **Zwei Einzelbefunde, je ein toter Anker:**
-  `rust/gegenprobe-anbieter.sh: typ-ungeprueft` und
-  `rust/gegenprobe-deepseek.sh: denktext-geht-nicht-zurueck`.
-  Das sind die letzten **zwei Zeilen** in `tools/gegenproben-befunde.txt`;
-  wer einen repariert, **streicht die Zeile** (der Wächter ist nur bei
-  *neuen* Befunden rot). Vorgehen wie bei `mojo` am 05.12.: die Zusage im
-  heutigen Code suchen, nicht das alte Muster erzwingen.
-- **Elf der 16 Rust-Gegenproben sind noch nie gelaufen** (04.12.2026): gelaufen
-  sind bisher `web`, `status`, `vorlage`, `daten`, `mojo`. Offen: `abruf`,
-  `anbieter`, `chatwahl`, `deepseek`, `denken`, `freigaben`, `netzsuche`,
-  `quota`, `ssh`, `telegram`, `wahl`. `tools/gegenproben_rust.sh` ohne
-  Argumente läuft alle (5–15 Minuten je Lauf) — **abkoppeln**, nicht im Turn
-  warten. Erwartung: weitere tote Anker wie in `mojo`, weil sie monatelang
-  niemand ausgeführt hat.
+- **Die 16 Rust-Gegenproben sind alle gelaufen** (05.12.2026): `web`, `status`,
+  `vorlage`, `daten`, `mojo`, `abruf`, `chatwahl`, `denken`, `freigaben`,
+  `netzsuche`, `quota`, `ssh`, `telegram`, `wahl`, `anbieter`, `deepseek`.
+  Ergebnis und jeder Befund stehen im CHANGELOG. **Offen ist nur noch
+  `telegram`**: der Lauf vom 05.12. meldete 21 ok und einen Fall „Mutation
+  griff nicht" (`toter-token-abgelegt`); der Anker ist neu gefasst, der
+  Beleglauf braucht ~2,5 Stunden (jede Mutation baut das Crate neu, eigenes
+  `CARGO_TARGET_DIR`).
+- **`tools/gegenproben-befunde.txt` ist leer** — heißt: kein Anker tot, keiner
+  mehrdeutig. Der Wächter schlägt beim nächsten neuen Befund an.
+- **Das Verhalten von `mut` selbst ist die nächste Lücke, die auffallen wird:**
+  Alle Skripte ersetzen mit `s.replace(a, b, 1)`. Ein Anker, der eine Zusage
+  an *mehreren* Stellen trägt (etwa „jede Web-Tür prüft das Recht"), kann so
+  nur eine Stelle brechen. Der Prüfer verlangt heute Eindeutigkeit — das ist
+  die sichere Seite, kostet aber Abdeckung. Wer das ändern will, braucht
+  einen Schalter „alle Fundstellen" im Werkzeug **und** eine Aussage im
+  Prüfer, dass Mehrfachtreffer dann erlaubt sind (sonst meldet er sie weiter).
 
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 

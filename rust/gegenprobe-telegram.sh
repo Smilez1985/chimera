@@ -115,8 +115,12 @@ mutation suche-leer-als-fund "$DATEI" \
 # --- Einstellungen der Tuer (14.11.2026) ---
 
 # M15: Der Token wird auch abgelegt, wenn Telegram ihn nicht annimmt.
+# Frueher stand hier der Err-Zweig als sed-Muster; umgebaut, ohne dass es
+# jemand merkte ("Mutation griff nicht", Lauf 05.12.). Heute greift die
+# Verfaelschung die Frage selbst: `api.ich()` wird durch ein festes Ok ersetzt,
+# jeder Token gilt damit als angenommen.
 mutation toter-token-abgelegt "$DATEI3" \
-	's#        Err(e) => return Err(format!("Telegram nimmt diesen Token nicht an: {e}")),#        Err(_) => serde_json::json!({}),#' \
+	's#    let ich = match api.ich() {#    let ich = match Ok::<serde_json::Value, String>(serde_json::json!({"id":1,"first_name":"x","username":"y"})) {#' \
 	"falscher_token_wird_nicht_abgelegt"
 
 # M16: Die Auskunft verraet den Token.

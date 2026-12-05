@@ -133,8 +133,10 @@ mut signal-ohne-neustart '"Das Kernelprotokoll auf Speichermangel pruefen (dmesg
             ).mit_neustart())' '"Das Kernelprotokoll auf Speichermangel pruefen (dmesg | grep -i kill); bei Signal 11 den Fehler im Programm suchen.",
             ))'
 # 38. Permission denied bekommt einen Neustart
-mut permission-neustart '"address already in use",' '"address already in use",
-    "permission denied",'
+mut permission-neustart 'const NEUSTART_HILFT: &[&str] = &[
+    "address already in use",' 'const NEUSTART_HILFT: &[&str] = &[
+    "permission denied",
+    "address already in use",'
 # 39. Schreibprobe wird nie als Fehler gewertet
 mut karte-immer-gut 'Err(grund) => {
                     let (text, weg) = if grund' 'Err(grund) if false => {
@@ -168,7 +170,7 @@ mut ram-nennt-sd '"Der Arbeitsspeicher (RAM) ist knapp, nicht die SD-Karte"' '"D
 # 52. Karte nennt RAM
 mut karte-nennt-ram '"Die Speicherkarte (SD) ist fast voll, nicht der Arbeitsspeicher"' '"Der Arbeitsspeicher (RAM) ist fast voll"'
 # 53. Programmausgabe: Karte voll wird als RAM benannt
-mut muster-voll-als-ram '"Die Speicherkarte (SD) ist voll, nicht der Arbeitsspeicher"' '"Dem Prozess ging der Arbeitsspeicher (RAM) aus, nicht die SD-Karte"'
+mut muster-voll-als-ram '                        ("Die Speicherkarte (SD) ist voll, nicht der Arbeitsspeicher", "Platz schaffen' '                        ("Dem Prozess ging der Arbeitsspeicher (RAM) aus, nicht die SD-Karte", "Platz schaffen'
 # 54. Nachladen ohne Eintrag in requirements.txt
 mut requirements-ignoriert 'Some(text) if modul_in_requirements(&modul, &text) => u,' 'Some(_) => u,'
 # 55. Import-Name wird dem Paket nicht zugeordnet (PIL gegen Pillow)
