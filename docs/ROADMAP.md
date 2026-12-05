@@ -116,14 +116,12 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
 Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 346 Anker). **Erledigtes steht im CHANGELOG**, hier nur der Rest.
 
-- **Die 16 Rust-Gegenproben sind alle gelaufen** (05.12.2026): `web`, `status`,
-  `vorlage`, `daten`, `mojo`, `abruf`, `chatwahl`, `denken`, `freigaben`,
-  `netzsuche`, `quota`, `ssh`, `telegram`, `wahl`, `anbieter`, `deepseek`.
-  Ergebnis und jeder Befund stehen im CHANGELOG. **Offen ist nur noch
-  `telegram`**: der Lauf vom 05.12. meldete 21 ok und einen Fall „Mutation
-  griff nicht" (`toter-token-abgelegt`); der Anker ist neu gefasst, der
-  Beleglauf braucht ~2,5 Stunden (jede Mutation baut das Crate neu, eigenes
-  `CARGO_TARGET_DIR`).
+- **Die 16 Rust-Gegenproben sind alle gelaufen und belegt** (05.12.2026):
+  `web`, `status`, `vorlage`, `daten`, `mojo`, `abruf`, `chatwahl`, `denken`,
+  `freigaben`, `netzsuche`, `quota`, `ssh`, `telegram`, `wahl`, `anbieter`,
+  `deepseek` — jedes Skript `rc=0`, **0 grün**. Ergebnis und jeder Befund
+  stehen im CHANGELOG. Am teuersten war `telegram` (22 Fälle à ~6 min: jede
+  Mutation baut das Crate in ein eigenes `CARGO_TARGET_DIR`).
 - **`tools/gegenproben-befunde.txt` ist leer** — heißt: kein Anker tot, keiner
   mehrdeutig. Der Wächter schlägt beim nächsten neuen Befund an.
 - **Das Verhalten von `mut` selbst ist die nächste Lücke, die auffallen wird:**
@@ -675,21 +673,6 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
       - **Einstellungen:** Passwort ändern, Werksreset mit Satz am Display,
         Telegram, Sprache.
       - **Anbieter Anthropic** (Schlüssel, danach Abo).
-      - **Der Agent kann seinen eigenen Anzeigespiegel nicht lesen** (05.12.2026,
-        vom Chimera-Agenten selbst benannt: *„Ich habe keinen Leseweg"*).
-        Gebaut und im CHANGELOG belegt ist alles andere: Schreibseite
-        (`display/spiegel.py` → `/run/chimera/anzeige/bild`, am Pi live),
-        Route `/api/anzeige/bild` mit Recht `anzeige-lesen`, Element
-        `<chimera-anzeige>` im Chat. Aber `anzeige-lesen` ist ein **Modulrecht**
-        (`web.rs`), und die Werkzeuge des Agenten lesen nur unter seinem
-        Zuhause (`safe_path` nagelt auf `CHIMERA_HOME`). Er kann also prüfen,
-        was er zeichnet, heute nicht — er sieht nur den Mood-Namen.
-        Zu entscheiden: eigenes Werkzeug `anzeige_bild` (liest den Spiegel
-        über den Gateway-Socket, nicht über den Dateipfad) — dann sieht der
-        Agent das Bild, das er behauptet.
-      - **Ein Zusatzmodul** erscheint ohne Änderung an Rahmen oder Gateway —
-        belegt ist es (Test mit Gegenprobe); offen bleibt der Lauf am Pi
-        (Anmeldung, Chat gegen die echte Sitzung).
 - [ ] **Status-Sonden ergänzen:** CPU-Zeit und Speicher je Dienst (`cpu.stat` je Cgroup, RSS aus `/proc/<pid>`), Netz (Durchsatz), Verlauf der Werte.
 - [ ] **Weitere Anbieter im Gateway:** Anthropic-Schlüssel, Anthropic-Abo
       nach PR #407 (Regel 5b, Fassung für das Gateway: Registry-Version,
