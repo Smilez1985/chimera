@@ -28,7 +28,7 @@ EOF
 # Recht: auch nachgelegte Module vergeben das Recht
 mut nachgelegt-zaehlt web.rs 'x.eingebaut && x.rechte.iter().any(|r| r == recht))' 'x.rechte.iter().any(|r| r == recht))' web::
 # Recht wird nicht geprueft (Anbieter-Tuer; die Zeile steht in drei Tueren,
-# die Tuer wird deshalb an der Folgezeile erkannt -- 05.12.2026, Regel 9a)
+# die Tuer wird deshalb an der Folgezeile erkannt -- 05.12.2026, Regel "Ein Anker muss eindeutig sein")
 mut recht-ungeprueft web.rs 'if !schreibrecht_vergeben(m, recht) {
         return fehler(403, &format!("kein Modul hat das Recht '"'"'{recht}'"'"'"));
     }

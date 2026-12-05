@@ -1622,7 +1622,7 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   GLOBAL-Regel „wer Rust ändert, legt das Binary im selben Zug ab" gilt je
   Binary: bei der Umbenennung wurde `gateway/` nachgezogen, `sohelper/` nicht.
 - **Der Anker-Prüfer war blind für mehrfache Anker in derselben Datei**
-  (05.12.2026, DESIGN **Regel 9a**). Eine Gegenprobe ersetzt mit
+  (05.12.2026, DESIGN-Regel **„Ein Anker muss eindeutig sein“**). Eine Gegenprobe ersetzt mit
   `s.replace(a, b, 1)` — die **erste** Fundstelle. Steht das Muster zweimal im
   Code, verfälscht sie womöglich die falsche Stelle, und der Test bleibt grün.
   `tools/gegenproben_pruefen.py` prüfte das im Python-Zweig, im **Shell**-Zweig
