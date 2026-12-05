@@ -675,12 +675,18 @@ Löst `provider/` und `bot/` im Dienst ab. Jede Stufe für sich lauffähig.
       - **Einstellungen:** Passwort ändern, Werksreset mit Satz am Display,
         Telegram, Sprache.
       - **Anbieter Anthropic** (Schlüssel, danach Abo).
-      - **Anzeigespiegel (Waveshare)** — Entwurf steht (DESIGN, Regel „Anzeigespiegel"),
-        gebaut ist nichts. Die Voraussetzung „fertiges Bild im Speicher" ist
-        erfüllt (`Panel.last` hält den RGB565-Puffer ohnehin). Zu bauen:
-        Veröffentlichen nach `/run/chimera/anzeige/bild`, Route
-        `/api/anzeige/bild` samt Recht `anzeige-lesen`, Element
-        `<chimera-anzeige>` im Chat (verschiebbar, `float`).
+      - **Der Agent kann seinen eigenen Anzeigespiegel nicht lesen** (05.12.2026,
+        vom Chimera-Agenten selbst benannt: *„Ich habe keinen Leseweg"*).
+        Gebaut und im CHANGELOG belegt ist alles andere: Schreibseite
+        (`display/spiegel.py` → `/run/chimera/anzeige/bild`, am Pi live),
+        Route `/api/anzeige/bild` mit Recht `anzeige-lesen`, Element
+        `<chimera-anzeige>` im Chat. Aber `anzeige-lesen` ist ein **Modulrecht**
+        (`web.rs`), und die Werkzeuge des Agenten lesen nur unter seinem
+        Zuhause (`safe_path` nagelt auf `CHIMERA_HOME`). Er kann also prüfen,
+        was er zeichnet, heute nicht — er sieht nur den Mood-Namen.
+        Zu entscheiden: eigenes Werkzeug `anzeige_bild` (liest den Spiegel
+        über den Gateway-Socket, nicht über den Dateipfad) — dann sieht der
+        Agent das Bild, das er behauptet.
       - **Ein Zusatzmodul** erscheint ohne Änderung an Rahmen oder Gateway —
         belegt ist es (Test mit Gegenprobe); offen bleibt der Lauf am Pi
         (Anmeldung, Chat gegen die echte Sitzung).

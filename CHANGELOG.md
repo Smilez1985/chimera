@@ -1655,6 +1655,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **Beleg: Lauf 57 rot, 0 grün, 0 „MUSTER FEHLT".** `mojo.rs` selbst blieb
   unverändert (`git status` nur die Gegenprobe); Anker-Prüfer danach
   **2 Befunde** (nur noch `anbieter`, `deepseek`), Baseline nachgezogen.
+- **Ein Test der Speicherwacht kopierte `/run` und `/tmp` — und zwar in ein
+  Ziel, das selbst in `/tmp` lag** (05.12.2026, gefunden durch einen hängenden
+  `cargo test` über 15 Minuten). `tick()` hatte die Sicherungsquellen
+  (`/run`, `/tmp`) fest eingebaut; der Test `unter_der_schwelle_wird_gesichert`
+  legte sein Ziel unter `temp_dir()` — also **in eine der Quellen**. Der
+  Kopierer läuft bis Tiefe 6 und kopiert dabei sein eigenes Ziel mit: auf
+  diesem Gerät (2,3 GB in `/tmp`) wuchs der Baum unbegrenzt, der Test kam nie
+  zum Ende. Auf dem Pi fiel es nie auf, weil `/tmp` dort leer ist.
+  Neu: `tick()` nimmt die **Quellen als Parameter** (der Dienst übergibt
+  `/run` und `/tmp`), und `sichern()` lehnt ein Ziel ab, das in einer Quelle
+  liegt — mit benanntem Grund statt halb gefülltem Verzeichnis (Regel 8a).
+  Der Test baut seinen eigenen Quellbaum und prüft, dass die eine Datei
+  wirklich gesichert wurde (vorher prüfte er nur, dass ein *Bericht* kommt —
+  eine stille Sicherung wäre grün durchgelaufen).
+  Belege: `cargo test -p chimera-gateway speicherwacht` **18 ok in 0,08 s**
+  (vorher 15 min und kein Ende); Gegenprobe `if false && ziel.starts_with(quelle)`
+  → `ziel_im_quellbaum_wird_benannt_abgelehnt` **FAILED**, Datei per `cp`
+  zurückgelegt.
 - **Zehn tote Anker und acht Mehrfachtreffer in den Gegenproben — alle
   nachgezogen und belegt** (05.12.2026, Fortsetzung von „Der Anker-Prüfer war
   blind …"). Nach dem Anker-Prüfer liefen **alle 16 Rust-Gegenproben** zum
