@@ -1672,6 +1672,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Ausnahme in der Pfadprüfung.
   **Kein Bild ins Modell** — die Anbieter bekommen Text; das PNG ist für den
   Menschen und für ein späteres bildfähiges Modell.
+  **Am Pi belegt (05.12.2026, 13:58):** Stand `3e6a989` eingespielt
+  (`git archive` → `chimera-install --only 50` → Neustart, Sicherung unter
+  `/var/tmp/code-vor-3e6a989.tgz`); der Werkzeugkatalog des Dienstes nennt
+  `gesicht`, und der Bildteil liest den echten Spiegel (240×280, Zähler
+  **73 → 91 in 6 s**, PNG nach `/tmp/anzeige.png` geschrieben). Den
+  Zustandsteil liefert nur der Dienst — ein Aufruf ohne Anzeige sagt das
+  („keins angeschlossen") statt etwas zu erfinden.
   Belege: `tests/test_tools_anzeige.py` **7 ok**; Gegenprobe
   `tests/gegenprobe_tools_anzeige.py` **3/3 rot** (fehlende Datei als Erfolg,
   unvollständig als gültig, Zustand verschwiegen); `test_agent` 215 ok.
