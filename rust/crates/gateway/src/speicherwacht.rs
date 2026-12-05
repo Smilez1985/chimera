@@ -195,6 +195,18 @@ pub const MAX_DATEI_BYTES: u64 = 8 * 1024 * 1024;
 /// kein regulaeres File (Socket, FIFO, Geraet) — das steht im Protokoll des
 /// Aufrufers, nicht als stille Luecke hier.
 pub fn sichern(quellen: &[PathBuf], ziel: &Path) -> Result<Vec<Sicherung>, String> {
+    // Ein Ziel im Quellbaum kopiert sich selbst. `kopiere_baum` bricht nur bei
+    // Tiefe 6 ab -- das reicht, um aus /tmp eine Explosion zu machen (05.12.2026:
+    // ein Test mit Ziel in /tmp lief eine halbe Stunde und wuchs unbegrenzt).
+    for quelle in quellen {
+        if ziel.starts_with(quelle) {
+            return Err(format!(
+                "Sicherungsziel {} liegt in der Quelle {} -- das kopiert sich selbst",
+                ziel.display(),
+                quelle.display()
+            ));
+        }
+    }
     std::fs::create_dir_all(ziel)
         .map_err(|e| format!("Sicherungsziel {} nicht anlegbar: {e}", ziel.display()))?;
     let mut getan = Vec::new();
@@ -363,12 +375,11 @@ pub struct Bericht {
 ///
 /// `seiten_kb` ist die Seitengroesse (auf dem Pi 4); Tests setzen sie mit.
 pub fn tick(schwelle_mb: u64, mb: Option<u64>, proc: &Path, seiten_kb: u64,
-            ziel: &Path, sichern_ja: bool) -> Option<Bericht> {
+            quellen: &[PathBuf], ziel: &Path, sichern_ja: bool) -> Option<Bericht> {
     let mb = mb?;
     if mb >= schwelle_mb {
         return None;
     }
-    let quellen = vec![PathBuf::from("/run"), PathBuf::from("/tmp")];
     // **Nicht im 30-s-Takt kopieren**: 362 Dateien je Takt waeren Dauerlast auf
     // der SD-Karte (am Pi 26.11. gesehen). Gesichert wird beim Eintritt in die
     // Warnung und danach hoechstens alle 10 Minuten.
@@ -391,22 +402,50 @@ mod takt_tests {
         let d = std::env::temp_dir().join(format!("chimera-takt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        assert!(tick(60, Some(400), &d, 4, &d.join("ziel"), true).is_none());
-        assert!(tick(60, None, &d, 4, &d.join("ziel"), true).is_none(), "nicht messbar: kein Alarm");
+        assert!(tick(60, Some(400), &d, 4, &[], &d.join("ziel"), true).is_none());
+        assert!(tick(60, None, &d, 4, &[], &d.join("ziel"), true).is_none(), "nicht messbar: kein Alarm");
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
     fn unter_der_schwelle_wird_gesichert() {
-        // /run und /tmp sind echte Pfade; in der Sandbox existieren sie.
-        let ziel = std::env::temp_dir().join(format!("chimera-takt-z-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&ziel);
-        let b = tick(60, Some(10), Path::new("/proc"), 4, &ziel, true);
+        // Eigener Quellbaum statt /run und /tmp: die echten Pfade koennen
+        // Gigabyte gross sein, und ein Ziel IN der Quelle kopiert sich selbst
+        // (05.12.2026: der Test lief eine halbe Stunde im Kreis).
+        let basis = std::env::temp_dir().join(format!("chimera-takt-q-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&basis);
+        let quelle = basis.join("tmpfs");
+        std::fs::create_dir_all(&quelle).unwrap();
+        std::fs::write(quelle.join("beleg.txt"), b"inhalt").unwrap();
+        let ziel = basis.join("sicherung");
+        let b = tick(60, Some(10), Path::new("/proc"), 4, &[quelle.clone()], &ziel, true);
         let b = b.expect("unter der Schwelle muss ein Bericht kommen");
         assert_eq!(b.mb, 10);
         // Auf einem Rechner mit /proc gibt es Verbraucher; ohne bleibt es None.
         assert!(b.verbraucher.is_some() || b.verbraucher.is_none());
-        let _ = std::fs::remove_dir_all(&ziel);
+        // Und es muss wirklich etwas gesichert worden sein -- sonst prueft der
+        // Test nur, dass ein Bericht kommt, nicht dass die Sicherung greift.
+        assert_eq!(b.gesichert, 1, "die eine Datei muss gesichert sein");
+        assert!(b.fehler.is_none(), "kein Fehler erwartet: {:?}", b.fehler);
+        let _ = std::fs::remove_dir_all(&basis);
+    }
+
+    #[test]
+    fn ziel_im_quellbaum_wird_benannt_abgelehnt() {
+        // Regel 8a: das Ziel im Quellbaum kopiert sich selbst. Das muss ein
+        // benannter Fehler sein, kein halb gefuelltes Verzeichnis.
+        let basis = std::env::temp_dir().join(format!("chimera-takt-s-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&basis);
+        let quelle = basis.join("tmpfs");
+        std::fs::create_dir_all(&quelle).unwrap();
+        std::fs::write(quelle.join("beleg.txt"), b"inhalt").unwrap();
+        let b = tick(60, Some(10), Path::new("/proc"), 4, &[quelle.clone()],
+                     &quelle.join("sicherung"), true)
+            .expect("unter der Schwelle kommt ein Bericht");
+        assert_eq!(b.gesichert, 0, "nichts sichern, wenn das Ziel in der Quelle liegt");
+        let f = b.fehler.unwrap_or_default();
+        assert!(f.contains("kopiert sich selbst"), "Grund fehlt: {f}");
+        let _ = std::fs::remove_dir_all(&basis);
     }
 }
 
@@ -519,7 +558,8 @@ pub fn starten(pfade: crate::daten::Pfade) {
                 let sichern_ja = letzte_sicherung
                     .map(|t: std::time::Instant| t.elapsed().as_secs() >= 600)
                     .unwrap_or(true);
-                if let Some(b) = tick(schwelle, mb, Path::new("/proc"), 4, Path::new(ZIEL), sichern_ja) {
+                let quellen = [PathBuf::from("/run"), PathBuf::from("/tmp")];
+                if let Some(b) = tick(schwelle, mb, Path::new("/proc"), 4, &quellen, Path::new(ZIEL), sichern_ja) {
                     let wer = b
                         .verbraucher
                         .as_ref()
