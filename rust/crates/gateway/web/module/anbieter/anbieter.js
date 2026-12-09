@@ -10,28 +10,29 @@ class ChimeraAnbieter extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
         h4 { margin:0 0 .4rem; font-size:.95rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
         .kopf { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:baseline; }
-        .klein { color:#8a90a2; font-size:.85rem; }
-        .ja { color:#7be0a0; } .nein { color:#ff7a7a; } .meldung { color:#ffd989; }
-        .fehler { color:#ff7a7a; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
+        .ja { color:#7be0a0; } .nein { color:var(--fehler); } .meldung { color:#ffd989; }
+        .fehler { color:var(--fehler); }
         table { width:100%; border-collapse:collapse; margin-top:.4rem; font-size:.9rem; }
-        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid #2b2f3b; vertical-align:middle; }
-        input, select { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
+        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid var(--rd); vertical-align:middle; }
+        input, select { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
         label.klein { display:block; margin-top:.4rem; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        button.gefahr { background:#ff7a7a; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        button.gefahr { background:var(--fehler); }
         code { font-family:ui-monospace, monospace; font-size:.8rem; word-break:break-all; }
         .feld { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
         /* Die Kennung ist ein interner Name, kein Feld fuer den Nutzer: sie wird
            aus der Bezeichnung gebildet und nur gedaempft angezeigt. Wer sie
            anfasst, bekommt sie normal -- dann gilt der eigene Wert. */
-        input.auto { color:#8a90a2; background:#15171e; }
+        input.auto { color:var(--gedimmt); background:#15171e; }
       </style>
       <h3>Anbieter</h3>
       <p class="klein">Jeder Eintrag hier ist ein Sprachmodell-Anbieter. Der Schlüssel wird beim

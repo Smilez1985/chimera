@@ -4,7 +4,8 @@
 class Chimera{{KLASSE}} extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>:host{display:block;padding:1rem}</style><p id="t"></p>`;
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="/basis.css">
+      <style>:host{display:block;padding:1rem}</style><p id="t"></p>`;
     this.shadowRoot.getElementById("t").textContent = "{{TITEL_DE}}: noch leer.";
   }
 }

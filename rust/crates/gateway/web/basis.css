@@ -1,0 +1,92 @@
+/* Chimera -- die eine Quelle fuer die Gestaltung (SSOT).
+ *
+ * WARUM ES DIESE DATEI GIBT (smilez, 09.12.2026): *"meine Idee war da eine
+ * SSOT zu schaffen und wer abweichen will kann das tun, muss es aber
+ * mitbringen."* Vorher stand die Palette im Rahmen (`rahmen.html`) und die
+ * Module wiederholten dieselben Farben als Zahlen -- zwei Quellen fuer
+ * dieselbe Sache. Eine Aenderung an einer Farbe war damit eine Suche in
+ * zwoelf Dateien.
+ *
+ * REGEL: Was hier steht, gilt. Ein Modul, das abweichen will, bringt seine
+ * Regel selbst mit (im eigenen <style>) -- aber es nimmt diese Datei mit und
+ * ueberschreibt nur, was wirklich anders sein soll. Keine Zahlen mehr in
+ * Modulen, wo eine Variable reicht.
+ *
+ * Die Datei wird vom Gateway unter /basis.css ausgeliefert, **ohne
+ * Anmeldung** -- die Anmeldemaske braucht sie, und Farben sind kein
+ * Geheimnis. Sie liegt im Repo (rust/crates/gateway/web/basis.css), wird wie
+ * die Module vom Installer gelegt und gilt damit ohne Binary-Neubau.
+ */
+
+/* Die Palette. Kurz, weil sie oft getippt wird. */
+:root {
+  --bg: #12141a;        /* Flaeche */
+  --fl: #1c1f28;        /* Karten, Felder */
+  --rd: #2b2f3b;        /* Rahmen, Trennlinien */
+  --tx: #e6e8ee;        /* Text */
+  --ak: #7aa2ff;        /* Akzent, Aktion */
+  --gedimmt: #8a90a2;   /* Nebentext */
+  --fehler: #ff7a7a;    /* Fehler */
+  --warn-bg: #4a3a12;   /* Warnstreifen */
+  --warn-tx: #ffd989;
+  --radius: .5rem;
+  --abstand: .75rem;
+}
+
+* { box-sizing: border-box; }
+
+/* Ohne diese Zeile ueberstimmt `display:flex` das hidden-Attribut. */
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--tx);
+  font: 16px/1.4 system-ui, sans-serif;
+}
+
+/* --- Grundformen, die in mehreren Modulen gebraucht werden ------------- */
+
+/* Eine Karte: heller Block mit Rahmen. */
+.karte {
+  border: 1px solid var(--rd);
+  border-radius: .6rem;
+  padding: var(--abstand);
+  margin: var(--abstand) 0;
+  background: var(--fl);
+}
+
+/* Felder: Eingabe, Auswahl, mehrzeilig -- eine Regel fuer alle. */
+input, select, textarea {
+  background: var(--fl);
+  color: var(--tx);
+  border: 1px solid var(--rd);
+  border-radius: .4rem;
+  font: inherit;
+  padding: .45rem .55rem;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--ak); outline-offset: 1px; }
+input:disabled, select:disabled, textarea:disabled { opacity: .55; }
+
+/* Knoepfe. `button` und `.knopf` sind derselbe Weg. */
+button, .knopf {
+  background: var(--ak);
+  color: #0b0d12;
+  border: 0;
+  border-radius: var(--radius);
+  padding: .45rem .8rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled, .knopf:disabled { opacity: .55; cursor: default; }
+/* Ein stiller Knopf (Zuruecknehmen, Nebenaktion). */
+button.still { background: var(--rd); color: var(--tx); }
+/* Ein Knopf, der warnt. */
+button.gefahr { background: var(--fehler); color: #0b0d12; }
+
+/* Textstufen. */
+h3 { margin: .2rem 0 .5rem; }
+h4 { margin: 0 0 .4rem; font-size: .95rem; }
+.klein { color: var(--gedimmt); font-size: .85rem; }
+.fehler { color: var(--fehler); min-height: 1.4em; }

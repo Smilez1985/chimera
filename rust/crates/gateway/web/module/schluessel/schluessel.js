@@ -30,18 +30,19 @@ class ChimeraTelegram extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
         h4 { margin:0 0 .4rem; font-size:.95rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
-        .klein { color:#8a90a2; font-size:.85rem; }
-        .ja { color:#7be0a0; } .offen { color:#ffd989; } .fehler { color:#ff7a7a; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
+        .ja { color:#7be0a0; } .offen { color:#ffd989; } .fehler { color:var(--fehler); }
         label.klein { display:block; margin-top:.4rem; }
-        input { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        button.gefahr { background:#ff7a7a; }
+        input { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        button.gefahr { background:var(--fehler); }
         ul { list-style:none; padding:0; margin:.3rem 0; }
         li { padding:.25rem 0; border-bottom:1px solid #232733; }
         code { font-family:ui-monospace, monospace; font-size:.8rem; }
@@ -266,18 +267,18 @@ class ChimeraSsh extends HTMLElement {
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
         h4 { margin:0 0 .4rem; font-size:.95rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
         .kopf { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:baseline; }
-        .klein { color:#8a90a2; font-size:.85rem; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
         .ja { color:#7be0a0; } .offen { color:#ffd989; }
-        .fehler { color:#ff7a7a; }
+        .fehler { color:var(--fehler); }
         label.klein { display:block; margin-top:.4rem; }
-        input, select, textarea { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
+        input, select, textarea { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
         textarea { min-height:3.2rem; font-family:ui-monospace, monospace; font-size:.8rem; }
         .reihung { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        button.gefahr { background:#ff7a7a; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        button.gefahr { background:var(--fehler); }
         code { font-family:ui-monospace, monospace; font-size:.8rem; word-break:break-all; }
       </style>
       <h3>Fernzugriff</h3>
@@ -578,14 +579,14 @@ class ChimeraGithub extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         h4 { margin:0 0 .4rem; font-size:.95rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
-        .klein { color:#8a90a2; font-size:.85rem; }
-        .ja { color:#7be0a0; } .fehler { color:#ff7a7a; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
+        .ja { color:#7be0a0; } .fehler { color:var(--fehler); }
         label.klein { display:block; margin-top:.4rem; }
-        input { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        button.gefahr { background:#ff7a7a; }
+        input { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; padding:.35rem; font:inherit; box-sizing:border-box; width:100%; margin:.2rem 0 .4rem; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        button.gefahr { background:var(--fehler); }
       </style>
       <h4>GitHub</h4>
       <p class="klein">Damit ich Änderungen in einen Zweig legen kann. Das Token wird
@@ -701,7 +702,7 @@ class ChimeraSchluessel extends HTMLElement {
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
-        .klein { color:#8a90a2; font-size:.85rem; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
         section { border-top:1px solid #232733; padding-top:.6rem; margin-top:.9rem; }
       </style>
       <h3>Schlüsselverwaltung</h3>

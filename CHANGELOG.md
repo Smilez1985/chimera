@@ -1142,6 +1142,27 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Eine Quelle für die Gestaltung: `basis.css`** (09.12.2026, smilez:
+  *„meine Idee war da eine SSOT zu schaffen und wer abweichen will kann das tun,
+  muss es aber mitbringen"*). Die Palette stand im Rahmen, die Module
+  wiederholten dieselben Farben als Zahlen — eine Änderung war eine Suche in
+  zwölf Dateien.
+  Neu: `rust/crates/gateway/web/basis.css` mit Palette (`--bg`, `--fl`, `--rd`,
+  `--tx`, `--ak`, `--gedimmt`, `--fehler`, Radius, Abstand), Grundformen
+  (`.karte`, Felder, `button`/`.knopf` inkl. `still`/`gefahr`, `h3`/`h4`,
+  `.klein`, `.fehler`) und der Basis-Typografie. Der Rahmen bindet sie per
+  `<link href="/basis.css">` ein, jedes Modul im Shadow-Root ebenso — und
+  **harte Farbwerte sind dort ersetzt** (`#1c1f28` → `var(--fl)` usw.).
+  Abweichen bleibt möglich, aber sichtbar: Eine eigene Regel steht im Modul und
+  überschreibt bewusst.
+  Ausgeliefert wird sie vom Gateway unter **`/basis.css` ohne Anmeldung** (die
+  Anmeldemaske braucht sie, Farben sind kein Geheimnis); die Datei gilt, sonst
+  die einkompilierte Fassung. Der Installer legt sie nach
+  `/opt/chimera/web/basis.css` (Prüfsumme im Manifest) — Änderung ohne
+  Rust-Build.
+  Belege: `cargo test -p chimera-gateway web::` grün, `test-gateway.sh`
+  **148 ok** (Installer legt die Datei), `tests/js/chat_eingabe.mjs` 26 ok,
+  `chat_sitzungen.mjs` 10 ok, `anzeige_bild.mjs` 15 ok.
 - **Die Web-Module kommen jetzt aus dem Repo, nicht aus dem Binary**
   (09.12.2026, smilez: *„er muss einfach den Modulordner aus dem repo
   kopieren, dann muessen wir den Inhalt nicht jedes Mal im Installer einpflegen,

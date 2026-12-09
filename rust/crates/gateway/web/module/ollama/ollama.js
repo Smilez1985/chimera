@@ -7,20 +7,21 @@ class ChimeraOllama extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
         .kopf { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:baseline; }
-        .klein { color:#8a90a2; font-size:.85rem; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
         table { width:100%; border-collapse:collapse; margin-top:.5rem; font-size:.9rem; }
-        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid #2b2f3b; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        button.gefahr { background:#ff7a7a; }
-        input { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; padding:.4rem; font:inherit; width:100%; box-sizing:border-box; margin:.2rem 0 .5rem; }
-        .ja { color:#7be0a0; } .nein { color:#ff7a7a; } .unbekannt { color:#8a90a2; }
-        .fehler { color:#ff7a7a; } .meldung { color:#ffd989; }
+        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid var(--rd); }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.2rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        button.gefahr { background:var(--fehler); }
+        input { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; padding:.4rem; font:inherit; width:100%; box-sizing:border-box; margin:.2rem 0 .5rem; }
+        .ja { color:#7be0a0; } .nein { color:var(--fehler); } .unbekannt { color:var(--gedimmt); }
+        .fehler { color:var(--fehler); } .meldung { color:#ffd989; }
         #antwort { white-space:pre-wrap; margin-top:.4rem; }
       </style>
       <h3>Ollama</h3>

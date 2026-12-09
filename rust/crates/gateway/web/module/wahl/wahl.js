@@ -8,21 +8,22 @@ class ChimeraWahl extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
         .kopf { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:baseline; }
-        .klein { color:#8a90a2; font-size:.85rem; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
         ul { margin:.3rem 0 0; padding-left:1.1rem; font-size:.9rem; }
         ul.kette { padding-left:0; list-style:none; }
         ul.kette li { display:flex; align-items:center; gap:.3rem; padding:.15rem 0; }
         ul.kette .verweis { flex:1; word-break:break-all; }
         button.klein-knopf { padding:.1rem .4rem; font-size:.85rem; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
-        .ja { color:#7be0a0; } .nein { color:#8a90a2; }
-        .fehler { color:#ff7a7a; } .meldung { color:#ffd989; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; }
+        button.stumm { background:var(--rd); color:var(--tx); }
+        .ja { color:#7be0a0; } .nein { color:var(--gedimmt); }
+        .fehler { color:var(--fehler); } .meldung { color:#ffd989; }
       </style>
       <h3>Wahl des Gateways</h3>
       <p class="klein">Diese Einstellungen gelten fuer alle Tueren: Chat, Telegram und Kommandozeile.</p>

@@ -9,14 +9,15 @@ class ChimeraNetz extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
-        .klein { color:#8a90a2; font-size:.85rem; }
-        .ja { color:#7be0a0; } .warn { color:#ffd989; } .fehler { color:#ff7a7a; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.4rem .9rem; font:inherit; cursor:pointer; margin:.3rem .3rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
+        .ja { color:#7be0a0; } .warn { color:#ffd989; } .fehler { color:var(--fehler); }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.4rem .9rem; font:inherit; cursor:pointer; margin:.3rem .3rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
         button:disabled { opacity:.5; cursor:default; }
         code { font-family:ui-monospace, monospace; font-size:.8rem; }
       </style>

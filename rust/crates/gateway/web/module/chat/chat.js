@@ -86,6 +86,7 @@ class ChimeraChat extends HTMLElement {
     this.laeuft = true;
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:flex; flex-direction:column; height:100%; }
         /* Flaeche mit Verlauf und Buehne: das Gesicht liegt FEST ueber dem
@@ -103,8 +104,8 @@ class ChimeraChat extends HTMLElement {
         .m.weicht-rechts { margin-right: var(--frei, 126px); }
         .m.weicht-links { margin-left: var(--frei, 126px); }
         .ich { margin-left:auto; background:#2f4a8a; }
-        .sie { margin-right:auto; background:#2b2f3b; }
-        .sys { margin:.25rem auto; color:#8a90a2; font-size:.85rem; }
+        .sie { margin-right:auto; background:var(--rd); }
+        .sys { margin:.25rem auto; color:var(--gedimmt); font-size:.85rem; }
         .tuer { display:block; font-size:.7rem; opacity:.6; }
         /* Systemtext im Verlauf: standardmäßig **aus**, umschaltbar. */
         .meta { display:none; white-space:pre-wrap; font-size:.8rem; opacity:.65;
@@ -113,20 +114,20 @@ class ChimeraChat extends HTMLElement {
         /* Griff über der Eingabe (Auftrag smilez, 15.11.: „den prompt Bereich
            manipulierbar, dynamisch nach oben vergrösserbar machen"). Ziehen
            nach oben macht die Eingabe höher, der Verlauf gibt den Platz ab. */
-        #griff { height:12px; border-top:1px solid #2b2f3b; cursor:ns-resize;
+        #griff { height:12px; border-top:1px solid var(--rd); cursor:ns-resize;
                  touch-action:none; background:transparent; }
         #griff::after { content:""; display:block; width:3rem; height:3px; margin:4px auto 0;
                         border-radius:2px; background:#3d4354; }
-        #griff:hover::after, #griff:active::after { background:#7aa2ff; }
-        form { display:flex; gap:.5rem; padding:.5rem; border-top:1px solid #2b2f3b; }
-        textarea { flex:1; resize:none; padding:.5rem; border-radius:.5rem; border:1px solid #2b2f3b;
-                   background:#1c1f28; color:#e6e8ee; font:inherit; min-height:2.6rem;
+        #griff:hover::after, #griff:active::after { background:var(--ak); }
+        form { display:flex; gap:.5rem; padding:.5rem; border-top:1px solid var(--rd); }
+        textarea { flex:1; resize:none; padding:.5rem; border-radius:.5rem; border:1px solid var(--rd);
+                   background:var(--fl); color:var(--tx); font:inherit; min-height:2.6rem;
                    max-height:60vh; overflow:auto; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.5rem; padding:.5rem 1rem; font:inherit; }
-        #denkt { color:#8a90a2; padding:0 .75rem; min-height:1.2em; font-size:.85rem; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.5rem; padding:.5rem 1rem; font:inherit; }
+        #denkt { color:var(--gedimmt); padding:0 .75rem; min-height:1.2em; font-size:.85rem; }
         #alt { padding:.25rem .75rem; font-size:.85rem; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
         #alt select { max-width:11rem; }
-        select { background:#1c1f28; color:#e6e8ee; border:1px solid #2b2f3b; border-radius:.4rem; }
+        select { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; }
       </style>
       <div id="alt">
         <label>Sitzung: <select id="wahl"></select></label>
