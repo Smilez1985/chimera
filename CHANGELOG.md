@@ -34,6 +34,33 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Sitzungen sind Themen: neuer Chat, Archiv, Suche, Nachsehen**
+  (09.12.2026, Auftrag smilez: *„einen neuen leeren Chat zu starten sowie einen
+  Chat ins Archiv zu schieben, sowie das Archiv der Chats zu durchsuchen und auf
+  einen der Chats zu verweisen … Das bläht den KV Cache auf."*).
+  Neu in der Ablage: `meta.json` je Sitzung mit **Titel** (der Nutzer setzt ihn;
+  setzt er keinen, darf der Agent einmal einen aus dem ersten Satz bilden — ein
+  späterer Aufruf ändert nichts), `archivieren()` als eigene Handlung,
+  `suchen(begriff)` und ein `_quelle`-Weg, der **drei** Orte kennt: die laufende
+  Sitzung, das entpackte Archiv und die gepackte `.tgz`.
+  Neue Werkzeuge: **`chat_suchen`** (Fundstellen mit Sitzungs-ID, Titel, Zeile
+  und Ausschnitt — kein Verlauf) und **`chat_lesen`** (Wortlaut aus einer
+  genannten Sitzung, dieselben harten Grenzen wie `nachlesen`, max. 60 Zeilen).
+  Am Sitzungs-Socket: `neu` nimmt einen **Titel**, dazu `archivieren` und
+  `suchen`; `Session.neu()` legt die neue Sitzung an, setzt den Titel, setzt den
+  Zeiger um und schiebt die alte ins Archiv — in dieser Reihenfolge, damit ein
+  Abbruch keine halbe Wahrheit hinterlässt.
+  **Die Ablage bleibt jung** (smilez: *„Entpackt Historie von 10 Chats, ab da
+  wird gepackt (.tgz)"*): die zehn jüngsten Archive liegen als Verzeichnis
+  (`archiv/<id>/`) und sind ohne Auspacken durchsuchbar; ältere wandern nach
+  `archiv/<id>.tgz` — gepackt, ausgepackt und verglichen, erst dann gelöscht.
+  Drei Fehler dabei gefunden und behoben: `suchen` übersah die **vorige**
+  Sitzung (sie liegt bis zum übernächsten Wechsel in `sitzungen/`), `_quelle`
+  kannte das **entpackte** Archiv nicht (chat_lesen lief dort ins Leere), und
+  `ARCHIV_ENTPACKT` stand als Modulkonstante, wurde aber als Attribut benutzt.
+  Belege: `tests/test_sitzungen_themen.py` **18 ok**; Gegenprobe
+  `tests/gegenprobe_sitzungen_themen.py` **5/5 rot**; `test_ablage` 49,
+  `test_sitzung_socket` 46, `test_agent` 215 ok.
 - **Änderungen an der Ablage werden im Betrieb bemerkt** (04.12.2026, am
   Gerät gefunden). `Avatar` hielt seine Werte im Speicher und las die Datei
   **nur beim Start**. Eine von Hand oder von einem zweiten Programm geänderte

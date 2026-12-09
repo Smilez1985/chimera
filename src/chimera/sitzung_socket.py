@@ -357,8 +357,27 @@ class SitzungsServer:
                         if not tuer:
                             antwort({"ok": False, "fehler": "tuer nötig"})
                             continue
-                        self.session.neu(tuer)
-                        antwort({"ok": True})
+                        sid = self.session.neu(tuer, str(q.get("titel") or ""))
+                        antwort({"ok": True, "sitzung": sid})
+                    elif op == "archivieren":
+                        tuer = str(q.get("tuer") or "").strip()
+                        if not tuer:
+                            antwort({"ok": False, "fehler": "tuer noetig"})
+                            continue
+                        alt = self.session.archivieren(tuer)
+                        antwort({"ok": bool(alt), "sitzung": alt})
+                    elif op == "suchen":
+                        abl = self.session.ablage
+                        if abl is None:
+                            antwort({"ok": False, "fehler": "keine Ablage"})
+                            continue
+                        try:
+                            treffer = abl.suchen(str(q.get("begriff") or ""),
+                                                 q.get("max") or 20)
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                            continue
+                        antwort({"ok": True, "treffer": treffer})
                     elif op == "wechseln":
                         tuer = str(q.get("tuer") or "").strip()
                         if not tuer or self.session.ablage is None:
