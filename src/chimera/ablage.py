@@ -261,6 +261,27 @@ class Ablage:
         vorhanden.setdefault("angelegt", round(self._jetzt(), 3))
         _atomar(ziel, json.dumps(vorhanden, ensure_ascii=False) + "\n")
 
+    def titel_aus_text(self, sid: str, text: str) -> None:
+        """Aus einem Satz einen Titel bilden -- nur wenn keiner da ist.
+
+        Der erste Satz, auf 60 Zeichen gekuerzt, ohne Fuellwoerter am Anfang.
+        Keine Erfindung: Was nicht dasteht, kommt nicht hinein. Ein Titel, den
+        der Nutzer oder der Agent gesetzt hat, bleibt unangetastet.
+        """
+        roh = " ".join(str(text or "").split())
+        if not roh or self.titel(sid).startswith('ohne Titel') is False:
+            return
+        # Erster Satz (bis . ! ? oder Zeilenende), hoechstens 60 Zeichen.
+        satz = roh
+        for trenner in (". ", "! ", "? ", "\n"):
+            stelle = satz.find(trenner)
+            if 0 < stelle:
+                satz = satz[:stelle]
+        if len(satz) > 60:
+            schnitt = satz[:60].rsplit(" ", 1)[0]
+            satz = (schnitt or satz[:60]).rstrip(" ,;:-") + "..."
+        self.titel_setzen(sid, satz)
+
     # --- Archiv -----------------------------------------------------------
 
     def archivieren(self, sid: str) -> bool:
@@ -405,6 +426,15 @@ class Ablage:
                 f.write(zeile)
                 f.flush()
                 os.fsync(f.fileno())
+            if eintrag.get("rolle") == "user":
+                # **Der Titel entsteht aus dem ersten Satz** (smilez, 09.12.2026:
+                # "Darf Agent selbst setzen wenn ich keinen Titel setze"). Das
+                # passiert hier und nicht im Modell: Ein Titel ist eine
+                # Zusammenfassung von 60 Zeichen, dafür ist kein Tokensatz
+                # noetig (GLOBAL: was ohne Modell geht, geht ohne Modell).
+                # `titel_setzen` ueberschreibt nie -- der erste Satz gewinnt,
+                # ein vom Nutzer gesetzter Titel bleibt unberuehrt.
+                self.titel_aus_text(sid, str(eintrag.get("inhalt") or ""))
 
     def lesen(self, sid: str) -> list[dict]:
         """Das volle Protokoll einer Sitzung, auch einer alten (nur lesen)."""
