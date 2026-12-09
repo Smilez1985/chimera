@@ -105,15 +105,26 @@ uhr.vor(4)
 f5._ablauf(None)
 pruefe(f5.state.mood_name, "THINKING", "nach seiner Dauer kommt der Zustand durch")
 
-print("\n== Der Zustand gewinnt gegen set_face (das Versprechen 'ehrliches Gesicht') ==")
-f6, _ = bau()
+print("\n== set_face ueberdeckt den Zustand BEGRENZT (09.12.2026) ==")
+# GEÄNDERT 09.12.2026 (smilez: *„Wenn er es im Turn setzt soll es
+# denken/arbeiten/tooluse fuer 30 Sekunden ueberschreiben … dann greift wieder
+# das System"*). Vorher galt: der Zustand gewinnt, der Ausdruck wird nur
+# gemerkt. Damit war ein liebevoll gebautes Gesicht nie zu sehen.
+f6, uhr6 = bau()
 f6.show_state("denkt")
 pruefe(f6.state.mood_name, "THINKING", "Denken zeigt THINKING")
 f6.set_by_name("BONG")
-pruefe(f6.state.mood_name, "THINKING", "set_face verdrängt den Zustand NICHT")
-pruefe(f6._agent_mood, "BONG", "der Wunsch ist gemerkt")
+pruefe(f6.state.mood_name, "BONG", "set_face ueberdeckt den Zustand (bis zur Dauer)")
+uhr6.vor(14)              # BONG bringt dauer_s = 13 s mit
+f6._ablauf(None)
+pruefe(f6.state.mood_name, "THINKING", "nach seiner Dauer kommt der Zustand zurueck")
+# GEÄNDERT 09.12.2026: Ein Ausdruck, der einen Zustand ueberdeckte, ist nach
+# seiner Frist ein EREIGNIS, kein stehendes Gesicht. Er wird deshalb nicht
+# als Agentengesicht gemerkt -- sonst kaeme er nach jedem Turn zurueck, obwohl
+# er laengst vorbei ist.
+pruefe(f6._agent_mood, "", "nach der Frist ist kein Agentengesicht gemerkt")
 f6.show_state("wartet")
-pruefe(f6.state.mood_name, "BONG", "nach dem Zustand kommt der gemerkte Ausdruck")
+pruefe(f6.state.mood_name, "IDLE", "in der Ruhe steht IDLE")
 
 print("\n== Ein Filler kommt gegen den Zustand nicht durch ==")
 f7, _ = bau()

@@ -444,7 +444,15 @@ class Face:
             self._last_state = ""
             self.show_state(nachholen)
             return
-        if zurueck_mood is not None and not zustand_zeigt:
+        if zustand_zeigt:
+            # Der Zustand laeuft weiter: ihn SOFORT wieder zeigen, nicht erst
+            # beim naechsten Takt. Sonst bleibt das abgelaufene Gesicht
+            # stehen, obwohl seine Frist vorbei ist (09.12.2026, im Test
+            # aufgefallen: "nach seiner Dauer kommt der Zustand zurueck"
+            # blieb auf dem alten Ausdruck).
+            self.show_state(str(self._zustand or ""))
+            return
+        if zurueck_mood is not None:
             self.state.set_mood(zurueck_mood)
 
     def _ruhemood(self) -> dict | None:
