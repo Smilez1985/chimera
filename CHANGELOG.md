@@ -1140,9 +1140,14 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   jede Textänderung an der Oberfläche verlangte einen Rust-Build und ein neues
   Binary aus der CI.
   Neu: Der Installer legt `rust/crates/gateway/web/module/*` nach
-  `/opt/chimera/web/module/` — **idempotent** (nur Geändertes wird kopiert),
-  jede Datei mit Prüfsumme im Manifest (also rückbaubar) und mit Prüfung des
-  Ergebnisses, nicht des Exitcodes.
+  `/opt/chimera/web/module/` — jede Datei mit Prüfsumme im Manifest (also
+  rückbaubar) und mit Prüfung des Ergebnisses, nicht des Exitcodes.
+  **Was „idempotent" hier heisst** (smilez, 09.12.2026): Ein zweiter Lauf
+  ändert nichts, wenn der Inhalt gleich ist; ist er **anders**, gilt der Stand
+  aus dem Repo. Die Repo-Fassung ist die Wahrheit — **eine Anpassung am Gerät
+  gehört nicht in diese Datei**, sondern in eine `*.conf` mit Variablen, die
+  die Datei lädt (Muster der `woa-l`-Skills: Umgebung > conf > Vorgabe). Was
+  keine Variable ist, ist Fachinhalt und kommt aus dem Repo.
   Damit das wirkt, ersetzt ein **vom Installer gelegtes** Modul das eingebaute.
   Die Unterscheidung kommt aus dem Manifest: nur was dort mit einem Pfad
   `/web/module/<name>/…` steht, gilt als vom Installer (root, aus dem Repo).
