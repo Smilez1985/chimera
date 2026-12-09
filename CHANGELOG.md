@@ -3057,6 +3057,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Die Modulablage hat jetzt eine Gegenprobe** (09.12.2026, Fortsetzung von
+  „Web-Module kommen aus dem Repo"). Zwei Mutationen in `counter-check-gateway2`:
+  `module-fehlen` (der Kopier-Aufruf fällt weg → „Modul-Datei liegt am Ziel"
+  fehlt) und `modul-nicht-idempotent` (der Prüfsummen-Vergleich fällt weg → bei
+  jedem Lauf wird kopiert, „zweiter Lauf kopiert nichts" fehlt).
+  Der erste Anlauf traf **nichts** und blieb grün: `|` war das Trennzeichen der
+  sed-Ersetzung, und eine nackte `[` beginnt in BRE eine Zeichenklasse. Jetzt
+  `#` als Trenner und `\[` escaped — beide Mutanten von Hand gefahren, die
+  Meldung gelesen (nicht nur den Rückgabecode).
 - **„Nur rechnen, wenn sichtbar" ist jetzt belegt, nicht nur gebaut**
   (04.12.2026). Die Regel besteht seit dem 25.11. (`IntersectionObserver` +
   `visibilitychange`, „die anderen mirrors dürfen auch nur berechnet werden

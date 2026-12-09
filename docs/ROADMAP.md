@@ -134,14 +134,6 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 
 ## Offen aus dem 09.12.2026 (Prüfwerkzeuge)
 
-- **Die Modulablage hat keine Gegenprobe** (09.12.2026). Die zwei dafuer
-  gebauten Mutationen (`module-fehlen`, Idempotenz) sind **nicht** drin, weil
-  die Idempotenz-Mutation in der CI **gruen** blieb: die sed-Ersetzung traf die
-  Stelle nicht (der Anker enthielt eine Pruefsummen-Pipe mit `|` als
-  Trennzeichen). Genau der Fall, den die Regel „Ein Anker muss eindeutig sein"
-  verlangt -- nur diesmal an der Gegenprobe selbst.
-  Zu tun: Anker mit Kontext fassen (die ganze `if`-Zeile, ohne `|` im Muster),
-  Mutante von Hand fahren, Meldung lesen; dann aufnehmen.
 - **LOKAL bricht `counter-check-gateway2.sh` nach einem roten Fall ab**
   (`can't create ...: nonexistent directory`). In der CI laeuft sie durch
   (139 ok) -- der Abbruch ist ein **Sandbox**-Artefakt: nach einem Lauf, der in
