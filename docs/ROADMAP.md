@@ -134,21 +134,20 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 
 ## Offen aus dem 09.12.2026 (Prüfwerkzeuge)
 
-- **`counter-check-gateway2.sh` bricht ab, sobald ein Fall rot wird**
-  (09.12.2026, beim Schreiben zweier Mutationen für die Modulablage gefunden).
-  Der Lauf meldet erst `unveraendert gruen`, dann bei einer Mutation
-  `FAIL ... rot, aber nicht bei '<erwartet>'` und danach
-  `can't create .../xxx.txt: nonexistent directory` — das Arbeitsverzeichnis der
-  Gegenprobe ist **weg**. Verdacht: `test-gateway.sh` hat
-  `trap 'rm -rf "$W"' EXIT INT TERM`, und der Lauf raeumt sein Verzeichnis ab,
-  waehrend die Gegenprobe es noch braucht. Folge: Genau wenn die Gegenprobe
-  etwas beweisen soll (ein Fall wird rot), verliert sie ihren Boden — und ein
-  Lauf, der in die Zeitgrenze laeuft, hinterlaesst Reste.
-  Zu tun: Arbeitsverzeichnis der Gegenprobe von dem des Tests trennen (der Test
-  legt sein `mktemp`-Verzeichnis UNTER `CHIMERA_TESTDIR`; die Gegenprobe
-  braucht ihres unabhaengig davon), und den Trap so bauen, dass er nur sein
-  eigenes Verzeichnis trifft. Die zwei Mutationen fuer die Modulablage
-  (`module-fehlen`, Idempotenz) sind deshalb **nicht** drin.
+- **Die Modulablage hat keine Gegenprobe** (09.12.2026). Die zwei dafuer
+  gebauten Mutationen (`module-fehlen`, Idempotenz) sind **nicht** drin, weil
+  die Idempotenz-Mutation in der CI **gruen** blieb: die sed-Ersetzung traf die
+  Stelle nicht (der Anker enthielt eine Pruefsummen-Pipe mit `|` als
+  Trennzeichen). Genau der Fall, den die Regel „Ein Anker muss eindeutig sein"
+  verlangt -- nur diesmal an der Gegenprobe selbst.
+  Zu tun: Anker mit Kontext fassen (die ganze `if`-Zeile, ohne `|` im Muster),
+  Mutante von Hand fahren, Meldung lesen; dann aufnehmen.
+- **LOKAL bricht `counter-check-gateway2.sh` nach einem roten Fall ab**
+  (`can't create ...: nonexistent directory`). In der CI laeuft sie durch
+  (139 ok) -- der Abbruch ist ein **Sandbox**-Artefakt: nach einem Lauf, der in
+  die Zeitgrenze lief, sind Reste in `$CHIMERA_TESTDIR` und das Geruest findet
+  sein Verzeichnis nicht mehr. Kein CI-Befund, aber ein Hinweis: die Gegenprobe
+  raeumt nach einem Abbruch nicht auf.
 
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
