@@ -1671,6 +1671,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Das Gateway lieferte weiter die einkompilierte Moduldatei — die Kopie des
+  Installers war wirkungslos** (09.12.2026, am Pi gemessen). Die Datei im Ordner
+  war **20 405 Byte**, ausgeliefert wurden **20 383** — also die Fassung aus dem
+  Binary. Grund: `modul_datei` nahm **immer** `EINGEBAUT` zuerst; mein erster
+  Fix (`module_erkennen`, Ordner-Modul ersetzt das eingebaute) hatte die zweite
+  Stelle nicht erreicht. Zwei Orte, eine Regel — der Klassiker.
+  Neu: `modul_datei` liest die Datei aus dem Ordner, **wenn** das Modul im
+  Installer-Manifest steht (dieselbe Bedingung wie in `module_erkennen`); sonst
+  bleibt es bei der einkompilierten. Der Datei-Typ kommt aus einer eigenen
+  Funktion, und unbekannte Endungen werden weiterhin nicht ausgeliefert.
+  Beleg: `cargo test -p chimera-gateway web::` **99 ok**, darunter
+  `eine_geaenderte_datei_im_ordner_wird_ausgeliefert` (Ordner-Fassung gilt mit
+  Manifest-Eintrag, einkompilierte ohne).
 - **„counter-check-gateway2 bricht ab" — die Prüfbäume lagen im App-Cache**
   (09.12.2026, nachgesehen statt vermutet). Der Abbruch
   `can't create …: nonexistent directory` war kein Testfehler: `CHIMERA_TESTDIR`

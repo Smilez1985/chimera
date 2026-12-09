@@ -519,6 +519,19 @@ fn modul_datei(dir: Option<&Path>, name: &str, datei: &str) -> Option<(String, V
     if !name_ok(name) || !datei_ok(datei) {
         return None;
     }
+    // **Der Ordner zuerst**, aber nur fuer Module, die der Installer gelegt
+    // hat (Befund 09.12.2026, gemessen am Pi: die Datei im Ordner war 20405
+    // Byte, ausgeliefert wurden 20383 -- die einkompilierte Fassung). Ohne
+    // diesen Zweig waere die Kopie des Installers wirkungslos: `EINGEBAUT`
+    // haette immer Vorrang, und eine Textaenderung braeuchte weiter einen
+    // Rust-Build. Dieselbe Regel wie in `module_erkennen`.
+    if let Some(d) = dir {
+        if vom_installer(name, &manifest_pfad()) {
+            if let Some(x) = datei_von_platte(&d.join(name).join(datei)) {
+                return Some(x);
+            }
+        }
+    }
     if let Some(e) = EINGEBAUT.iter().find(|e| e.name == name) {
         return e
             .dateien
@@ -526,16 +539,23 @@ fn modul_datei(dir: Option<&Path>, name: &str, datei: &str) -> Option<(String, V
             .find(|(d, _, _)| *d == datei)
             .map(|(_, t, i)| (t.to_string(), i.as_bytes().to_vec()));
     }
-    let p = dir?.join(name).join(datei);
+    datei_von_platte(&dir?.join(name).join(datei))
+}
+
+/// Eine Datei aus dem Modulordner lesen -- mit Typ nach Endung.
+///
+/// Unbekannte Endungen werden **nicht** ausgeliefert (eine `.rs`-Datei im
+/// Modulordner ist kein Web-Inhalt).
+fn datei_von_platte(p: &Path) -> Option<(String, Vec<u8>)> {
     let typ = match p.extension().and_then(|e| e.to_str()) {
         Some("js") => "text/javascript; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
         Some("json") => "application/json",
         Some("svg") => "image/svg+xml",
         Some("png") => "image/png",
-        _ => return None, // unbekannte Endung: nicht ausliefern
+        _ => return None,
     };
-    std::fs::read(&p).ok().map(|b| (typ.to_string(), b))
+    std::fs::read(p).ok().map(|b| (typ.to_string(), b))
 }
 
 // --- Zustand --------------------------------------------------------------
