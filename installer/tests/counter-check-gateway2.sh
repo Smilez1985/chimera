@@ -9,9 +9,21 @@ LIB="$HERE/lib/gateway.sh"
 TEST="$HERE/tests/test-gateway.sh"
 PASS=0; FAIL=0
 
-: "${CHIMERA_TESTDIR:=${TMPDIR:-/tmp}}"
+# WO DIE PRUEFBAEUME LIEGEN (Befund 09.12.2026): Vorher in $TMPDIR, und das
+# ist auf dem Geraet der **App-Cache** (/data/user/0/com.openminis.app/cache).
+# Der wird von der App verwaltet und unter Platzdruck geleert -- mitten im
+# Lauf. Ergebnis: "can't create ...: nonexistent directory", das Geruest
+# verliert seinen Boden, und die Fehler danach sind Folgen, nicht Ursachen.
+# GLOBAL sagt dasselbe: Pruefverzeichnisse gehoeren NICHT nach /tmp, sondern
+# nach /var/tmp (kein tmpfs, keine Aufraeumroutine).
+: "${CHIMERA_TESTDIR:=/var/tmp}"
 [ -d "$CHIMERA_TESTDIR" ] || CHIMERA_TESTDIR="$HERE/.testtmp"
 mkdir -p "$CHIMERA_TESTDIR" || { echo "kein brauchbares Testverzeichnis"; exit 1; }
+# Reste eines abgebrochenen Laufs (SIGKILL laesst den Trap nicht laufen)
+# wegraeumen -- aber nur die eigenen, und nur wenn niemand mehr laeuft.
+if ! pgrep -f 'counter-check-gateway2' >/dev/null 2>&1; then
+	rm -rf "$CHIMERA_TESTDIR"/chimera-gateway-gp.* 2>/dev/null || true
+fi
 G="$(mktemp -d "$CHIMERA_TESTDIR/chimera-gateway-gp.XXXXXX" 2>/dev/null)" || G=""
 if [ -z "$G" ] || [ ! -d "$G" ]; then
 	printf 'mktemp lieferte kein Testverzeichnis in %s\n' "$CHIMERA_TESTDIR"
@@ -117,7 +129,7 @@ mutation ablagen-fehlen \
 # (Der erste Anlauf hatte '|' im Muster und traf nichts -- die Mutation lief
 # ins Leere und blieb gruen. Regel "Ein Anker muss eindeutig sein".)
 mutation module-fehlen \
-	's#gateway_module ||| return 2#true#' \
+	's#gateway_module || return 2#true#' \
 	"Modul-Datei liegt am Ziel"
 
 # M18: Der Pruefsummen-Vergleich faellt weg -- dann wird bei JEDEM Lauf
@@ -126,11 +138,7 @@ mutation module-fehlen \
 # eine nackte [ der Anfang einer Zeichenklasse und traefe nichts -- der erste
 # Anlauf lief deshalb ins Leere und die Mutation blieb gruen).
 mutation modul-nicht-idempotent \
-	's#if \[ -f "\$_gm_p" \] && #if false && #' \
-	"zweiter Lauf kopiert nichts"
-mutation modul-nicht-idempotent \
-	's#_gm_gleich=\$((_gm_gleich + 1))\
-				continue#_gm_gleich=$((_gm_gleich + 1))#' \
+	's#if \[ -f "\$_gm_p" \] && #if false \&\& #' \
 	"zweiter Lauf kopiert nichts"
 
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"

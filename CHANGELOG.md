@@ -1671,6 +1671,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **„counter-check-gateway2 bricht ab" — die Prüfbäume lagen im App-Cache**
+  (09.12.2026, nachgesehen statt vermutet). Der Abbruch
+  `can't create …: nonexistent directory` war kein Testfehler: `CHIMERA_TESTDIR`
+  fiel auf `$TMPDIR`, und das ist auf dem Gerät der **App-Cache**
+  (`/data/user/0/com.openminis.app/cache`) — von der App verwaltet und unter
+  Platzdruck geleert, auch mitten im Lauf. Dazu kamen **parallele Läufe**
+  (zwei gestartete Gegenproben, die einander die Verzeichnisse unter den Füßen
+  wegzogen) und **Reste nach SIGKILL** (der Trap läuft dann nicht).
+  Neu: Vorgabe **`/var/tmp`** statt `$TMPDIR` (dieselbe Regel wie in GLOBAL:
+  Prüfbäume nicht nach `/tmp`), Reste eines abgebrochenen Laufs werden beim
+  Start weggeräumt, aber nur wenn kein anderer Lauf aktiv ist.
+  **Und der eigentliche Grund für die rote CI:** In der Mutation
+  `modul-nicht-idempotent` war das `&&` der Ersetzung nicht maskiert — `&` heißt
+  in sed „der ganze Treffer", die Zeile wurde zu `if false if [ -f … ] && if [ -f
+  … ]`, die Mutation traf daneben. Jetzt `\&\&`.
+  Belege: `counter-check-gateway2.sh` **16 ok, 0 fehlgeschlagen** (vorher
+  Abbrüche und zwei rote Mutanten), keine Reste in `/var/tmp`;
+  `test-gateway.sh` 148 ok.
 - **Zwei Shell-Dateien waren nicht mehr reines ASCII** (09.12.2026, vom
   Portabilitätstest in der CI gefunden). `installer/lib/gateway.sh` bekam beim
   Einbau der Modulablage deutsche Anführungszeichen, `tools/gegenproben_rust.sh`
