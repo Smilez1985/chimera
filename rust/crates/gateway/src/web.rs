@@ -305,9 +305,15 @@ pub fn module_erkennen(dir: Option<&Path>, freigaben: Option<&Path>) -> (Vec<Mod
                         Ok(m) if ok.contains_key(&m.name) => {
                             if vom_installer(&m.name, &manifest_pfad()) {
                                 // Der Installer hat es aus dem Repo gelegt --
-                                // es ist die neuere Fassung des eingebauten
-                                // Moduls und ersetzt es (Regel „Sitzungen
-                                // sind Themen" braucht keinen Rust-Build).
+                                // es ist der **eingebaute** Stand, nur als
+                                // Datei statt einkompiliert. Deshalb gilt es
+                                // als eingebaut: sonst fielen seine Rechte
+                                // weg und jedes Modul meldete "kein Modul hat
+                                // das Recht ..." (am Pi gesehen, 09.12.2026).
+                                // Das Flag kommt deshalb aus `manifest_lesen`
+                                // mit `true`, nicht aus dem Datei-Weg.
+                                let mut m = m;
+                                m.eingebaut = true;
                                 ok.insert(m.name.clone(), m);
                             } else {
                                 fehler.push(format!("Modul {n}: Name schon vergeben, uebergangen"))

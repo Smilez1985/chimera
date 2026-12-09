@@ -1676,6 +1676,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Berechtigungsfehler in jedem Reiter: die Installer-Module galten als
+  „nachgelegt"** (09.12.2026, von smilez gemeldet — *„Berechtigungsfehler IN
+  JEDEM TAB!"*). Mein Umbau, der ein Modul aus dem Ordner das eingebaute
+  ersetzen lässt, übernahm es mit `eingebaut: false` (so liest `manifest_lesen`
+  es von der Platte). Folge: Das Modul hatte **keine Rechte** mehr — „kein Modul
+  hat das Recht 'anbieter-lesen'" in jedem Reiter, ungestylte Formulare, und der
+  Chat-Knopf ohne Wirkung.
+  Neu: Ein Modul, das der Installer aus dem Repo gelegt hat, **ist** das
+  eingebaute Modul — es wird mit `eingebaut = true` übernommen, damit seine
+  Rechte und die gemeinsame Gestaltung erhalten bleiben. Es unterscheidet sich
+  nur darin, woher der Text kommt (Datei statt `include_str!`).
+  Beleg: `cargo test -p chimera-gateway web::` **99 ok**; der Test
+  `ein_vom_installer_gelegtes_modul_ersetzt_das_eingebaute` prüft jetzt auch das
+  Flag (`assert!(chat.eingebaut)`) — vorher sah er nur die Ersetzung und ließ
+  den Rechteverlust durch.
+  **Sofortmaßnahme am Pi:** die Moduldateien beiseitegelegt
+  (`/opt/chimera/web/module.aus-2026-12-09`), bis das Binary mit dem Fix
+  eingespielt ist; die eingebauten Module tragen wieder Rechte und Gestaltung.
 - **Das Gateway lieferte weiter die einkompilierte Moduldatei — die Kopie des
   Installers war wirkungslos** (09.12.2026, am Pi gemessen). Die Datei im Ordner
   war **20 405 Byte**, ausgeliefert wurden **20 383** — also die Fassung aus dem

@@ -224,7 +224,11 @@ fn ein_vom_installer_gelegtes_modul_ersetzt_das_eingebaute() {
     match alt { Some(v) => std::env::set_var("CHIMERA_MANIFEST", v), None => std::env::remove_var("CHIMERA_MANIFEST") }
 
     let chat = m.iter().find(|x| x.name == "chat").unwrap();
-    assert!(!chat.eingebaut, "das Ordner-Modul hat das eingebaute ersetzt");
+    // Es ersetzt das eingebaute -- und es gilt auch als **eingebaut**.
+    // Sonst verliert es seine Rechte, und jedes Modul meldet am Gerät
+    // "kein Modul hat das Recht ..." (so am Pi passiert, 09.12.2026:
+    // Berechtigungsfehler in jedem Reiter).
+    assert!(chat.eingebaut, "das Installer-Modul gilt als eingebaut (Rechte bleiben)");
 }
 
 #[test]
