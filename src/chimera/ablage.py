@@ -39,6 +39,12 @@ log = logging.getLogger(__name__)
 
 #: Archive werden nach so vielen Sekunden gelöscht (3 Tage).
 ARCHIV_TTL = 3 * 24 * 3600
+#: Wie viele Chats entpackt im Archiv liegen (smilez, 09.12.2026: *„Entpackt
+#: Historie von 10 Chats, ab da wird gepackt (.tgz)"*). Entpackt heisst
+#: durchsuchbar ohne Auspacken; zehn reichen fuer die Faelle, in denen man
+#: etwas wiederfinden will.
+ARCHIV_ENTPACKT = 10
+
 #: Blockgröße beim Rückwärtslesen der ``verlauf.jsonl``. Klein genug, dass
 #: eine Seite selten mehr als einen Block liest, groß genug, dass ein langer
 #: Verlauf nicht in 1000 Aufrufen gelesen wird.
@@ -212,6 +218,176 @@ class Ablage:
         return time.strftime("%Y%m%d-%H%M%S", time.localtime(self._jetzt())) \
             + "-" + uuid.uuid4().hex[:6]
 
+    # --- Metadaten: Titel und Zeitraum (Regel „Sitzungen sind Themen") -----
+
+    def meta(self, sid: str) -> dict:
+        """Titel und Zeitraum einer Sitzung; ``{}``, wenn es keine gibt.
+
+        Die Datei liegt **im Sitzungsordner** (``meta.json``) und wandert mit
+        ihm ins Archiv. So gibt es eine Wahrheit über eine Sitzung, und die
+        Suche kann Treffer benennen, ohne den Verlauf zu lesen.
+        """
+        for kandidat in (self._dir(sid) / "meta.json",
+                         self.wurzel / "archiv" / sid / "meta.json"):
+            try:
+                return json.loads(kandidat.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+        return {}
+
+    def titel(self, sid: str) -> str:
+        t = str(self.meta(sid).get("titel") or "").strip()
+        return t or f"ohne Titel ({sid[:8]})"
+
+    def titel_setzen(self, sid: str, titel: str) -> None:
+        """Einen Titel setzen — nur **einmal** je Sitzung.
+
+        Der Nutzer setzt ihn beim Anlegen; tut er es nicht, darf der Agent
+        ihn aus dem ersten Satz bilden (smilez, 09.12.2026). Ein späterer
+        Aufruf ändert nichts: ein Titel, der sich nach jedem Turn ändert,
+        ist keiner.
+        """
+        titel = " ".join(str(titel or "").split())[:80]
+        if not titel:
+            return
+        d = self._dir(sid)
+        if not d.is_dir():
+            return
+        ziel = d / "meta.json"
+        vorhanden = self.meta(sid)
+        if str(vorhanden.get("titel") or "").strip():
+            return
+        vorhanden["titel"] = titel
+        vorhanden.setdefault("angelegt", round(self._jetzt(), 3))
+        _atomar(ziel, json.dumps(vorhanden, ensure_ascii=False) + "\n")
+
+    # --- Archiv -----------------------------------------------------------
+
+    def archivieren(self, sid: str) -> bool:
+        """Eine Sitzung ins Archiv schieben (ohne neue anzulegen).
+
+        Die zehn juengsten liegen **entpackt** (``archiv/<id>/``) und sind
+        damit ohne Auspacken durchsuchbar; aeltere wandern nach
+        ``archiv/<id>.tgz`` (smilez, 09.12.2026: *„Entpackt Historie von 10
+        Chats, ab da wird gepackt"*).
+        """
+        with self._lock:
+            d = self._dir(sid)
+            if not d.is_dir():
+                return False
+            archiv = self.wurzel / "archiv"
+            archiv.mkdir(parents=True, exist_ok=True)
+            ziel = archiv / sid
+            if ziel.exists():
+                shutil.rmtree(ziel, ignore_errors=True)
+            shutil.move(str(d), str(ziel))
+            # Zeiger: nicht auf eine Sitzung zeigen lassen, die im Archiv liegt.
+            for name in ("haupt", "alt"):
+                z = self.wurzel / name
+                try:
+                    if z.read_text(encoding="utf-8").strip() == sid:
+                        z.unlink()
+                except OSError:
+                    pass
+            self._archiv_politik()
+            return True
+
+    def _archiv_politik(self) -> None:
+        """Die juengsten ARCHIV_ENTPACKT entpackt lassen, den Rest packen."""
+        archiv = self.wurzel / "archiv"
+        dirs = [p for p in archiv.glob("*") if p.is_dir() and _ID.match(p.name)]
+        dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        for alt in dirs[ARCHIV_ENTPACKT:]:
+            ziel = archiv / f"{alt.name}.tgz"
+            tmp = ziel.with_name(ziel.name + ".neu")
+            try:
+                with tarfile.open(tmp, "w:gz") as t:
+                    t.add(alt, arcname=alt.name)
+                with tarfile.open(tmp) as t:          # auspackbar?
+                    if not [m for m in t.getmembers() if m.isfile()]:
+                        raise AblageFehler("Archiv leer nach dem Packen")
+                os.replace(tmp, ziel)
+                shutil.rmtree(alt)
+            except (OSError, tarfile.TarError, AblageFehler) as exc:
+                log.warning("Archiv %s nicht gepackt: %s", alt.name, exc)
+                tmp.unlink(missing_ok=True)
+
+    def suchen(self, begriff: str, max_treffer: int = 20) -> list[dict]:
+        """Sitzungen mit einer Fundstelle; aktive, entpackte und gepackte.
+
+        Liefert je Treffer ``{"sitzung", "titel", "zeile", "ausschnitt"}`` --
+        **keinen** Verlauf. Die Grenze gilt hart (ein Modell, das 10000
+        fragt, bekommt ``max_treffer``).
+        """
+        wort = str(begriff or "").strip().lower()
+        if len(wort) < 3:
+            return []
+        try:
+            grenze = max(1, min(int(max_treffer), 50))
+        except (TypeError, ValueError):
+            grenze = 20
+        treffer: list[dict] = []
+
+        def aus_zeilen(sid: str, zeilen):
+            for i, z in enumerate(zeilen, start=1):
+                if len(treffer) >= grenze:
+                    return
+                text = z.decode("utf-8", "replace") if isinstance(z, bytes) else z
+                if wort not in text.lower():
+                    continue
+                e = self._eine(text.encode("utf-8"))
+                inhalt = ""
+                if e is not None:
+                    inhalt = str(e.get("inhalt") or e.get("zusammenfassung") or "")
+                stelle = inhalt.lower().find(wort)
+                if stelle < 0:
+                    continue
+                a = max(0, stelle - 40)
+                treffer.append({"sitzung": sid, "titel": self.titel(sid), "zeile": i,
+                                "ausschnitt": inhalt[a:a + 120].replace("\n", " ")})
+
+        # 1. was in sitzungen/ liegt -- aktive UND die vorige ("alt"). Die
+        #    vorige bleibt bis zum uebernaechsten Wechsel hier liegen; wer nur
+        #    `aktiv()` durchsucht, uebersieht genau den Chat, den man gerade
+        #    verlassen hat (im Test aufgefallen, 09.12.2026).
+        for d in sorted((self.wurzel / "sitzungen").glob("*")):
+            if len(treffer) >= grenze:
+                break
+            if not d.is_dir() or not _ID.match(d.name):
+                continue
+            try:
+                with open(d / "verlauf.jsonl", "rb") as f:
+                    aus_zeilen(d.name, f)
+            except OSError:
+                continue
+        # 2. entpackte Archive
+        for d in sorted((self.wurzel / "archiv").glob("*")):
+            if len(treffer) >= grenze:
+                break
+            if not d.is_dir() or not _ID.match(d.name):
+                continue
+            try:
+                with open(d / "verlauf.jsonl", "rb") as f:
+                    aus_zeilen(d.name, f)
+            except OSError:
+                continue
+        # 3. gepackte Archive (nur lesen, nichts entpacken)
+        for p in sorted((self.wurzel / "archiv").glob("*.tgz")):
+            if len(treffer) >= grenze:
+                break
+            sid = p.name[:-4]
+            if not _ID.match(sid):
+                continue
+            try:
+                with tarfile.open(p) as t:
+                    m = t.extractfile(f"{sid}/verlauf.jsonl")
+                    if m is None:
+                        continue
+                    aus_zeilen(sid, m.read().splitlines())
+            except (OSError, tarfile.TarError, KeyError):
+                continue
+        return treffer
+
     def schreibbar(self, sid: str) -> bool:
         """Nur die Hauptsitzung nimmt Eingaben an (Regel 5s)."""
         return sid == self.aktiv()
@@ -259,13 +435,25 @@ class Ablage:
     # (Export, Übergabe, Abspielen des Fensters).
 
     def _quelle(self, sid: str) -> tuple[Path | None, Path | None]:
-        """(Verlaufsdatei, Archiv) — die Datei hat Vorrang."""
+        """(Verlaufsdatei, Archiv) — die Datei hat Vorrang.
+
+        Drei Orte, in dieser Reihenfolge (Regel „Sitzungen sind Themen",
+        09.12.2026): die laufende Sitzung, das **entpackte** Archiv
+        (``archiv/<id>/``, die zehn juengsten — durchsuchbar und lesbar ohne
+        Auspacken) und das **gepackte** (``archiv/<id>.tgz``, aeltere).
+        """
         d = self._dir(sid)
         pfad = d / "verlauf.jsonl"
         if pfad.exists():
             return pfad, None
-        arch = self.wurzel / "archiv" / f"{sid}.tar.gz"
-        return None, (arch if arch.exists() else None)
+        entpackt = self.wurzel / "archiv" / sid / "verlauf.jsonl"
+        if entpackt.exists():
+            return entpackt, None
+        for name in (f"{sid}.tgz", f"{sid}.tar.gz"):
+            arch = self.wurzel / "archiv" / name
+            if arch.exists():
+                return None, arch
+        return None, None
 
     @staticmethod
     def _eine(zeile: bytes) -> dict | None:

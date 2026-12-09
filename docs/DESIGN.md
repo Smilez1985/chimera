@@ -4913,6 +4913,47 @@ Alle fünf sind unabhängig voneinander und einzeln testbar.
 
 ## Gedächtnis und Sitzungen
 
+### Regel „Sitzungen sind Themen" (09.12.2026)
+
+Auftrag smilez: *„es muss möglich sein einen neuen leeren Chat zu starten sowie
+einen Chat ins Archiv zu schieben, sowie das Archiv der Chats zu durchsuchen
+und auf einen der Chats zu verweisen, so das der Agent aus dem aktuell aktiven
+Chat nochmal dort nachsehen kann. Aktuell bekommt der Agent ja immer den ganzen
+Chat, also auch den Off topic … Das bläht den KV Cache auf."*
+
+**Das Problem ist der Kontext, nicht der Speicher.** Jeder Turn schickt den
+ganzen aktiven Verlauf: Ein Gespräch, das drei Themen berührt hat, kostet bei
+jedem Token alle drei. Der KV-Cache hilft nur beim **unveränderten Präfix** —
+Off-Topic mitten im Chat ist deshalb teuer, bis der Chat endet.
+
+**Vier Handlungen, vier Regeln:**
+
+| Handlung | Wer | Was passiert |
+|---|---|---|
+| **Neuer Chat** | **nur der Nutzer**; der Agent darf es vorschlagen („dieses Thema ist durch") | neue Sitzung mit Titel, die alte wandert ins Archiv, `haupt` zeigt auf die neue |
+| **Ins Archiv schieben** | der Nutzer | Sitzungsverzeichnis verlässt `sitzungen/`, der Zeiger fällt auf die vorige Sitzung zurück oder auf eine neue leere |
+| **Archiv durchsuchen** | beide — Werkzeug `chat_suchen` | Treffer mit Titel, Datum, Zeile und Ausschnitt; **nie** der ganze Verlauf |
+| **Dort nachsehen** | der Agent — Werkzeug `chat_lesen` | ein Stück (max. 60 Zeilen) aus einer genannten Sitzung, aktive oder archivierte |
+
+**Der Titel.** Setzt der Nutzer keinen, darf der Agent einen setzen — aus dem
+ersten Satz des Turns, nicht erfunden. Ein Chat ohne Titel heißt
+„ohne Titel (Datum)" — lieber ehrlich leer als geraten.
+
+**Die Ablage ist entpackt, solange sie jung ist** (smilez: *„Entpackt Historie
+von 10 Chats, ab da wird gepackt (.tgz)"*). Die **zehn jüngsten** Chats liegen
+als Verzeichnis in `archiv/<id>/` — durchsuchbar mit `grep`, ohne Auspacken.
+Ältere wandern nach `archiv/<id>.tgz`. Beim Archivieren prüft derselbe Weg wie
+heute: erst packen, auspacken und vergleichen, dann löschen.
+
+**Zugriff, nicht Pfad:** Beide Werkzeuge kennen nur Sitzungs-IDs, keine Pfade
+und kein Recht. Die Ablage kennt ihre Sitzungen selbst (`_ID`-Muster, kein
+`..`), und `chat_lesen` benutzt dieselben harten Grenzen wie `nachlesen`
+(höchstens 60 Zeilen, kein „1 bis 10000").
+
+**Was das für den Kontext ändert:** Der aktive Verlauf ist ein Thema. Was
+früher war, kostet nichts und ist einen Werkzeugaufruf entfernt — wie
+`nachlesen` es für den verdichteten Teil des eigenen Verlaufs schon tut.
+
 Entschieden am 16.10.2026. Ersetzt das Verdichten in `agent/loop.py` (`_compact()`), das kürzt, wenn die Zusammenfassung scheitert, und den Verlauf nur im Speicher hält.
 
 ### Architekturregel 8c — Das Gedächtnis verdichtet sich nach oben, und nichts fällt dabei heraus

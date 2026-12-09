@@ -632,6 +632,24 @@ class Toolbox:
         ), self._list_dir)
 
         self.add(ToolSpec(
+            "chat_suchen",
+            "In allen frueheren Chats nach einer Fundstelle suchen. Liefert "
+            "Sitzungs-ID, Titel, Zeile und Ausschnitt -- keinen Verlauf.",
+            {"begriff": "Wort oder Wendung, mindestens drei Zeichen"},
+            ("begriff",),
+        ), self._chat_suchen)
+
+        self.add(ToolSpec(
+            "chat_lesen",
+            "Ein Stueck aus einem frueheren Chat im Wortlaut (hoechstens 60 "
+            "Zeilen). Die Sitzungs-ID kommt aus chat_suchen.",
+            {"sitzung": "Sitzungs-ID aus chat_suchen",
+             "von": "erste Zeile, 1-basiert (leer = 1)",
+             "bis": "letzte Zeile (leer = von + 59)"},
+            ("sitzung",),
+        ), self._chat_lesen)
+
+        self.add(ToolSpec(
             "gesicht",
             "Was das Gesicht gerade zeigt: Ausdruck, Zustand, laufende "
             "Sperre, Idle-Filler und das gezeichnete Bild. Keine Argumente.",
@@ -864,6 +882,76 @@ class Toolbox:
             if eigen:
                 teile.append(f"Zuletzt selbst gesetzt: {eigen}")
         teile.extend(_bild_zeilen(self.root))
+        return "\n".join(teile)
+
+    def _chat_suchen(self, begriff: str) -> str:
+        """In allen Sitzungen nach einer Fundstelle suchen (Regel „Sitzungen
+        sind Themen", 09.12.2026).
+
+        Der Agent bekommt **Fundstellen**, keinen Verlauf: Sitzungs-ID, Titel,
+        Zeilennummer und ein Ausschnitt. Mit ID und Zeile kann er
+        ``chat_lesen`` aufrufen. So bleibt der aktive Kontext ein Thema, und
+        Off-Topic kostet nichts, bis jemand nachsieht.
+        """
+        if self.ablage is None:
+            return "Keine Sitzungsablage angeschlossen — Suchen geht hier nicht."
+        wort = str(begriff or "").strip()
+        if len(wort) < 3:
+            return "Bitte mindestens drei Zeichen angeben — sonst trifft fast alles."
+        try:
+            treffer = self.ablage.suchen(wort, NACHLESEN_MAX // 3)
+        except Exception as exc:                     # noqa: BLE001
+            return f"Ablage nicht lesbar: {type(exc).__name__}: {exc}"
+        if not treffer:
+            return f"Nichts gefunden zu {wort!r} (aktive Sitzung und Archiv)."
+        teile = [f"Treffer zu {wort!r} — mit 'chat_lesen' den Wortlaut holen:"]
+        for t in treffer:
+            teile.append(f"- {t['sitzung']} · {t['titel']} · Zeile {t['zeile']}: "
+                         f"…{t['ausschnitt']}…")
+        return "\n".join(teile)
+
+    def _chat_lesen(self, sitzung: str, von: str = "", bis: str = "") -> str:
+        """Ein Stueck aus einer **anderen** Sitzung im Wortlaut (09.12.2026).
+
+        Dieselben harten Grenzen wie ``nachlesen`` (max. ``NACHLESEN_MAX``
+        Zeilen), aber mit Sitzungs-ID statt "diese Sitzung". Gelesen wird aus
+        dem aktiven Verlauf oder aus dem Archiv -- die Ablage kennt beide.
+        Kein Pfad, kein Recht: die ID muss ihrem Muster entsprechen.
+        """
+        if self.ablage is None:
+            return "Keine Sitzungsablage angeschlossen — chat_lesen geht hier nicht."
+        sid = str(sitzung or "").strip()
+        if not sid:
+            return "Bitte die Sitzungs-ID angeben (steht vor jedem Treffer)."
+        try:
+            a = int(str(von).strip() or 1)
+            b = int(str(bis).strip()) if str(bis).strip() else a + NACHLESEN_MAX - 1
+        except (TypeError, ValueError):
+            return "Bitte 'von'/'bis' als Zahlen angeben (1-basiert)."
+        if a < 1:
+            return "Zeilen zaehlen ab 1."
+        if b < a:
+            return "'bis' liegt vor 'von'."
+        if b - a + 1 > NACHLESEN_MAX:
+            b = a + NACHLESEN_MAX - 1
+        try:
+            zeilen = self.ablage.lesen_zeilen(sid, a, b)
+        except Exception as exc:                     # noqa: BLE001
+            return f"Sitzung {sid!r} nicht lesbar: {type(exc).__name__}: {exc}"
+        if not zeilen:
+            return (f"Zu {sid!r} steht zu den Zeilen {a}-{b} nichts "
+                    "(unbekannte Sitzung, falscher Bereich oder leer).")
+        teile = [f"{self.ablage.titel(sid)}, Zeilen {a}-{b} "
+                 "(Wortlaut aus einer frueheren Sitzung):"]
+        for nr, e in zeilen:
+            if e.get("art") != "nachricht":
+                continue
+            rolle = {"user": "Nutzer", "assistant": "Chimera",
+                     "tool": "Werkzeug"}.get(e.get("rolle"), e.get("rolle"))
+            inhalt = " ".join(str(e.get("inhalt") or "").split())
+            if len(inhalt) > ZEILE_MAX:
+                inhalt = inhalt[:ZEILE_MAX] + " [gekuerzt]"
+            teile.append(f"{nr} {rolle}: {inhalt}")
         return "\n".join(teile)
 
     def _read_file(self, path: str) -> str:

@@ -236,11 +236,59 @@ class Session:
             if f in self._subs:
                 self._subs.remove(f)
 
-    def neu(self, tuer: str) -> None:
-        """Das Gespräch von vorn -- für die Sitzung, nie für eine Tür (Regel 5i)."""
+    def neu(self, tuer: str, titel: str = "") -> str:
+        """Einen neuen Chat anfangen (Regel „Sitzungen sind Themen", 09.12.2026).
+
+        Drei Schritte, in dieser Reihenfolge, damit nichts verloren geht:
+
+        1. Die **neue** Sitzung anlegen (mit Titel, bevor irgendetwas
+           hineingeschrieben wird -- die Suche soll sie benennen können).
+        2. Den Zeiger umsetzen (``ablage.wechseln``: erst auf die Platte,
+           dann ``haupt``).
+        3. Die **alte** ins Archiv schieben.
+
+        Ohne Ablage (Tests, Türen ohne Sitzung) bleibt es beim Leeren des
+        Verlaufs im Speicher -- das ist der alte Weg und heisst dann auch so.
+
+        Der Nutzer entscheidet, wann ein Thema durch ist; der Agent darf es
+        vorschlagen, ruft das hier aber nicht selbst auf (smilez, 09.12.2026).
+        """
+        titel = " ".join(str(titel or "").split())[:80]
+        if self.ablage is None:
+            with self._lock:
+                self.agent.history.clear()
+            self.emit("neu", tuer, "Verlauf geleert")
+            return ""
+        alte = self.ablage.aktiv()
         with self._lock:
+            # Erst die neue Sitzung samt Titel, dann der Zeiger, dann das
+            # Archiv: bricht es dazwischen ab, zeigt ``haupt`` auf eine
+            # vollständige Sitzung (dieselbe Reihenfolge wie ``wechseln``).
+            sid = self.ablage.wechseln("")
+            if titel:
+                self.ablage.titel_setzen(sid, titel)
             self.agent.history.clear()
-        self.emit("neu", tuer, "Verlauf geleert")
+        if alte and alte != sid:
+            self.ablage.archivieren(alte)
+        self.emit("neu", tuer, "Neuer Chat" + (f": {titel}" if titel else ""))
+        return sid
+
+    def archivieren(self, tuer: str) -> str:
+        """Den laufenden Chat ins Archiv schieben, ohne einen neuen zu oeffnen.
+
+        Danach ist ``haupt`` leer; der naechste Zugriff legt eine leere
+        Sitzung an (``ablage.aktiv``). Auch das ist eine Handlung des
+        Nutzers, nicht des Agenten.
+        """
+        if self.ablage is None:
+            return ""
+        alte = self.ablage.aktiv()
+        with self._lock:
+            ok = self.ablage.archivieren(alte)
+            self.agent.history.clear()
+        if ok:
+            self.emit("neu", tuer, "Chat ins Archiv geschoben")
+        return alte if ok else ""
 
     def _verbrauch_melden(self, turn: "Turn") -> None:
         """Den Verbrauch des Umlaufs nach draussen geben (Gateway-Ablage).
