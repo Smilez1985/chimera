@@ -110,5 +110,17 @@ mutation ablagen-fehlen \
 	's|^	gateway_ablagen \|\| return 2$|	true|' \
 	"Ablage fehlt: config/anbieter"
 
+# M17: Die Web-Module werden nicht kopiert (smilez, 09.12.2026: sie kommen aus
+# dem Repo, nicht aus dem Binary). Dann fehlt am Ziel die neue chat.js.
+mutation module-fehlen \
+	's|^	gateway_module \|\| return 2$|	true|' \
+	"Modul-Datei liegt am Ziel"
+
+# M18: Der Vergleich faellt weg -- dann wird bei JEDEM Lauf kopiert und die
+# Zusage "idempotent" ist nur noch ein Wort.
+mutation modul-nicht-idempotent \
+	's|if \[ -f "\$_gm_p" \] && \[ "\$(sha256sum "\$_gm_p"|if false && [ "$(sha256sum "$_gm_p"|' \
+	"zweiter Lauf kopiert nichts"
+
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

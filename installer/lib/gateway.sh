@@ -361,7 +361,7 @@ gateway_web_hilfe() {
 }
 
 #: Die Module der Web-Oberflaeche liegen im Repo unter diesem Pfad und
-#: werden **kopiert**, nicht eingepflegt (smilez, 09.12.2026: *„er muss einfach
+#: werden **kopiert**, nicht eingepflegt (smilez, 09.12.2026: *"er muss einfach
 #: den Modulordner aus dem repo kopieren, dann muessen wir den Inhalt nicht
 #: jedes Mal im Installer einpflegen, sondern nur im repo in den modules Ordner
 #: schieben"*).
@@ -371,9 +371,14 @@ gateway_web_hilfe() {
 #: idempotent (nur was sich aendert wird kopiert), mit Pruefsumme im Manifest
 #: und damit rueckbaubar.
 gateway_module_quelle() {
-	for _gm in "$CHIMERA_CODE/rust/crates/gateway/web/module"; do
-		[ -d "$_gm" ] && { printf '%s' "$_gm"; return 0; }
-	done
+	# Unter CHIMERA_ROOT pruefen (Tests und fremde Wurzeln): CHIMERA_CODE ist
+	# ein ZIELPFAD ohne Wurzel, genau wie CHIMERA_OPT.
+	_gm_wurzel="$(rootpath "$CHIMERA_CODE")"
+	_gm_rel="rust/crates/gateway/web/module"
+	if [ -d "$_gm_wurzel/$_gm_rel" ]; then
+		printf '%s' "$_gm_wurzel/$_gm_rel"
+		return 0
+	fi
 	return 1
 }
 

@@ -3,16 +3,16 @@
 #
 # Warum es das gibt: Die Gegenproben in `rust/` laufen **nie** in der CI (sie
 # kosten je 5-15 Minuten und bauen jeweils neu). Sie laufen nur, wenn jemand
-# daran denkt — und genau das ist der Fehler, den sie finden sollen: heute
-# waren vier Verfälschungen tot, ohne dass es jemandem auffiel.
+# daran denkt - und genau das ist der Fehler, den sie finden sollen: heute
+# waren vier Verfaelschungen tot, ohne dass es jemandem auffiel.
 #
 # Aufruf:
 #   tools/gegenproben_rust.sh                 # alle in rust/
 #   tools/gegenproben_rust.sh web status      # nur die genannten
 #
-# Ausgabe: je Skript eine Zeile mit Rückgabecode und der letzten Bilanzzeile
+# Ausgabe: je Skript eine Zeile mit Rueckgabecode und der letzten Bilanzzeile
 # ("rot: N  gruen (schlecht): M"), am Ende eine Zusammenfassung.
-# Rückgabe: 0 = alle grün, 1 = mindestens eine rot, 2 = Aufruffehler.
+# Rueckgabe: 0 = alle gruen, 1 = mindestens eine rot, 2 = Aufruffehler.
 set -u
 HIER="$(cd "$(dirname "$0")" && pwd)"
 RUST="$(cd "$HIER/../rust" && pwd)"
@@ -46,5 +46,5 @@ for f in $liste; do
 done
 
 echo
-echo "Bilanz: $gesamt Laeufe, $schlecht nicht grün"
+echo "Bilanz: $gesamt Laeufe, $schlecht nicht gruen"
 [ "$schlecht" -eq 0 ]
