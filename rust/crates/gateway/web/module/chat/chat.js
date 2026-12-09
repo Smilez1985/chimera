@@ -135,6 +135,8 @@ class ChimeraChat extends HTMLElement {
         <label>Denken: <select id="d-wahl"></select></label>
         <label title="Gesicht im Chat zeigen (verschiebbar)"><input type="checkbox" id="gesicht"> Gesicht</label>
         <label title="Systemtext im Verlauf zeigen"><input type="checkbox" id="meta"> Systemtext</label>
+        <button type="button" id="neu" title="Neuen Chat anfangen (das Thema ist durch)">+ Chat</button>
+        <button type="button" id="archiv" title="Diesen Chat ins Archiv schieben">Archiv</button>
       </div>
       <div id="flaeche">
         <div id="liste"></div>
@@ -174,6 +176,15 @@ class ChimeraChat extends HTMLElement {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); this.senden(); }
     });
     this.wahl.addEventListener("change", () => this.sitzungWechseln());
+    // Neuer Chat und Archivieren (Regel „Sitzungen sind Themen", 09.12.2026):
+    // die HANDLUNG entscheidet der Nutzer -- der Agent darf sie nur
+    // vorschlagen. Beide Wege fragen vorher nach, weil sie den laufenden
+    // Chat beenden; das ist unumkehrbar (der Chat bleibt lesbar, aber die
+    // Hauptsitzung ist eine andere).
+    const neuKnopf = this.shadowRoot.getElementById("neu");
+    if (neuKnopf) neuKnopf.addEventListener("click", () => this.neueSitzung());
+    const archKnopf = this.shadowRoot.getElementById("archiv");
+    if (archKnopf) archKnopf.addEventListener("click", () => this.archivieren());
     this.eingabeEinrichten();
     // Beim Hochscrollen rueckwaerts nachladen (Nutzerbefund 14.11.: nach
     // einem Neuladen war der Verlauf weg).
@@ -593,6 +604,30 @@ class ChimeraChat extends HTMLElement {
     this.dWahl.disabled = false;
     this.dWahl.appendChild(this.option("", "Vorgabe"));
     for (const st of stufen) this.dWahl.appendChild(this.option(st, st));
+  }
+
+  /// Einen neuen Chat anfangen. Titel optional -- ohne setzt der Agent ihn
+  /// aus dem ersten Satz (Regel „Sitzungen sind Themen").
+  async neueSitzung() {
+    let titel = "";
+    try { titel = (window.prompt("Titel fuer den neuen Chat (leer = spaeter aus dem ersten Satz)", "") || "").trim(); }
+    catch (_) { titel = ""; }
+    if (titel.length > 80) titel = titel.slice(0, 80);
+    const r = await window.chimera.api("/api/chat/neu", {
+      method: "POST", body: JSON.stringify(titel ? { titel } : {}),
+    });
+    if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "Chat nicht angelegt"); return; }
+    await this.sitzungenLaden();
+  }
+
+  /// Den laufenden Chat ins Archiv schieben (ohne neuen anzufangen).
+  async archivieren() {
+    const sicher = window.confirm("Diesen Chat ins Archiv schieben? Lesbar bleibt er, "
+      + "die naechste Nachricht beginnt einen neuen Chat.");
+    if (!sicher) return;
+    const r = await window.chimera.api("/api/chat/archivieren", { method: "POST", body: "{}" });
+    if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "nicht archiviert"); return; }
+    await this.sitzungenLaden();
   }
 
   async sitzungenLaden() {
