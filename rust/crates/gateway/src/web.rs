@@ -245,6 +245,32 @@ pub fn manifest_lesen(verzeichnis: &str, text: &str, eingebaut: bool) -> Result<
 /// Alle gueltigen Module: eingebaute, dann Dateien aus `dir`. Gleicher Name:
 /// das eingebaute gewinnt (ein nachgelegtes darf es nicht ersetzen). Ergebnis
 /// sortiert nach Reihenfolge, dann Name; zweiter Teil sind die Meldungen.
+/// Hat der Installer dieses Modul aus dem Repo gelegt?
+///
+/// Seit 09.12.2026 legt der Installer die Web-Module als **Dateien** ab
+/// (`/opt/chimera/web/module/…`) statt sie ins Binary zu bauen (smilez:
+/// *„dann muessen wir den Inhalt nicht jedes Mal im Installer einpflegen,
+/// sondern nur im repo in den modules Ordner schieben"*). Damit das wirkt,
+/// muss ein so gelegtes Modul das **eingebaute** ersetzen duerfen -- es kommt
+/// vom Installer (root, aus dem Repo), nicht vom Agenten.
+///
+/// Die Unterscheidung kommt aus dem Manifest: nur was dort mit Pfad steht,
+/// gilt als „vom Installer gelegt". Ein von Hand oder vom Agenten
+/// nachgelegtes Modul steht dort nicht und ueberschreibt weiterhin nichts
+/// (DESIGN 5v, Punkt 2 -- die Regel vom 04.12. bleibt).
+fn vom_installer(name: &str, manifest: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(manifest) else { return false };
+    let marker = format!("/web/module/{name}/");
+    text.lines().any(|z| z.contains(&marker))
+}
+
+/// Wo das Manifest des Installers liegt (eine Wahrheit, uebersteuerbar fuer
+/// Tests und fremde Wurzeln).
+fn manifest_pfad() -> std::path::PathBuf {
+    std::path::PathBuf::from(std::env::var("CHIMERA_MANIFEST")
+        .unwrap_or_else(|_| "/opt/chimera/state/manifest.tsv".to_string()))
+}
+
 pub fn module_erkennen(dir: Option<&Path>, freigaben: Option<&Path>) -> (Vec<Modul>, Vec<String>) {
     let mut ok: BTreeMap<String, Modul> = BTreeMap::new();
     let mut fehler = Vec::new();
@@ -277,7 +303,15 @@ pub fn module_erkennen(dir: Option<&Path>, freigaben: Option<&Path>) -> (Vec<Mod
                     Ok(t) => match manifest_lesen(&n, &t, false) {
                         Err(f) => fehler.push(format!("Modul {n}: {f}")),
                         Ok(m) if ok.contains_key(&m.name) => {
-                            fehler.push(format!("Modul {n}: Name schon vergeben, uebergangen"))
+                            if vom_installer(&m.name, &manifest_pfad()) {
+                                // Der Installer hat es aus dem Repo gelegt --
+                                // es ist die neuere Fassung des eingebauten
+                                // Moduls und ersetzt es (Regel „Sitzungen
+                                // sind Themen" braucht keinen Rust-Build).
+                                ok.insert(m.name.clone(), m);
+                            } else {
+                                fehler.push(format!("Modul {n}: Name schon vergeben, uebergangen"))
+                            }
                         }
                         Ok(m) => {
                             // DESIGN 5v, Punkt 2: "Neu gefunden heisst
