@@ -110,5 +110,28 @@ mutation ablagen-fehlen \
 	's|^	gateway_ablagen \|\| return 2$|	true|' \
 	"Ablage fehlt: config/anbieter"
 
+# M17: Die Web-Module werden nicht kopiert (smilez, 09.12.2026: sie kommen aus
+# dem Repo, nicht aus dem Binary). Dann fehlt am Ziel die neue chat.js.
+# Anker OHNE '|' im Muster -- '|' ist das sed-Trennzeichen der anderen
+# Mutationen. Deshalb hier '#' als Trenner und beide Zeichen bedacht:
+# (Der erste Anlauf hatte '|' im Muster und traf nichts -- die Mutation lief
+# ins Leere und blieb gruen. Regel "Ein Anker muss eindeutig sein".)
+mutation module-fehlen \
+	's#gateway_module ||| return 2#true#' \
+	"Modul-Datei liegt am Ziel"
+
+# M18: Der Pruefsummen-Vergleich faellt weg -- dann wird bei JEDEM Lauf
+# kopiert und die Zusage "idempotent" ist nur noch ein Wort.
+# Anker ist die halbe Bedingung, mit \[ fuer die eckige Klammer (in BRE ist
+# eine nackte [ der Anfang einer Zeichenklasse und traefe nichts -- der erste
+# Anlauf lief deshalb ins Leere und die Mutation blieb gruen).
+mutation modul-nicht-idempotent \
+	's#if \[ -f "\$_gm_p" \] && #if false && #' \
+	"zweiter Lauf kopiert nichts"
+mutation modul-nicht-idempotent \
+	's#_gm_gleich=\$((_gm_gleich + 1))\
+				continue#_gm_gleich=$((_gm_gleich + 1))#' \
+	"zweiter Lauf kopiert nichts"
+
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
