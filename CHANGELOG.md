@@ -2044,6 +2044,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **Rust-Abhängigkeiten nachgezogen: `cargo deny` war rot an `serde_json`**
+  (09.12.2026, vom CI-Job gemeldet, nicht vom Code). Drei Advisories
+  (`RUSTSEC-2026-0649` `RawValue` aus einer Map, `-0650` Stack-Überlauf beim
+  Parsen tiefer Verschachtelung, `-0659` nicht-UTF-8-Fehlermeldung bei `bool`
+  als Kartenschlüssel) und zwei **yanked** Crates (`serde` 1.0.229,
+  `serde_core` 1.0.229). Jeder Rust-Lauf wurde damit rot — unabhängig davon,
+  was im Commit stand.
+  Neu: `serde_json` 1.0.154 → **1.0.157**, `serde`/`serde_core`/`serde_derive`
+  1.0.229 → **1.0.230** (Cargo.lock).
+  Belege: `cargo test -p chimera-gateway` **657 ok**; `cargo deny check`
+  **advisories ok, bans ok, licenses ok, sources ok**.
 - **Modul-Dienste anlegen: modular, idempotent, mit Rechte-Matrix**
   (03.12.2026, DESIGN 5v Punkt 4b). `installer/lib/moduldienst.sh` macht die
   Systemaufrufe (Nutzer, Unit, `systemctl`, Manifest), `chimera-gateway
