@@ -666,8 +666,29 @@ class Ablage:
         return abspielen(self.lesen(self.aktiv()))
 
     def sitzungen(self) -> dict:
-        arch = sorted(p.name[:-7] for p in (self.wurzel / "archiv").glob("*.tar.gz"))
-        return {"haupt": self.aktiv(), "alt": self.alt(), "archiv": arch}
+        """Was es gibt: aktive Sitzung, vorige und das Archiv **mit Titeln**.
+
+        Seit dem 09.12.2026 liegen die jungen Archive als Verzeichnis
+        (`archiv/<id>/`) und nur die aelteren als `archiv/<id>.tgz`. Vorher
+        sammelte diese Funktion nur `*.tar.gz` ein -- nach dem Umbau war das
+        Archiv damit **leer**, obwohl Chats darin lagen (smilez sah es:
+        "kann keinen Chat aus dem Archiv mehr laden").
+        """
+        archiv: list[dict] = []
+        basis = self.wurzel / "archiv"
+        for p in sorted(basis.glob("*")):
+            if p.is_dir() and _ID.match(p.name):
+                sid, zeit = p.name, p.stat().st_mtime
+            elif p.name.endswith(".tgz") and _ID.match(p.name[:-4]):
+                sid, zeit = p.name[:-4], p.stat().st_mtime
+            else:
+                continue
+            meta = self.meta(sid)
+            archiv.append({"id": sid, "titel": self.titel(sid),
+                           "zeit": float(meta.get("angelegt") or zeit)})
+        # Neueste zuerst -- im Chat soll der letzte Chat oben stehen.
+        archiv.sort(key=lambda x: x["zeit"], reverse=True)
+        return {"haupt": self.aktiv(), "alt": self.alt(), "archiv": archiv}
 
     # --- Wechsel ----------------------------------------------------------
 

@@ -638,7 +638,24 @@ class ChimeraChat extends HTMLElement {
     const o = (wert, text) => { const x = document.createElement("option"); x.value = wert; x.textContent = text; this.wahl.appendChild(x); };
     o(r.haupt, "Aktuelle (Haupt)");
     if (r.alt) o(r.alt, "Vorherige (nur lesbar)");
-    for (const a of r.archiv || []) o(a, `Archiv ${a} (nur lesbar)`);
+    // Das Archiv als Liste mit **Titel und Datum** (smilez, 09.12.2026:
+    // "Archiv sollte ein dropdown menü mit Chat Titel und timestamp sein").
+    // Die Ablage liefert je Eintrag {id, titel, zeit}; aeltere Fassungen
+    // gaben nur eine Kennung -- beides wird gelesen, damit ein alter Dienst
+    // das Fenster nicht leer laesst.
+    for (const a of r.archiv || []) {
+      const id = typeof a === "string" ? a : a.id;
+      const titel = typeof a === "string" ? id : (a.titel || id);
+      let wann = "";
+      if (a && a.zeit) {
+        try {
+          wann = new Date(a.zeit * 1000).toLocaleString("de-DE",
+            { day: "2-digit", month: "2-digit", year: "numeric",
+              hour: "2-digit", minute: "2-digit" });
+        } catch (_) { wann = ""; }
+      }
+      o(id, (wann ? `${titel} — ${wann}` : titel) + " (Archiv)");
+    }
     // Der Verlauf kommt beim Oeffnen der Seite -- nicht erst beim Umschalten.
     this.sid = r.haupt;
     this.wahl.value = r.haupt;

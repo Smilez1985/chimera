@@ -117,6 +117,21 @@ def main() -> int:
                "hoechstens zehn Archive liegen entpackt")
         pruefe(len(gepackt) >= 1, True, "aeltere Archive sind gepackt (.tgz)")
         # … und auch die gepackte ist durchsuchbar (ohne Auspacken).
+        # Das Archiv im Fenster: Titel und Zeit, nicht nur Kennungen
+        # (smilez, 09.12.2026: "kann keinen Chat aus dem Archiv mehr laden").
+        stand = ab.sitzungen()
+        pruefe(isinstance(stand["archiv"], list) and len(stand["archiv"]) >= 1, True,
+               "sitzungen() listet das Archiv")
+        eintrag = stand["archiv"][0]
+        pruefe(sorted(eintrag.keys()), ["id", "titel", "zeit"],
+               "je Archiveintrag Kennung, Titel und Zeit")
+        pruefe(all(isinstance(x["titel"], str) and x["titel"] for x in stand["archiv"]),
+               True, "jeder Eintrag hat einen Titel (nie leer)")
+        # Neueste zuerst.
+        zeiten = [x["zeit"] for x in stand["archiv"]]
+        pruefe(zeiten == sorted(zeiten, reverse=True), True,
+               "das Archiv ist nach Zeit sortiert (neueste zuerst)")
+
         # Gezielt: der Treffer muss AUS der gepackten Sitzung kommen -- sonst
         # beweist eine Handvoll entpackter Treffer nichts ueber die .tgz.
         # "marker-0" steht nur in der aeltesten, und die ist gepackt.
