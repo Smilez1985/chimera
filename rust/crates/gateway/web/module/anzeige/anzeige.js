@@ -63,13 +63,13 @@ const STIL = `
     user-select:none; z-index:3; margin:0;
   }
   #rahmen {
-    position:relative; background:#0b0d12; border:1px solid #2b2f3b;
+    position:relative; background:#0b0d12; border:1px solid var(--rd);
     border-radius:.6rem; overflow:hidden; line-height:0;
   }
   canvas { width:100%; height:auto; display:block; image-rendering:auto; }
   #grund {
     position:absolute; inset:0; padding:.5rem; margin:0;
-    font:0.75rem/1.3 system-ui, sans-serif; color:#8a90a2;
+    font:0.75rem/1.3 system-ui, sans-serif; color:var(--gedimmt);
     white-space:pre-wrap; display:flex; align-items:center;
   }
   #grund[hidden] { display:none; }
@@ -87,7 +87,8 @@ class ChimeraAnzeige extends HTMLElement {
   connectedCallback() {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
-      this.shadowRoot.innerHTML = `<style>${STIL}</style>
+      this.shadowRoot.innerHTML = `<link rel="stylesheet" href="/basis.css">
+      <style>${STIL}</style>
         <div id="rahmen"><canvas width="240" height="280"></canvas><p id="grund" hidden></p></div>`;
       this.canvas = this.shadowRoot.querySelector("canvas");
       this.ctx = this.canvas.getContext("2d", { willReadFrequently: false });
@@ -284,24 +285,24 @@ const STIL_SEITE = `
      rutschen sie untereinander (kein eigener Reiter, keine zweite Seite). */
   .bild { flex:0 0 auto; width:min(240px, 46vw); }
   .einst { flex:1 1 260px; min-width:220px; }
-  .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem;
-           margin:0 0 .75rem; background:#1c1f28; }
+  .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem;
+           margin:0 0 .75rem; background:var(--fl); }
   .karte strong { display:block; margin:0 0 .4rem; }
-  label { display:block; font-size:.85rem; color:#8a90a2; margin:.5rem 0 .2rem; }
+  label { display:block; font-size:.85rem; color:var(--gedimmt); margin:.5rem 0 .2rem; }
   select, input[type=color] { width:100%; font:inherit; padding:.35rem;
-           border-radius:.4rem; border:1px solid #2b2f3b; background:#12141a; color:#e6e8ee; }
+           border-radius:.4rem; border:1px solid var(--rd); background:var(--bg); color:var(--tx); }
   input[type=color] { height:2.6rem; padding:.15rem; cursor:pointer; }
   input[type=range] { width:100%; }
   input[type=time] { width:100%; font:inherit; padding:.35rem; border-radius:.4rem;
-           border:1px solid #2b2f3b; background:#12141a; color:#e6e8ee; }
-  label.schalter { display:flex; align-items:center; gap:.45rem; color:#e6e8ee;
+           border:1px solid var(--rd); background:var(--bg); color:var(--tx); }
+  label.schalter { display:flex; align-items:center; gap:.45rem; color:var(--tx);
            font-size:.9rem; margin:.35rem 0 .6rem; }
   label.schalter input { width:1.1rem; height:1.1rem; }
-  button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem;
+  button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem;
            padding:.4rem .9rem; font:inherit; cursor:pointer; }
   button:disabled { opacity:.6; cursor:default; }
-  .klein { color:#8a90a2; font-size:.85rem; margin:.35rem 0 0; }
-  .fehler { color:#ff7a7a; } .gut { color:#7be0a0; } .meldung { color:#ffd989; }
+  .klein { color:var(--gedimmt); font-size:.85rem; margin:.35rem 0 0; }
+  .fehler { color:var(--fehler); } .gut { color:#7be0a0; } .meldung { color:#ffd989; }
 `;
 
 class ChimeraAnzeigeSeite extends HTMLElement {

@@ -393,6 +393,22 @@ gateway_module() {
 		return 0
 	fi
 	mkdir -p "$_gm_ziel" || { err "web/module nicht anlegbar."; return 2; }
+	# Die gemeinsame Gestaltung (SSOT) liegt NEBEN den Modulen, nicht in
+	# ihnen: /opt/chimera/web/basis.css. Sie wird genauso geprueft und im
+	# Manifest vermerkt wie jede Moduldatei.
+	_gm_basis="$(dirname "$_gm_quelle")/basis.css"
+	if [ -f "$_gm_basis" ]; then
+		_gm_bz="$(dirname "$_gm_ziel")/basis.css"
+		_gm_bsoll="$(sha256sum "$_gm_basis" | cut -d' ' -f1)"
+		if ! { [ -f "$_gm_bz" ] && [ "$(sha256sum "$_gm_bz" | cut -d' ' -f1)" = "$_gm_bsoll" ]; }; then
+			cp -f "$_gm_basis" "$_gm_bz" || { err "basis.css nicht kopiert."; return 2; }
+			chmod 0644 "$_gm_bz" 2>/dev/null || true
+			[ "$(sha256sum "$_gm_bz" | cut -d' ' -f1)" = "$_gm_bsoll" ] || {
+				err "basis.css nach dem Kopieren falsch."; return 2; }
+			manifest_record datei "$CHIMERA_OPT/web/basis.css" "$_gm_bsoll"
+			info "Gestaltung: basis.css gelegt"
+		fi
+	fi
 	_gm_n=0
 	_gm_gleich=0
 	for _gm_verz in "$_gm_quelle"/*; do

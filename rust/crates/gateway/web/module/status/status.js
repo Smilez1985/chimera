@@ -6,26 +6,27 @@ class ChimeraStatus extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
-        h3 { margin:1rem 0 .25rem; font-size:.8rem; color:#8a90a2; text-transform:uppercase; letter-spacing:.05em; }
-        .z { padding:.45rem 0; border-bottom:1px solid #2b2f3b; }
+        h3 { margin:1rem 0 .25rem; font-size:.8rem; color:var(--gedimmt); text-transform:uppercase; letter-spacing:.05em; }
+        .z { padding:.45rem 0; border-bottom:1px solid var(--rd); }
         .k { display:flex; align-items:center; gap:.6rem; }
         /* Der Titel nimmt den Platz, alles andere haengt rechts zusammen:
            [Titel] .... [Knopf] [Zustand]. Kein Auseinanderziehen -- der
            Zustand bekommt keine feste Breite mehr (smilez, 30.11.2026). */
-        .t { color:#8a90a2; flex:1 1 auto; }
+        .t { color:var(--gedimmt); flex:1 1 auto; }
         .w { text-align:right; white-space:nowrap; }
-        .bahn { height:.35rem; background:#2b2f3b; border-radius:.2rem; margin-top:.3rem; overflow:hidden; }
+        .bahn { height:.35rem; background:var(--rd); border-radius:.2rem; margin-top:.3rem; overflow:hidden; }
         .bahn > div { height:100%; background:#7be0a0; }
         .warnung .bahn > div, .warnung .w { background:#ffd989; color:#ffd989; }
-        .kritisch .bahn > div, .kritisch .w { background:#ff7a7a; color:#ff7a7a; }
-        .unbekannt .w { color:#8a90a2; }
-        .ok .w { color:#e6e8ee; }
+        .kritisch .bahn > div, .kritisch .w { background:var(--fehler); color:var(--fehler); }
+        .unbekannt .w { color:var(--gedimmt); }
+        .ok .w { color:var(--tx); }
         .warnung .bahn > div, .kritisch .bahn > div { color:inherit; }
-        small { color:#8a90a2; }
-        button.stumm { background:transparent; color:#8a90a2; border:1px solid #2b2f3b; border-radius:.3rem; font:inherit; font-size:.8rem; cursor:pointer; padding:.15rem .5rem; white-space:nowrap; }
-        button.stumm:hover { color:#e6e8ee; border-color:#3a4157; }
+        small { color:var(--gedimmt); }
+        button.stumm { background:transparent; color:var(--gedimmt); border:1px solid var(--rd); border-radius:.3rem; font:inherit; font-size:.8rem; cursor:pointer; padding:.15rem .5rem; white-space:nowrap; }
+        button.stumm:hover { color:var(--tx); border-color:#3a4157; }
         button.stumm:disabled { opacity:.4; cursor:default; }
       </style>
       <div id="t"></div><p><small id="zeit"></small></p>`;

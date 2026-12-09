@@ -25,38 +25,38 @@ const STIL = `
      Eigenmaechtigkeit dieses Moduls (smilez, 15.11.). */
   :host { display:block; padding:1rem; }
   h3 { margin:.2rem 0 .6rem; font:1rem/1.3 system-ui, sans-serif; }
-  .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem;
-           margin:0 0 .75rem; background:#1c1f28; }
+  .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem;
+           margin:0 0 .75rem; background:var(--fl); }
     /* Nur die Überschrift der Karte ist ein Block: ein <strong> mitten im
      Satz („nur für die aktuelle Zone“) darf den Satz nicht zerreißen. */
   .karte > strong { display:block; margin:0 0 .4rem; }
   .zeile { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
-  .zeile .wert { color:#8a90a2; font-size:.85rem; margin-left:auto; }
-  label { display:block; font-size:.85rem; color:#8a90a2; margin:.5rem 0 .2rem; }
+  .zeile .wert { color:var(--gedimmt); font-size:.85rem; margin-left:auto; }
+  label { display:block; font-size:.85rem; color:var(--gedimmt); margin:.5rem 0 .2rem; }
   input[type=range] { width:100%; }
   input[type=time], input[type=password] {
            width:100%; font:inherit; padding:.4rem; border-radius:.4rem;
-           border:1px solid #2b2f3b; background:#12141a; color:#e6e8ee; }
-  label.schalter { display:flex; align-items:center; gap:.45rem; color:#e6e8ee;
+           border:1px solid var(--rd); background:var(--bg); color:var(--tx); }
+  label.schalter { display:flex; align-items:center; gap:.45rem; color:var(--tx);
            font-size:.9rem; margin:.35rem 0 .6rem; }
   label.schalter input { width:1.1rem; height:1.1rem; }
-  button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem;
+  button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem;
            padding:.4rem .9rem; font:inherit; cursor:pointer; }
-  button.zweit { background:#2b2f3b; color:#e6e8ee; }
+  button.zweit { background:var(--rd); color:var(--tx); }
   button:disabled { opacity:.6; cursor:default; }
-  .klein { color:#8a90a2; font-size:.85rem; margin:.35rem 0 0; }
-  .fehler { color:#ff7a7a; } .gut { color:#7be0a0; } .meldung { color:#ffd989; }
+  .klein { color:var(--gedimmt); font-size:.85rem; margin:.35rem 0 0; }
+  .fehler { color:var(--fehler); } .gut { color:#7be0a0; } .meldung { color:#ffd989; }
   .aus { color:#ff9b9b; } .an { color:#7be0a0; }
   /* Zeittabelle: 24 Zeilen, je Stunde ein Feld. Das Raster nimmt den Platz,
      den es braucht, und bleibt auf dem Handy bedienbar (kein Scrollen
      waagerecht). */
   #fenster_liste { display:grid; gap:.15rem; margin:.4rem 0; }
   .stunde { display:flex; align-items:center; gap:.5rem; }
-  .stunde > span { width:3.4rem; font-size:.85rem; color:#8a90a2; }
+  .stunde > span { width:3.4rem; font-size:.85rem; color:var(--gedimmt); }
   .stunde > input { flex:1; min-width:0; font:inherit; font-size:.85rem;
            padding:.25rem .4rem; border-radius:.35rem;
-           border:1px solid #2b2f3b; background:#12141a; color:#e6e8ee; }
-  .stunde > input.rot { border-color:#ff7a7a; }
+           border:1px solid var(--rd); background:var(--bg); color:var(--tx); }
+  .stunde > input.rot { border-color:var(--fehler); }
 `;
 
 /// Wie ein Audio-Kanal in Worten aussieht (reine Funktion, ohne DOM —
@@ -94,7 +94,8 @@ function passwortFehler(alt, neu, wiederholung) {
 class ChimeraEinstellungen extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
-    this.shadowRoot.innerHTML = `<style>${STIL}</style>
+    this.shadowRoot.innerHTML = `<link rel="stylesheet" href="/basis.css">
+      <style>${STIL}</style>
       <h3>Einstellungen</h3>
 
       <div class="karte">

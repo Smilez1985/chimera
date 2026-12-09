@@ -12,27 +12,28 @@ class ChimeraKonten extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
+      <link rel="stylesheet" href="/basis.css">
       <style>
         :host { display:block; padding:1rem; }
         h3 { margin:.2rem 0 .5rem; }
         h4 { margin:0 0 .4rem; font-size:.95rem; }
-        .karte { border:1px solid #2b2f3b; border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:#1c1f28; }
+        .karte { border:1px solid var(--rd); border-radius:.6rem; padding:.75rem; margin:.75rem 0; background:var(--fl); }
         .kopf { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:baseline; }
-        .klein { color:#8a90a2; font-size:.85rem; }
-        .ja { color:#7be0a0; } .nein { color:#ff7a7a; } .alt { color:#ffd989; }
-        .fehler { color:#ff7a7a; }
+        .klein { color:var(--gedimmt); font-size:.85rem; }
+        .ja { color:#7be0a0; } .nein { color:var(--fehler); } .alt { color:#ffd989; }
+        .fehler { color:var(--fehler); }
         table { width:100%; border-collapse:collapse; margin-top:.4rem; font-size:.9rem; }
-        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid #2b2f3b; }
-        th { color:#8a90a2; font-weight:normal; }
+        td, th { text-align:left; padding:.25rem .4rem; border-bottom:1px solid var(--rd); }
+        th { color:var(--gedimmt); font-weight:normal; }
         .betrag { font-variant-numeric:tabular-nums; }
-        button { background:#7aa2ff; color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.5rem .2rem 0 0; }
-        button.stumm { background:#2b2f3b; color:#e6e8ee; }
+        button { background:var(--ak); color:#0b0d12; border:0; border-radius:.4rem; padding:.35rem .8rem; font:inherit; cursor:pointer; margin:.5rem .2rem 0 0; }
+        button.stumm { background:var(--rd); color:var(--tx); }
         code { font-family:ui-monospace, monospace; font-size:.8rem; word-break:break-all; }
         .reiter { display:flex; gap:.4rem; margin:.4rem 0 .6rem; }
-        .reiter button { background:#2b2f3b; color:#e6e8ee; }
-        .reiter button.an { background:#7aa2ff; color:#0b0d12; }
-        .balken { background:#2b2f3b; border-radius:.3rem; height:.6rem; width:6rem; overflow:hidden; }
-        .balken-fuellung { background:#7aa2ff; height:100%; }
+        .reiter button { background:var(--rd); color:var(--tx); }
+        .reiter button.an { background:var(--ak); color:#0b0d12; }
+        .balken { background:var(--rd); border-radius:.3rem; height:.6rem; width:6rem; overflow:hidden; }
+        .balken-fuellung { background:var(--ak); height:100%; }
       </style>
       <h3>Konten</h3>
       <p class="klein">Guthaben je Anbieter. Jede Zahl nennt ihre Herkunft; ein alter Stand

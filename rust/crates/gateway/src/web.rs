@@ -245,6 +245,27 @@ pub fn manifest_lesen(verzeichnis: &str, text: &str, eingebaut: bool) -> Result<
 /// Alle gueltigen Module: eingebaute, dann Dateien aus `dir`. Gleicher Name:
 /// das eingebaute gewinnt (ein nachgelegtes darf es nicht ersetzen). Ergebnis
 /// sortiert nach Reihenfolge, dann Name; zweiter Teil sind die Meldungen.
+/// Die gemeinsame Gestaltung (SSOT) -- eingebettet als Rueckfall.
+///
+/// Der Installer legt `web/basis.css` nach `/opt/chimera/web/basis.css`;
+/// dann gilt **die Datei** (Aenderung ohne Rust-Build, wie bei den Modulen).
+/// Fehlt sie, greift die einkompilierte Fassung -- die Anmeldemaske darf nie
+/// ungestylt dastehen.
+const BASIS_EINGEBAUT: &str = include_str!("../web/basis.css");
+
+fn basis_css(dir: Option<&Path>) -> String {
+    if let Some(d) = dir {
+        if let Some(eltern) = d.parent() {
+            if let Ok(t) = std::fs::read_to_string(eltern.join("basis.css")) {
+                if !t.trim().is_empty() {
+                    return t;
+                }
+            }
+        }
+    }
+    BASIS_EINGEBAUT.to_string()
+}
+
 /// Hat der Installer dieses Modul aus dem Repo gelegt?
 ///
 /// Seit 09.12.2026 legt der Installer die Web-Module als **Dateien** ab
@@ -786,6 +807,15 @@ pub fn behandle(z: &Zustand, a: &Anfrage) -> Antwort {
         // das Gesicht, obwohl die Bild-Route offen ist (am 26.11. gefunden:
         // `/module/anzeige/anzeige.js` antwortete 401, der Einbau brach still
         // ab). Nur dieses eine Modul, nur Dateien, nur lesend.
+        // Die gemeinsame Gestaltung: ohne Anmeldung, weil die Maske sie
+        // braucht und Farben kein Geheimnis sind (smilez, 09.12.2026: eine
+        // Quelle fuer alle Module).
+        ("GET", "/basis.css") => return Antwort {
+            status: 200,
+            typ: "text/css; charset=utf-8".to_string(),
+            body: basis_css(z.modul_dir.as_deref()).into_bytes(),
+            cookie: None,
+        },
         ("GET", p) if p.starts_with("/module/anzeige/") => {
             let rest = &p["/module/".len()..];
             return match rest.split_once('/') {

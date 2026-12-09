@@ -811,8 +811,13 @@ fn status_ohne_recht_im_manifest_ist_403() {
 
 #[test]
 fn der_rahmen_versteckt_hidden_auch_gegen_display_regeln() {
-    // Die Kopfzeile hat `display:flex`; ohne diese Regel bliebe sie vor der Anmeldung sichtbar.
-    assert!(RAHMEN_HTML.contains("[hidden] { display: none !important; }"));
+    // Die Kopfzeile hat `display:flex`; ohne diese Regel bliebe sie vor der
+    // Anmeldung sichtbar. Sie steht seit dem 09.12.2026 in der gemeinsamen
+    // `basis.css` (eine Quelle, smilez) -- der Rahmen muss sie einbinden.
+    assert!(BASIS_EINGEBAUT.contains("[hidden] { display: none !important; }"),
+            "die Regel steht in basis.css");
+    assert!(RAHMEN_HTML.contains("href=\"/basis.css\""),
+            "der Rahmen bindet basis.css ein");
 }
 
 // --- Rechteliste (DESIGN 5v) ---
