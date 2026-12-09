@@ -197,6 +197,31 @@ else
 fi
 hat "web-passwort im Manifest" "$R/opt/chimera/state/manifest.tsv" "datei	/opt/chimera/bin/web-passwort"
 
+# --- 1x. Web-Module aus dem Quellbaum (smilez, 09.12.2026) ----------------
+# Der Installer legt `rust/crates/gateway/web/module/*` nach
+# /opt/chimera/web/module, damit eine Textaenderung an der Oberflaeche keinen
+# Rust-Build mehr braucht. Geprueft: Datei liegt, Pruefsumme steht im
+# Manifest, und der zweite Lauf kopiert nichts erneut (idempotent).
+feld module
+mkdir -p "$R/opt/chimera/productive/code/rust/crates/gateway/web/module/chat"
+printf '{}' >"$R/opt/chimera/productive/code/rust/crates/gateway/web/module/chat/manifest.json"
+printf '/*chat*/' >"$R/opt/chimera/productive/code/rust/crates/gateway/web/module/chat/chat.js"
+lauf gateway_einrichten
+check "Module: Erstlauf rc 0" "$(cat "$F/rc")" 0
+hat "Modul-Datei liegt am Ziel" "$R/opt/chimera/web/module/chat/chat.js" "/*chat*/"
+hat "Modul steht im Manifest" "$R/opt/chimera/state/manifest.tsv" \
+	"datei	/opt/chimera/web/module/chat/chat.js"
+hat "Erstlauf legt Dateien" "$F/aus" "Web-Module: 2 Datei(en) gelegt"
+: >"$F/spur"
+lauf gateway_einrichten
+check "Module: zweiter Lauf rc 0" "$(cat "$F/rc")" 0
+hat "zweiter Lauf kopiert nichts" "$F/aus" "Web-Module: unveraendert (2 Dateien)"
+# Aenderung im Quellbaum wird uebernommen (nur die geaenderte Datei).
+printf '/*neu*/' >"$R/opt/chimera/productive/code/rust/crates/gateway/web/module/chat/chat.js"
+lauf gateway_einrichten
+hat "Aenderung wird uebernommen" "$R/opt/chimera/web/module/chat/chat.js" "/*neu*/"
+hat "nur die eine Datei wird gelegt" "$F/aus" "Web-Module: 1 Datei(en) gelegt"
+
 # --- 1b. Ablagen (Regel 5t) ------------------------------------------------
 for _d in config/anbieter config/geheim config/wahl config/freigaben state/katalog state/log; do
 	[ -d "$R/opt/chimera/$_d" ] && ok "Ablage angelegt: $_d" || bad "Ablage fehlt: $_d"

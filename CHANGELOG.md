@@ -1671,6 +1671,14 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Zwei Shell-Dateien waren nicht mehr reines ASCII** (09.12.2026, vom
+  Portabilitätstest in der CI gefunden). `installer/lib/gateway.sh` bekam beim
+  Einbau der Modulablage deutsche Anführungszeichen, `tools/gegenproben_rust.sh`
+  trug sie seit seiner Entstehung. Der Installer läuft unter `dash` und in
+  fremden Locales; ein Umlaut im Kommentar ist dort kein Kommentar mehr, sondern
+  ein Befund. Beide bereinigt (`ae/oe/ue`, gerade Anführungszeichen).
+  Beleg: `test-portability.sh` **10 ok, 0 fehlgeschlagen** (vorher `FEHL alle
+  Shell-Dateien sind reines ASCII`), `test-gateway.sh` 148 ok.
 - **Das `chimera-sohelper`-Binary im Repo war älter als die Umbenennung — der
   Befehlsausführer lief ins Leere** (05.12.2026, vom Chimera-Agenten gemeldet
   und am Pi nachgeprüft). Bei der Umbenennung `chimera-tor` → `chimera-gateway`
