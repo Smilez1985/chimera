@@ -794,13 +794,13 @@ class Toolbox:
             "set_face",
             "Den Gesichtsausdruck setzen. Entweder ein bekannter "
             "Mood-Name oder eine Mischung wie 'CHILL+ROCK'. Wie lange er "
-            "steht, sagt 'dauer' in Sekunden; ohne Angabe gilt der Ausdruck "
-            "bis zur Ablösung.",
+            "steht, sagt 'dauer' in Sekunden (hoechstens 60); ohne Angabe "
+            "30 s, danach gilt wieder der Zustand des Systems.",
             {"mood": "Name des Ausdrucks",
              "hard": "'ja' für sofortigen Wechsel (Schreck), sonst weich",
-             "dauer": "Sekunden, die der Ausdruck steht; leer/0 = bis zur "
-                      "Ablösung. Für Animationen mit festem Ablauf (z. B. "
-                      "BONG) genügt der Mood selbst — er bringt seine Dauer mit."},
+             "dauer": "Sekunden, die der Ausdruck steht (10-60; leer/0 = 30). "
+                      "Für Animationen mit festem Ablauf (z. B. BONG) genügt "
+                      "der Mood selbst — er bringt seine Dauer mit und läuft ganz."},
             ("mood",),
         ), self._set_face)
 

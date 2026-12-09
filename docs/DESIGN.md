@@ -471,13 +471,15 @@ nie gemeldet, das Gesicht blieb nach der ersten Antwort stehen.
    Reihenfolge:
 
    - **Das Modell** nennt `dauer` in Sekunden am Werkzeug `set_face`.
-     `0`/leer heißt ausdrücklich **bis zur Ablösung**.
+     **Seit 09.12.2026** ist `0`/leer **nicht mehr „bis zur Ablösung"**,
+     sondern die Turn-Standzeit — siehe Punkt 7a.
    - **Der Ausdruck** bringt seine eigene Dauer mit: neues Feld `dauer_s`
      in der Mood-Definition (`schema.DAUER`, 0…600 s, Vorgabe 0). Gedacht
      für Animationen mit Anfang und Ende — ein Zug an der Bong dauert
-     `TOKE_PERIOD` = 13 s, so steht es bei `BONG` und `JOINT`.
-   - **Ohne beides gilt: bis zur Ablösung.** Der Ausdruck bleibt, bis der
-     Agent oder ein Zustand ihn ersetzt.
+     `TOKE_PERIOD` = 13 s, so steht es bei `BONG` und `JOINT`. Ein solcher
+     Ausdruck läuft **ganz**, auch wenn das Modell weniger sagt.
+   - **Ohne beides gilt die Turn-Standzeit** (09.12.2026), nicht mehr „bis
+     zur Ablösung" — siehe Punkt 7a.
 
    Damit fällt die pauschale Haltezeit weg (sie war der erste Fix am
    selben Tag: *„wird das so schnell abgespielt … kaum zu sehen"* — die
@@ -487,8 +489,40 @@ nie gemeldet, das Gesicht blieb nach der ersten Antwort stehen.
    zweiter Faden); das Gesicht kehrt zum vorherigen Ausdruck zurück und
    `Face._ablauf` gibt dem Zustand wieder Raum. Ein **Reflex**
    (`verwirrt`, `fehler`) bricht jede Frist, ein neuer `set_face` setzt
-   sie neu. Tests `tests/test_gesicht_haltezeit.py` (25), Gegenprobe
-   `tests/gegenprobe_gesicht_haltezeit.py` 8/8 rot.
+   sie neu. Tests `tests/test_gesicht_haltezeit.py` (39), Gegenprobe
+   `tests/gegenprobe_gesicht_haltezeit.py` 9/9 rot.
+
+7a. **Der Agent überdeckt den Zustand — begrenzt** (smilez, 09.12.2026:
+   *„momentan setzt er Gesichter ohne Zeitgrenze … Wenn er es im Turn setzt
+   soll es denken/arbeiten/tooluse für 30 Sekunden überschreiben. Er darf
+   eigene ausdrücke nur max 10 bis 60 Sekunden anzeigen, dann greift wieder
+   das System … ein Algorithmus, der das dynamisch regelt"*).
+
+   Zwei Fehler waren gleichzeitig im Code, und beide sind Verschwendung:
+   Ohne `dauer` stand ein Ausdruck **bis zur Ablösung** — ein Modell, das
+   einmal ROCK setzte, ließ das Gesicht stehen, und der Zustand des Systems
+   war dauerhaft außer Kraft. Umgekehrt überdeckte der Zustand den Wunsch
+   sofort, sodass ein liebevoll gebautes Gesicht nie zu sehen war.
+
+   Jetzt gilt eine **Standzeit mit drei Quellen und zwei Grenzen**:
+
+   | Fall | Standzeit |
+   |---|---|
+   | `dauer` genannt (1 … 60) | wie genannt — nicht angehoben, nicht gekürzt |
+   | `dauer` > 60 genannt | 60 s |
+   | keine Angabe / `dauer = 0` | **30 s** (`AGENT_STAND_S`) |
+   | Ausdruck mit `dauer_s` (endlich) | seine eigene Länge, ganz |
+   | Ausdruck **passt** zum Zustand (WORK bei `arbeitet`) | **10 s** (`AGENT_MIN_S`) — er sagt nichts Neues |
+
+   **Nicht überdeckbar** sind `spricht` und `hoert` (sie hängen am Mund und
+   gehören dem System, Regel „Sprechgesicht") sowie die harten Zustände
+   (`verwirrt`, `fehler`, `speicher`, `heiss`) — sie brechen die Frist wie
+   ein Reflex. Alles andere (`denkt`, `arbeitet`) darf der Agent
+   überdecken, und nach Ablauf gilt wieder der Zustand.
+
+   Der **Idle-Filler** bleibt unberührt: er folgt `filler_sekunden` aus dem
+   Reiter (`_dauer_von(..., agent=False)`), nicht diesen Grenzen — sonst
+   wäre die Einstellung außer Kraft.
 
 8. **Der Ablauf endet auf dem vorherigen Ausdruck — nicht auf IDLE**
    (smilez, 15.11.2026, am Pi gesehen: das Modell sagte „das Gesicht bleibt

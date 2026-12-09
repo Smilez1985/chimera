@@ -80,13 +80,19 @@ face, state, uhr = bau()
 face.set_by_name("CHILL")
 pruefe(aktuell(state), "CHILL", "Gesicht nach set_face")
 
-print("== 2. Ohne Dauer ist der Ausdruck das stehende Gesicht (ohne Sperre)")
-# Seit 15.11.2026 sperrt nur ein Ausdruck mit fester Länge (smilez: „moods
-# wie Rock ohne feste länge … brauchen keine harte Laufzeit"). Ein endloser
-# Ausdruck ist das Gesicht der Ruhe, Zustände lösen ihn ab und danach gilt
-# er wieder.
+print("== 2. Ohne Dauer ueberdeckt der Ausdruck den Zustand -- begrenzt")
+# GEÄNDERT 09.12.2026 (smilez: *„Wenn er es im Turn setzt soll es
+# denken/arbeiten/tooluse fuer 30 Sekunden ueberschreiben. Er darf eigene
+# ausdruecke nur max 10 bis 60 Sekunden anzeigen, dann greift wieder das
+# System"*). Vorher galt: ohne Dauer ist der Ausdruck das stehende Gesicht
+# OHNE Sperre -- der Zustand loeste ihn sofort ab, und ein liebevoll
+# gebautes Gesicht war nie zu sehen. Jetzt ueberdeckt er den Zustand fuer
+# AGENT_STAND_S, danach gilt wieder der Zustand.
 face.show_state("arbeitet")
-pruefe(aktuell(state), "WORK", "nach 'arbeitet' zeigt der Zustand")
+pruefe(aktuell(state), "CHILL", "nach 'arbeitet' zeigt der Ausdruck (30 s)")
+uhr.vor(31)
+face.show_state("arbeitet")
+pruefe(aktuell(state), "WORK", "nach Ablauf uebernimmt 'arbeitet'")
 face.show_state("wartet")
 pruefe(aktuell(state), "CHILL", "in der Ruhe steht der Ausdruck wieder")
 uhr.vor(3600)
@@ -105,7 +111,11 @@ face.show_state("arbeitet")
 pruefe(aktuell(state), "CHILL", "während der Frist")
 uhr.vor(3.5)
 face.show_state("spricht")
-pruefe(aktuell(state), "CHILL", "kurz vor Ablauf")
+# GEÄNDERT 09.12.2026: Das Sprechen haengt am Mund (Regel Sprechgesicht) --
+# es bricht eine laufende Frist wie ein Reflex. Ein fremdes Gesicht zu einem
+# sprechenden Mund waere falsch (smilez: ueberdeckbar sind denken/arbeiten,
+# nicht die Sprache).
+pruefe(aktuell(state), "SPEAK", "Sprechen bricht die Frist")
 uhr.vor(0.6)
 face.show_state("arbeitet")
 pruefe(aktuell(state), "WORK", "nach Ablauf übernimmt 'arbeitet'")
@@ -142,6 +152,15 @@ pruefe(round(face._dauer_von(bong, None)), 3, "dauer_s des Ausdrucks gilt")
 pruefe(round(face._dauer_von(bong, 0)), 3,
        "0 heißt bei endlichem Ausdruck: einmal ganz")
 pruefe(round(face._dauer_von(bong, 9)), 9, "Modell schlägt den Ausdruck")
+# NEU 09.12.2026: Das Modell darf einen endlichen Ausdruck VERLAENGERN, nie
+# kuerzen -- ein Zug mit 3 s bleibt 3 s, auch wenn das Modell 2 sagt.
+pruefe(round(face._dauer_von(bong, 2)), 3, "Modell kuerzt die Animation nicht")
+chill = face.moods.get("CHILL")
+print("== 5b. Die Turn-Standzeit: 30 s Vorgabe, 10-60 Grenzen (09.12.2026)")
+pruefe(round(face._dauer_von(chill, None)), 30, "ohne Angabe 30 s")
+pruefe(round(face._dauer_von(chill, 0)), 30, "0 heisst 30 s, nicht endlos")
+pruefe(round(face._dauer_von(chill, 9)), 9, "eine Angabe gilt (nicht angehoben)")
+pruefe(round(face._dauer_von(chill, 300)), 60, "nach oben gedeckelt bei 60 s")
 
 print("== 6. Am Turn-Ende steht wieder der Agentenausdruck")
 face, state, uhr = bau()
