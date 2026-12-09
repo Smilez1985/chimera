@@ -132,15 +132,6 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
   einen Schalter „alle Fundstellen" im Werkzeug **und** eine Aussage im
   Prüfer, dass Mehrfachtreffer dann erlaubt sind (sonst meldet er sie weiter).
 
-## Offen aus dem 09.12.2026 (Prüfwerkzeuge)
-
-- **LOKAL bricht `counter-check-gateway2.sh` nach einem roten Fall ab**
-  (`can't create ...: nonexistent directory`). In der CI laeuft sie durch
-  (139 ok) -- der Abbruch ist ein **Sandbox**-Artefakt: nach einem Lauf, der in
-  die Zeitgrenze lief, sind Reste in `$CHIMERA_TESTDIR` und das Geruest findet
-  sein Verzeichnis nicht mehr. Kein CI-Befund, aber ein Hinweis: die Gegenprobe
-  raeumt nach einem Abbruch nicht auf.
-
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
 Aus dem Prüfbericht `docs/../shared` bzw. dem Plan

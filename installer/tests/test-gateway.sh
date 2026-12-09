@@ -18,9 +18,12 @@ export HERE
 LIB="${CHIMERA_GATEWAY_LIB:-$HERE/lib/gateway.sh}"
 PASS=0; FAIL=0
 
-: "${CHIMERA_TESTDIR:=${TMPDIR:-/tmp}}"
+: "${CHIMERA_TESTDIR:=/var/tmp}"
 [ -d "$CHIMERA_TESTDIR" ] || CHIMERA_TESTDIR="$HERE/.testtmp"
 mkdir -p "$CHIMERA_TESTDIR" || { echo "kein brauchbares Testverzeichnis"; exit 1; }
+# /var/tmp statt $TMPDIR (09.12.2026): $TMPDIR ist auf dem Geraet der
+# App-Cache, den die App unter Platzdruck leert -- mitten im Lauf. GLOBAL
+# sagt dasselbe: Pruefverzeichnisse gehoeren nicht nach /tmp.
 W="$(mktemp -d "$CHIMERA_TESTDIR/chimera-gateway.XXXXXX" 2>/dev/null)" || W=""
 if [ -z "$W" ] || [ ! -d "$W" ]; then
 	printf 'mktemp lieferte kein Testverzeichnis in %s\n' "$CHIMERA_TESTDIR"
