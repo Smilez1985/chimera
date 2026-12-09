@@ -1676,6 +1676,20 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Das Archiv war im Chat unsichtbar — nur die gepackten Einträge wurden
+  gelistet** (09.12.2026, von smilez gemeldet: *„kann keinen Chat aus dem Archiv
+  mehr laden oder darauf verweisen"*). Mit dem Umstieg auf entpackte Archive
+  (die zehn jüngsten als Verzeichnis) sammelte `sitzungen()` weiter nur
+  `*.tar.gz` ein — das Archiv kam leer beim Fenster an, obwohl zwei Chats darin
+  lagen.
+  Neu: `sitzungen()` liefert je Eintrag **Kennung, Titel und Zeit**, sortiert
+  neueste zuerst — Verzeichnis *und* `.tgz`. Das Chat-Fenster zeigt daraus ein
+  Dropdown mit **„Titel — Datum Uhrzeit (Archiv)"** (smilez: *„Archiv sollte ein
+  dropdown menü mit Chat Titel und timestamp sein"*); ältere Dienste, die nur
+  Kennungen liefern, werden weiter gelesen.
+  Belege: `tests/test_sitzungen_themen.py` **22 ok** (drei neue Zusagen:
+  Archiv gelistet, je Eintrag Kennung/Titel/Zeit, nach Zeit sortiert);
+  `node --check` der `chat.js` sauber.
 - **Berechtigungsfehler in jedem Reiter: die Installer-Module galten als
   „nachgelegt"** (09.12.2026, von smilez gemeldet — *„Berechtigungsfehler IN
   JEDEM TAB!"*). Mein Umbau, der ein Modul aus dem Ordner das eingebaute
