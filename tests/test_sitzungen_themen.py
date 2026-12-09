@@ -65,6 +65,24 @@ def main() -> int:
         ab.titel_setzen(sid, "Zweiter Versuch")
         pruefe(ab.titel(sid), "Thema Eins", "ein gesetzter Titel bleibt (kein Umbenennen)")
 
+        # --- 1b. Titel aus dem ersten Satz (09.12.2026) ----------------
+        # smilez: "Darf Agent selbst setzen wenn ich keinen Titel setze".
+        # Es passiert im Harness, ohne Modell: der erste Satz, gekuerzt.
+        a2 = A.Ablage(wurzel / "titel")
+        s2 = a2.aktiv()
+        pruefe(a2.titel(s2).startswith("ohne Titel"), True, "neue Sitzung ohne Titel")
+        a2.anhaengen({"art": "nachricht", "rolle": "user",
+                      "inhalt": "Wie baue ich den Chat um? Zweiter Satz."})
+        pruefe(a2.titel(s2), "Wie baue ich den Chat um",
+               "Titel entsteht aus dem ersten Satz")
+        a2.anhaengen({"art": "nachricht", "rolle": "user", "inhalt": "Noch was."})
+        pruefe(a2.titel(s2), "Wie baue ich den Chat um",
+               "der erste Satz bleibt (kein Umbenennen)")
+        s3 = a2.wechseln("")
+        a2.titel_setzen(s3, "Handgesetzt")
+        a2.anhaengen({"art": "nachricht", "rolle": "user", "inhalt": "Anderer Anfang"})
+        pruefe(a2.titel(s3), "Handgesetzt", "ein gesetzter Titel bleibt")
+
         # --- 2. Neuer Chat ---------------------------------------------
         ab.anhaengen({"art": "nachricht", "rolle": "user", "inhalt": "erste Frage"})
         neu = ab.wechseln("")

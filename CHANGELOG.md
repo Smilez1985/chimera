@@ -34,6 +34,16 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Titel entsteht aus dem ersten Satz** (09.12.2026, smilez: *„Darf Agent
+  selbst setzen wenn ich keinen Titel setze"*). Bisher blieb eine Sitzung ohne
+  Nutzertitel für immer „ohne Titel (Datum)" — auch die beiden alten Chats im
+  Archiv werden so angezeigt.
+  Neu: `Ablage.titel_aus_text()` bildet beim **ersten Satz des Nutzers** einen
+  Titel im Harness, ohne Modell (erster Satz bis `.`/`!`/`?`, höchstens 60
+  Zeichen, an der Wortgrenze gekürzt). Ein gesetzter Titel bleibt unberührt —
+  `titel_setzen` überschreibt nie.
+  Belege: `tests/test_sitzungen_themen.py` **26 ok** (vier neue Zusagen: Titel
+  entsteht, bleibt, ein gesetzter bleibt); Gegenprobe weiter **5/5 rot**.
 - **Chat: Knöpfe für „neuer Chat" und „Archiv"** (09.12.2026, Fortsetzung von
   „Sitzungen sind Themen"). Zwei Knöpfe in der Werkzeugleiste des Chats: **„+ Chat"**
   (fragt nach einem Titel; leer heißt, der Agent setzt ihn aus dem ersten Satz) und
