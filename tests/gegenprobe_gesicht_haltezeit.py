@@ -27,18 +27,19 @@ MUTATIONEN = [
     # mood Animation ein, das muss ganz laufen").
     ("modell-kuerzt-animation",
      FACE,
-     "            return max(wert, eigene)",
-     "            return wert"),
+     "            basis = eigene if (dauer is None or wert <= 0) else max(wert, eigene)",
+     "            basis = wert"),
     ("dauer-des-moods-ignoriert",
      FACE,
-     "        if dauer is None:\n            return eigene",
-     "        if dauer is None:\n            return 0.0"),
-    # Endlose Ausdrücke sperren nicht: Zustände lösen sie ab, danach gelten
-    # sie wieder (smilez: „Rock … brauchen keine harte Laufzeit").
-    ("endlos-sperrt",
+     "            basis = eigene if (dauer is None or wert <= 0) else max(wert, eigene)",
+     "            basis = wert"),
+    # NEU 09.12.2026: Es gibt keinen endlosen Agentenausdruck mehr -- ohne
+    # Angabe gelten 30 s, danach der Zustand (smilez). Die Mutation schaltet
+    # die Standzeit ab; dann steht das Gesicht wieder bis zur Ablösung.
+    ("standzeit-abgeschafft",
      FACE,
-     "        if self._haelt_bis is None:\n            return False",
-     "        if self._haelt_bis is None:\n            return True"),
+     "        return AGENT_STAND_S",
+     "        return 0.0"),
     # Ein laufender Ausdruck muss Zustände abwehren, solange er läuft.
     ("frist-ignoriert",
      FACE,
@@ -46,8 +47,12 @@ MUTATIONEN = [
      "        elif False:"),
     ("reflex-gebremst",
      FACE,
-     "        if what in HARD_STATES:\n"
-     "            # Ein Schreck ist ein Reflex und bricht die Haltezeit.\n"
+     "        if what in HARD_STATES or what in SPRECH_ZUSTAENDE:\n"
+     "            # Ein Schreck ist ein Reflex und bricht die Haltezeit -- und das\n"
+     "            # Sprechen haengt am Mund (Regel Sprechgesicht): ein fremdes\n"
+     "            # Gesicht dazu waere falsch. Beide gehoeren dem System, nicht dem\n"
+     "            # Wunsch des Agenten (smilez, 09.12.2026: ueberdeckbar sind\n"
+     "            # denken/arbeiten, nicht die Sprache).\n"
      "            self._haelt_bis = 0.0",
      "        if False:\n            pass"),
     ("ablauf-vergisst-zurueck",

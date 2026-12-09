@@ -68,6 +68,11 @@ STATE_ANSPRUCH = frozenset(
 #: (Regel 6b).
 HARD_STATES = {"verwirrt", "fehler", "speicher", "heiss"}
 
+#: Zustaende, die am Koerper haengen (Mund, Ohr) statt an der Stimmung.
+#: Ein Agentenausdruck darf sie nicht ueberdecken -- sie brechen ihn wie ein
+#: Reflex (smilez, 09.12.2026: ueberdeckbar sind denken/arbeiten/tooluse).
+SPRECH_ZUSTAENDE = {"spricht", "hoert"}
+
 #: Veraltet: Die Standzeit kommt aus dem Aufruf oder aus dem Ausdruck.
 #: Ohne beides gilt ein Ausdruck **bis zur Ablösung** (smilez, 15.11.2026:
 #: „muss das mood … oder das llm entscheiden — bis Ablösung oder x
@@ -86,6 +91,27 @@ HARD_STATES = {"verwirrt", "fehler", "speicher", "heiss"}
 #: Sekunden"): ``dauer`` am Werkzeug, sonst ``dauer_s`` des Ausdrucks,
 #: sonst diese Zahl.
 HALT_S = 5.0
+
+#: Wie lange der Agent den **Zustand** ueberdecken darf (smilez, 09.12.2026:
+#: *„Wenn er es im Turn setzt soll es denken/arbeiten/tooluse fuer 30 Sekunden
+#: ueberschreiben. Er darf eigene ausdruecke nur max 10 bis 60 Sekunden
+#: anzeigen, dann greift wieder das System"*).
+#:
+#: Das Problem davor: Ohne `dauer` galt ein Ausdruck **bis zur Ablösung** --
+#: ein Modell, das einmal ROCK setzte, liess das Gesicht stehen, bis jemand
+#: anderes es ueberschrieb. Umgekehrt ueberdeckte der Zustand den Wunsch
+#: sofort, sodass ein liebevoll gebautes Gesicht nie zu sehen war. Beides ist
+#: eine Form von Verschwendung: Tokens fuer ein Gesicht, das niemand sieht,
+#: oder ein System, dessen Zustand dauerhaft ausser Kraft ist.
+#:
+#: Der Mittelweg: **Der Agent ueberdeckt den Zustand, aber begrenzt.** Ein
+#: Ausdruck, der dem Zustand ohnehin entspricht, steht kuerzer (er sagt nichts
+#: Neues); einer, der ihm widerspricht, darf die volle Zeit (das ist eine
+#: Aussage). Danach gilt wieder der Zustand.
+AGENT_STAND_S = 30.0   # ohne Angabe im Turn
+AGENT_MIN_S = 10.0     # kuerzer sieht niemand -- und laenger braucht ein
+                       # Ausdruck, der zum Zustand passt, nicht
+AGENT_MAX_S = 60.0     # laenger gehoert das Gesicht dem System
 
 
 class Face:
@@ -169,7 +195,7 @@ class Face:
             return {}
         mood = self._resolve(name)
         vorher = self.state.mood
-        sekunden = self._dauer_von(mood, dauer)
+        sekunden = self._dauer_von(mood, dauer, agent=False)
         if sekunden <= 0:
             sekunden = self.filler_sekunden
         self.state.set_mood(mood, hard=False)
@@ -223,30 +249,70 @@ class Face:
 
         ``dauer`` (Sekunden) entscheidet, wie lange er steht — smilez,
         15.11.2026: *„muss das mood (bei Animationen mit festem Ablauf) oder
-        das llm entscheiden (bis Ablösung, oder x Sekunden/Minuten)"*. Die
-        Reihenfolge ist: was das Modell sagt → was der Ausdruck selbst
-        mitbringt (``dauer_s``) → ``HALT_S`` als Untergrenze. ``0`` heißt
-        **bis zur Ablösung**: der Ausdruck bleibt, bis jemand anders ihn
-        ersetzt.
+        das llm entscheiden (bis Ablösung, oder x Sekunden/Minuten)"*.
+
+        **Gebremst seit 09.12.2026** (smilez: *„Er darf eigene ausdruecke nur
+        max 10 bis 60 Sekunden anzeigen, dann greift wieder das System"*):
+        Ohne Angabe steht er ``AGENT_STAND_S`` (30 s), nie laenger als
+        ``AGENT_MAX_S`` (60 s) und nie kuerzer als ``AGENT_MIN_S`` (10 s).
+        ``0`` heisst **nicht mehr** bis zur Ablösung -- damit liess ein
+        Modell das Gesicht stehen, bis jemand anderes es ueberschrieb, und
+        der Zustand des Systems war ausser Kraft.
+
+        Waehrend ein Zustand laeuft, ueberdeckt der Ausdruck ihn **begrenzt**;
+        passt er zum Zustand (WORK bei ``arbeitet``), gilt die kurze Frist --
+        er sagt dann nichts Neues.
         """
         mood = self._resolve(name)
         vorher = self.state.mood
-        if self.zustand_aktiv:
-            # Der Agent setzt ein Gesicht, waehrend er denkt oder arbeitet.
-            # Der Zustand ist die Wahrheit ueber die Gegenwart; der Wunsch
-            # wird gemerkt und kommt nach dem Zustand (siehe `_ruhegesicht`).
-            self._agent_mood = str(mood.get("name") or "")
-            log.debug("Zustand %r laeuft -- Ausdruck %r gemerkt", self._zustand,
-                      self._agent_mood)
-            return mood
+        eigenname = str(mood.get("name") or "")
+        kurz = False
+        # Welche Zustaende darf ein Agentenausdruck ueberdecken? Nicht alle:
+        # * `spricht` haengt am Mund (Regel Sprechgesicht) -- ein fremdes
+        #   Gesicht dazu waere falsch.
+        # * Die harten Zustaende (verwirrt, fehler, speicher, heiss) sind
+        #   Alarme, keine Stimmung; sie gehoeren dem System.
+        ueberdeckbar = (self.zustand_aktiv
+                        and self._zustand not in HARD_STATES
+                        and self._zustand != "spricht")
+        if ueberdeckbar:
+            # Waehrend der Agent denkt oder arbeitet, ist der Zustand die
+            # Wahrheit ueber die Gegenwart. Trotzdem soll sein Ausdruck zu
+            # sehen sein (smilez, 09.12.2026) -- aber **begrenzt**: er
+            # ueberdeckt den Zustand fuer AGENT_STAND_S, dann gilt wieder der
+            # Zustand (siehe _ablauf: nach dem Ablauf setzt der naechste Takt
+            # den Zustand).
+            zeigt = str(self.state.mood_name or "").upper()
+            passend = eigenname in STATE_MOODS.get(self._zustand or "", ())
+            self._agent_mood = eigenname
+            if eigenname == zeigt:
+                # Genau dieses Bild steht schon -- ein zweites Setzen waere
+                # ein Wechsel auf dasselbe Bild.
+                log.debug("Zustand %r laeuft, Ausdruck %r steht schon",
+                          self._zustand, eigenname)
+                return mood
+            if passend:
+                # Er behauptet dasselbe wie der Zustand -- sichtbar machen,
+                # aber kurz: er sagt nichts Neues.
+                kurz = True
+                log.debug("Zustand %r laeuft, Ausdruck %r passt -- kurz",
+                          self._zustand, eigenname)
+            else:
+                kurz = False
+                log.debug("Zustand %r laeuft -- Ausdruck %r ueberdeckt ihn",
+                          self._zustand, eigenname)
         self.state.set_mood(mood, hard=hard)
         # Der Agent hat hier bewusst gewählt — das ist der Ausdruck, zu dem
         # `wartet` zurückkehrt (Regel „Sprechgesicht" 6).
-        self._agent_mood = str(mood.get("name") or "")
+        self._agent_mood = eigenname
         self._last_state = ""
         # … und er bleibt stehen, sonst sieht niemand das Ergebnis des
-        # Werkzeugaufrufs.
+        # Werkzeugaufrufs. Wie lange, entscheidet `_dauer_von` -- begrenzt
+        # zwischen AGENT_MIN_S und AGENT_MAX_S (smilez, 09.12.2026).
         sekunden = self._dauer_von(mood, dauer)
+        if kurz:
+            # Er sagt dasselbe wie der Zustand -- niemand muss ihn lange sehen.
+            sekunden = min(sekunden, AGENT_MIN_S)
         if sekunden <= 0:
             self._haelt_bis = None                 # bis zur Ablösung
             self.state.mood_bis = None
@@ -261,7 +327,8 @@ class Face:
         self.state.mood_ablauf = self._ablauf
         return mood
 
-    def _dauer_von(self, mood: dict, dauer: float | None) -> float:
+    def _dauer_von(self, mood: dict, dauer: float | None,
+                   *, agent: bool = True) -> float:
         """Die Standzeit in Sekunden: Modell → Ausdruck → Untergrenze.
 
         **Ein Ausdruck mit eigener Länge läuft ganz** (smilez, 15.11.2026:
@@ -282,15 +349,43 @@ class Face:
             eigene = max(0.0, float(mood.get("dauer_s") or 0))
         except (TypeError, ValueError):
             eigene = 0.0
-        if dauer is None:
-            return eigene
+        if not agent:
+            # Der Idle-Filler geht seine eigenen Wege (``filler_sekunden``):
+            # er gehoert dem Zufall, nicht dem Agenten, und wird von der
+            # Einstellung im Reiter gesteuert -- die Grenzen unten wuerden
+            # sie ausser Kraft setzen.
+            if dauer is None:
+                return eigene
+            try:
+                wert = max(0.0, float(dauer))
+            except (TypeError, ValueError):
+                wert = 0.0
+            return max(wert, eigene) if eigene > 0 else wert
+        # Ohne Angabe gilt die Turn-Standzeit, nicht mehr "bis zur Ablösung"
+        # (smilez, 09.12.2026). `0` heisst ebenfalls **nicht** endlos: ein
+        # Ausdruck, der nie zurueckgenommen wird, laesst das Gesicht stehen,
+        # bis jemand anderes es ueberschreibt -- dann ist der Zustand des
+        # Systems ausser Kraft.
         try:
-            wert = max(0.0, float(dauer))
+            wert = AGENT_STAND_S if dauer is None else max(0.0, float(dauer))
         except (TypeError, ValueError):
-            wert = 0.0
+            wert = AGENT_STAND_S
         if eigene > 0:
-            return max(wert, eigene)
-        return wert
+            # Ein Ausdruck mit eigener Laenge laeuft **ganz** (smilez,
+            # 15.11.2026: ein Zug ist eine Handlung mit Anfang und Ende).
+            # Ein Modell, das 4 s fuer einen 13-s-Zug nennt, kuerzt ihn nicht.
+            # Ohne Angabe gilt die Laenge des Ausdrucks -- nicht die
+            # Turn-Standzeit (sonst zoege ein 3-s-Ausdruck 30 s).
+            basis = eigene if (dauer is None or wert <= 0) else max(wert, eigene)
+            return min(AGENT_MAX_S, basis)
+        if dauer is not None and wert > 0:
+            # Eine ausdrueckliche Angabe gilt -- nach oben gedeckelt, aber
+            # nicht angehoben: wer 9 s sagt, bekommt 9 s (er hat sich etwas
+            # dabei gedacht), wer 300 s sagt, bekommt 60.
+            return min(AGENT_MAX_S, max(HALT_S, wert))
+        # Ohne Angabe (oder 0): die Turn-Standzeit. Kuerzer als AGENT_MIN_S
+        # sieht niemand, laenger als AGENT_MAX_S gehoert es dem System.
+        return AGENT_STAND_S
 
     def _zustand_zeigt(self) -> bool:
         """Zeigt das Gesicht gerade einen Zustand (und nicht das Ruhegesicht)?
@@ -413,8 +508,12 @@ class Face:
             # bevor der Zustandsausdruck gesetzt wird — sonst hinge seine
             # geplante Rückkehr über dem Zustand.
             self._filler_beenden()
-        if what in HARD_STATES:
-            # Ein Schreck ist ein Reflex und bricht die Haltezeit.
+        if what in HARD_STATES or what in SPRECH_ZUSTAENDE:
+            # Ein Schreck ist ein Reflex und bricht die Haltezeit -- und das
+            # Sprechen haengt am Mund (Regel Sprechgesicht): ein fremdes
+            # Gesicht dazu waere falsch. Beide gehoeren dem System, nicht dem
+            # Wunsch des Agenten (smilez, 09.12.2026: ueberdeckbar sind
+            # denken/arbeiten, nicht die Sprache).
             self._haelt_bis = 0.0
         elif what != "wartet" and self._haelt():
             # Der Agent hat gerade ein Gesicht gesetzt: Es bleibt stehen,

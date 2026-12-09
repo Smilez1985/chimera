@@ -1090,6 +1090,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Der Agent überdeckt den Zustand — begrenzt** (09.12.2026, smilez:
+  *„Wenn er es im Turn setzt soll es denken/arbeiten/tooluse für 30 Sekunden
+  überschreiben. Er darf eigene ausdrücke nur max 10 bis 60 Sekunden anzeigen,
+  dann greift wieder das System"*). Zwei Fehler waren gleichzeitig im Code:
+  Ohne `dauer` stand ein Ausdruck **bis zur Ablösung** (der Zustand des Systems
+  war dauerhaft außer Kraft), und während eines Zustands wurde ein gesetzter
+  Ausdruck nur **gemerkt** statt gezeigt (ein mühevoll gebautes Gesicht war nie
+  zu sehen). Jetzt: ohne Angabe **30 s**, Grenzen **10–60 s**, ein Ausdruck mit
+  eigener Länge (`BONG`) läuft ganz, und einer, der dem Zustand ohnehin
+  entspricht, steht kurz (10 s) — er sagt nichts Neues. `spricht`/`hoert` und
+  die harten Zustände bleiben unüberdeckbar (Mund bzw. Alarm). Der Idle-Filler
+  folgt weiter `filler_sekunden`, nicht diesen Grenzen.
+  Belege: `test_gesicht_haltezeit` **39 ok** (neue Fälle: 30-s-Vorgabe, `0` ist
+  nicht endlos, Deckel 60, Modell kürzt eine Animation nicht, Sprechen bricht
+  die Frist); Gegenprobe **9/9 rot**, davon neu `standzeit-abgeschafft`;
+  `test_agent` 215 ok, `test_mood_ablage` 51 ok, `test_gesicht_zustand` 38 ok.
 - **Der Anker-Prüfer sieht jetzt die ganze Wahrheit** (04.12.2026, Fortsetzung
   des Eintrags unter „Hinzugefügt"). Der erste Wurf las nur `mutiere`-Aufrufe
   — die Skripte nennen ihre Verfälschung aber auch `mut` (189×) und `mutation`
