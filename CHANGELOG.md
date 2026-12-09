@@ -34,6 +34,21 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Chat: Knöpfe für „neuer Chat" und „Archiv"** (09.12.2026, Fortsetzung von
+  „Sitzungen sind Themen"). Zwei Knöpfe in der Werkzeugleiste des Chats: **„+ Chat"**
+  (fragt nach einem Titel; leer heißt, der Agent setzt ihn aus dem ersten Satz) und
+  **„Archiv"** (mit Rückfrage, weil es die Hauptsitzung beendet). Die Route
+  `POST /api/chat/neu` nimmt den Titel, prüft die Länge (max. 80 Zeichen, sonst
+  `400`) und reicht ihn als Op `neu` an die Sitzung; `POST /api/chat/archivieren`
+  gibt die Op `archivieren` weiter. Beide antworten `409` mit dem Grund, wenn die
+  Sitzung ablehnt, und `502`, wenn sie nicht erreichbar ist.
+  Ein Fehler landet als Systemblase im Verlauf, nicht im Nichts (der erste Anlauf
+  rief eine `this.hinweis()`, die es nicht gibt — bei einem Fehler wäre der Klick
+  also stumm geblieben).
+  Belege: `tests/js/chat_sitzungen.mjs` **10 ok** (Knöpfe vorhanden, Routen und
+  Rumpf geprüft, Fehler wird gezeigt); `cargo test -p chimera-gateway web::`
+  **97 ok**, darunter drei neue (Titel wird getrimmt durchgereicht, 81 Zeichen
+  abgewiesen, `archivieren` als eigene Op).
 - **Sitzungen sind Themen: neuer Chat, Archiv, Suche, Nachsehen**
   (09.12.2026, Auftrag smilez: *„einen neuen leeren Chat zu starten sowie einen
   Chat ins Archiv zu schieben, sowie das Archiv der Chats zu durchsuchen und auf

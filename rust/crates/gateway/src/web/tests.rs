@@ -494,6 +494,38 @@ fn ohne_sitzungsdienst_antwortet_der_chat_mit_502() {
 }
 
 #[test]
+fn neuer_chat_geht_als_neu_mit_titel_an_die_sitzung() {
+    let (sock, h) = doppel("neu", vec![json!({"ok": true, "sitzung": "neu-1"})]);
+    let z = zustand(None, sock);
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("POST", "/api/chat/neu", &c, br#"{"titel":"  Thema A  "}"#));
+    assert_eq!(r.status, 200);
+    let q = &h.join().unwrap()[0];
+    assert_eq!((q["op"].as_str(), q["tuer"].as_str(), q["titel"].as_str()),
+               (Some("neu"), Some("web"), Some("Thema A")));
+}
+
+#[test]
+fn ein_zu_langer_titel_erreicht_die_sitzung_nicht() {
+    let z = zustand(None, "/gibt/es/nicht".into());
+    let c = anmelden(&z);
+    let lang = "x".repeat(81);
+    let koerper = format!(r#"{{"titel":"{lang}"}}"#);
+    assert_eq!(behandle(&z, &a("POST", "/api/chat/neu", &c, koerper.as_bytes())).status, 400);
+}
+
+#[test]
+fn archivieren_geht_als_eigene_op_an_die_sitzung() {
+    let (sock, h) = doppel("archivieren", vec![json!({"ok": true, "sitzung": "alt-1"})]);
+    let z = zustand(None, sock);
+    let c = anmelden(&z);
+    let r = behandle(&z, &a("POST", "/api/chat/archivieren", &c, b"{}"));
+    assert_eq!(r.status, 200);
+    let q = &h.join().unwrap()[0];
+    assert_eq!((q["op"].as_str(), q["tuer"].as_str()), (Some("archivieren"), Some("web")));
+}
+
+#[test]
 fn lesen_prueft_die_sitzungs_id() {
     let z = zustand(None, "/gibt/es/nicht".into());
     let c = anmelden(&z);

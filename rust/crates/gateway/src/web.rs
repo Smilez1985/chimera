@@ -2076,6 +2076,35 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 .unwrap_or_else(|_| json!({}));
             json_antwort(200, json!({"ok": true, "gesetzt": gesetzt, "wahl": w}))
         }
+        // Neuer Chat und Archivieren (Regel "Sitzungen sind Themen",
+        // 09.12.2026). Die HANDLUNG entscheidet der Nutzer im Chat -- der
+        // Agent darf sie nur vorschlagen (kein Werkzeug dafuer). Beide Wege
+        // geben den Titel mit; fehlt er, setzt ihn der Agent aus dem ersten
+        // Satz, sobald einer kommt.
+        ("POST", "neu") => {
+            let v: Value = serde_json::from_slice(a.body).unwrap_or_else(|_| json!({}));
+            let titel = v["titel"].as_str().unwrap_or("").trim().to_string();
+            let mut anfrage = json!({"op": "neu", "tuer": "web"});
+            if !titel.is_empty() {
+                if titel.chars().count() > 80 {
+                    return fehler(400, "titel zu lang (hoechstens 80 Zeichen)");
+                }
+                anfrage["titel"] = json!(titel);
+            }
+            match sitzung::anfragen(&z.sitzung_socket, &anfrage) {
+                Ok(r) if r["ok"].as_bool() == Some(true) => json_antwort(200, r),
+                Ok(r) => fehler(409, r["fehler"].as_str().unwrap_or("nicht angelegt")),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
+        ("POST", "archivieren") => {
+            match sitzung::anfragen(&z.sitzung_socket,
+                                    &json!({"op": "archivieren", "tuer": "web"})) {
+                Ok(r) if r["ok"].as_bool() == Some(true) => json_antwort(200, r),
+                Ok(r) => fehler(409, r["fehler"].as_str().unwrap_or("nicht archiviert")),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         ("GET", "sitzungen") => match sitzung::anfragen(&z.sitzung_socket, &json!({"op": "sitzungen"})) {
             Ok(r) => json_antwort(200, r),
             Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
