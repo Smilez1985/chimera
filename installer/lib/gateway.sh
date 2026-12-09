@@ -360,6 +360,66 @@ gateway_web_hilfe() {
 	return 0
 }
 
+#: Die Module der Web-Oberflaeche liegen im Repo unter diesem Pfad und
+#: werden **kopiert**, nicht eingepflegt (smilez, 09.12.2026: *„er muss einfach
+#: den Modulordner aus dem repo kopieren, dann muessen wir den Inhalt nicht
+#: jedes Mal im Installer einpflegen, sondern nur im repo in den modules Ordner
+#: schieben"*).
+#:
+#: Vorher steckten die Module als `include_str!` **im Binary**: eine Aenderung
+#: an `chat.js` verlangte einen Rust-Build. Jetzt legt der Installer sie ab --
+#: idempotent (nur was sich aendert wird kopiert), mit Pruefsumme im Manifest
+#: und damit rueckbaubar.
+gateway_module_quelle() {
+	for _gm in "$CHIMERA_CODE/rust/crates/gateway/web/module"; do
+		[ -d "$_gm" ] && { printf '%s' "$_gm"; return 0; }
+	done
+	return 1
+}
+
+gateway_module() {
+	_gm_quelle="$(gateway_module_quelle)" || {
+		warn "Web-Module nicht im Quellbaum ($CHIMERA_CODE) -- uebersprungen."
+		return 0
+	}
+	_gm_ziel="$(rootpath "$CHIMERA_OPT/web/module")"
+	if is_dry_run; then
+		info "[wuerde] Web-Module aus $_gm_quelle nach $CHIMERA_OPT/web/module legen"
+		return 0
+	fi
+	mkdir -p "$_gm_ziel" || { err "web/module nicht anlegbar."; return 2; }
+	_gm_n=0
+	_gm_gleich=0
+	for _gm_verz in "$_gm_quelle"/*; do
+		[ -d "$_gm_verz" ] || continue
+		_gm_name="$(basename "$_gm_verz")"
+		mkdir -p "$_gm_ziel/$_gm_name"
+		for _gm_f in "$_gm_verz"/*; do
+			[ -f "$_gm_f" ] || continue
+			_gm_bn="$(basename "$_gm_f")"
+			_gm_p="$_gm_ziel/$_gm_name/$_gm_bn"
+			_gm_soll="$(sha256sum "$_gm_f" | cut -d' ' -f1)"
+			if [ -f "$_gm_p" ] && [ "$(sha256sum "$_gm_p" | cut -d' ' -f1)" = "$_gm_soll" ]; then
+				_gm_gleich=$((_gm_gleich + 1))
+				continue
+			fi
+			cp -f "$_gm_f" "$_gm_p" || { err "$_gm_name/$_gm_bn nicht kopiert."; return 2; }
+			chmod 0644 "$_gm_p" 2>/dev/null || true
+			# Ergebnis pruefen, nicht den Exitcode: die Kopie muss stimmen.
+			[ "$(sha256sum "$_gm_p" | cut -d' ' -f1)" = "$_gm_soll" ] || {
+				err "$_gm_name/$_gm_bn nach dem Kopieren falsch."; return 2; }
+			manifest_record datei "$CHIMERA_OPT/web/module/$_gm_name/$_gm_bn" "$_gm_soll"
+			_gm_n=$((_gm_n + 1))
+		done
+	done
+	if [ "$_gm_n" -eq 0 ]; then
+		info "Web-Module: unveraendert ($_gm_gleich Dateien)"
+	else
+		info "Web-Module: $_gm_n Datei(en) gelegt, $_gm_gleich unveraendert"
+	fi
+	return 0
+}
+
 gateway_einrichten() {
 	_ge_prog="$(rootpath "$(gateway_programm)")"
 	_ge_dir="$(dirname "$(service_unit_pfad)")"
@@ -391,6 +451,10 @@ gateway_einrichten() {
 
 	log "Web-Passwort aendern"
 	gateway_web_hilfe || return 2
+	log ""
+
+	log "Web-Module"
+	gateway_module || return 2
 	log ""
 
 	log "Units"

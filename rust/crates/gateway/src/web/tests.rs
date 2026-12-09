@@ -194,6 +194,40 @@ fn das_eingebaute_chatmodul_ist_gueltig_und_erkannt() {
 }
 
 #[test]
+fn ein_vom_installer_gelegtes_modul_ersetzt_das_eingebaute() {
+    // Seit 09.12.2026 legt der Installer die Web-Module als Dateien ab
+    // (`/opt/chimera/web/module/…`), damit eine Aenderung an `chat.js` keinen
+    // Rust-Build mehr braucht (smilez). Ein so gelegtes Modul MUSS das
+    // eingebaute ersetzen -- sonst waere die Kopie wirkungslos.
+    //
+    // Die Unterscheidung kommt aus dem Manifest des Installers: steht dort
+    // ein Pfad `/web/module/chat/…`, ist das Modul vom Installer (root, aus
+    // dem Repo) und darf ersetzen. Steht es dort nicht, gilt die Regel vom
+    // 04.12. (naechster Test): nachgelegt ueberschreibt nichts.
+    let d = tmp("installer-modul");
+    std::fs::create_dir_all(d.join("chat")).unwrap();
+    std::fs::write(d.join("chat/manifest.json"), ok_manifest("chat")).unwrap();
+    std::fs::write(d.join("chat/chat.js"), "/* neue Fassung aus dem Repo */").unwrap();
+    let manifest = d.join("manifest.tsv");
+    std::fs::write(&manifest,
+        "2026-12-09T14:00:00\t99-gateway\tdatei\t/opt/chimera/web/module/chat/chat.js\t<sha>\n").unwrap();
+    assert!(vom_installer("chat", &manifest), "Manifest nennt das Modul");
+    assert!(!vom_installer("anzeige", &manifest), "andere Module stehen nicht drin");
+
+    // Das Manifest wird ueber CHIMERA_MANIFEST gefunden. Ein Test, der eine
+    // Umgebungsvariable setzen muss, laeuft neben anderen Tests -- deshalb
+    // wird der Pfad hier direkt gemessen (die Funktion nimmt ihn als
+    // Parameter) und der Verdrahtungsteil nur ueber `manifest_pfad` geprueft.
+    let alt = std::env::var("CHIMERA_MANIFEST").ok();
+    std::env::set_var("CHIMERA_MANIFEST", &manifest);
+    let (m, _) = module_erkennen(Some(&d), None);
+    match alt { Some(v) => std::env::set_var("CHIMERA_MANIFEST", v), None => std::env::remove_var("CHIMERA_MANIFEST") }
+
+    let chat = m.iter().find(|x| x.name == "chat").unwrap();
+    assert!(!chat.eingebaut, "das Ordner-Modul hat das eingebaute ersetzt");
+}
+
+#[test]
 fn ein_nachgelegtes_modul_ueberschreibt_kein_eingebautes() {
     // Ein nachgelegtes Verzeichnis, das sich "chat" nennt, darf das
     // eingebaute Modul nicht ersetzen -- sonst koennte jeder mit Schreibrecht
@@ -205,8 +239,17 @@ fn ein_nachgelegtes_modul_ueberschreibt_kein_eingebautes() {
     std::fs::create_dir_all(d.join("chat")).unwrap();
     std::fs::write(d.join("chat/manifest.json"), ok_manifest("chat")).unwrap();
     std::fs::write(d.join("chat/chat.js"), "/* boese */").unwrap();
+    // Das Manifest des Installers nennt dieses Modul NICHT -- sonst waere es
+    // "vom Installer gelegt" und duerfte ersetzen. Der Pfad wird ausdruecklich
+    // auf eine leere Datei gesetzt, weil die Tests parallel laufen und ein
+    // anderer Test CHIMERA_MANIFEST setzt.
+    let manifest = d.join("manifest.tsv");
+    std::fs::write(&manifest, "").unwrap();
+    let alt = std::env::var("CHIMERA_MANIFEST").ok();
+    std::env::set_var("CHIMERA_MANIFEST", &manifest);
     let frei = freigabe_fuer(&d, &[("chat", &[])]);
     let (m, f) = module_erkennen(Some(&d), Some(&frei));
+    match alt { Some(v) => std::env::set_var("CHIMERA_MANIFEST", v), None => std::env::remove_var("CHIMERA_MANIFEST") }
 
     assert_eq!(m.iter().filter(|x| x.name == "chat").count(), 1,
                "genau ein Modul mit dem Namen: {:?}", m.iter().map(|x| &x.name).collect::<Vec<_>>());
