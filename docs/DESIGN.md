@@ -2361,6 +2361,21 @@ sondern der **eine Zugang zu allem**. Nichts davon darf das Bearbeiten von
 Dateien verlangen. Sie wächst nach und nach, deshalb ist sie von Anfang an
 modular.
 
+**Woher die Moduldateien kommen** (09.12.2026, smilez: *„er muss einfach den
+Modulordner aus dem repo kopieren"*): Sie liegen im Repo
+(`rust/crates/gateway/web/module/`), und der Installer legt sie nach
+`/opt/chimera/web/module/` — **keine** Einbettung ins Binary mehr, damit eine
+Textänderung keinen Rust-Build braucht. Das Gateway nimmt die Datei aus dem
+Ordner, wenn das Modul im Installer-Manifest steht (am Pi gemessen: vorher kam
+trotz Kopie die einkompilierte Fassung).
+
+**Der Repo-Stand ist die Wahrheit.** „Idempotent" heißt: ein zweiter Lauf ändert
+nichts, wenn der Inhalt gleich ist; ist er anders, gilt das Repo. Eine Anpassung
+am Gerät gehört **nicht** in die Datei, sondern in eine `*.conf` mit Variablen,
+die die Datei lädt — Umgebung > conf > Vorgabe im Code, wie bei den
+`woa-l`-Skills. Was keine Variable ist, ist Fachinhalt und kommt aus dem Repo;
+die Version entscheidet beim Aktualisieren, nicht das Alter einer Datei.
+
 **Umfang (wächst Modul für Modul):**
 
 | Modul | Inhalt |
