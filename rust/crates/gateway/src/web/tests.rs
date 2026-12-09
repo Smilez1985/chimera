@@ -228,6 +228,39 @@ fn ein_vom_installer_gelegtes_modul_ersetzt_das_eingebaute() {
 }
 
 #[test]
+fn eine_geaenderte_datei_im_ordner_wird_ausgeliefert() {
+    // BEFUND AM PI (09.12.2026): Die Datei im Modulordner war 20405 Byte,
+    // ausgeliefert wurden 20383 -- `modul_datei` nahm immer die
+    // einkompilierte Fassung. Die Kopie des Installers war damit wirkungslos,
+    // und eine Textaenderung haette weiter einen Rust-Build gebraucht.
+    //
+    // Regel: Steht das Modul im Installer-Manifest, gilt die Datei im Ordner;
+    // sonst (nachgelegt) die einkompilierte.
+    let d = tmp("modul-datei");
+    std::fs::create_dir_all(d.join("anzeige")).unwrap();
+    std::fs::write(d.join("anzeige/anzeige.js"), "/* aus dem ordner */").unwrap();
+    let manifest = d.join("manifest.tsv");
+    std::fs::write(&manifest,
+        "2026-12-09T14:00:00\t99-gateway\tdatei\t/opt/chimera/web/module/anzeige/anzeige.js\t<sha>\n").unwrap();
+
+    let alt = std::env::var("CHIMERA_MANIFEST").ok();
+    std::env::set_var("CHIMERA_MANIFEST", &manifest);
+    let vom_ordner = modul_datei(Some(&d), "anzeige", "anzeige.js");
+    // Ohne Manifest-Eintrag: die einkompilierte Fassung (sie ist laenger als
+    // der Testtext und enthaelt den Modul-Code).
+    std::env::set_var("CHIMERA_MANIFEST", d.join("leer.tsv"));
+    let eingebaut = modul_datei(Some(&d), "anzeige", "anzeige.js");
+    match alt { Some(v) => std::env::set_var("CHIMERA_MANIFEST", v), None => std::env::remove_var("CHIMERA_MANIFEST") }
+
+    let (_, body) = vom_ordner.expect("Datei muss ausgeliefert werden");
+    assert_eq!(String::from_utf8_lossy(&body), "/* aus dem ordner */",
+               "die Datei im Ordner gilt, wenn der Installer sie gelegt hat");
+    let (_, eb) = eingebaut.expect("eingebaute Fassung");
+    assert!(eb.len() > body.len(),
+            "ohne Manifest-Eintrag bleibt es bei der einkompilierten Fassung");
+}
+
+#[test]
 fn ein_nachgelegtes_modul_ueberschreibt_kein_eingebautes() {
     // Ein nachgelegtes Verzeichnis, das sich "chat" nennt, darf das
     // eingebaute Modul nicht ersetzen -- sonst koennte jeder mit Schreibrecht
