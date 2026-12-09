@@ -34,6 +34,10 @@ HIER = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("CHIMERA_ROOT_TEST") or HIER.parent)
 RAHMEN = ROOT / "rust/crates/gateway/web/rahmen.html"
 CHAT = ROOT / "rust/crates/gateway/web/module/chat/chat.js"
+#: Die gemeinsame Gestaltung (SSOT, 09.12.2026). html/body und der
+#: box-sizing-Kram stehen dort, nicht mehr im Rahmen -- die Hoehenkette
+#: umfasst beide Dateien.
+BASIS = ROOT / "rust/crates/gateway/web/basis.css"
 
 PASS = 0
 FAIL = 0
@@ -71,6 +75,8 @@ def main() -> int:
         return 1
     html = RAHMEN.read_text(encoding="utf-8")
     css = "\n".join(re.findall(r"<style>(.*?)</style>", html, re.S))
+    if BASIS.is_file():
+        css += "\n" + BASIS.read_text(encoding="utf-8")
     r = regeln(css)
     print(f"  ( {len(r)} Regeln gelesen )")
 
