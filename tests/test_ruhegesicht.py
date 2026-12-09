@@ -74,15 +74,24 @@ check("set_face zeigt ROCK", st.mood_name, "ROCK")
 face.show_state("wartet")
 check("nach wartet steht weiter ROCK", st.mood_name, "ROCK")
 
-print("== ein Zustand löst das stehende Gesicht ab, danach kommt es zurück ==")
+print("== ein Zustand ueberdeckt das Gesicht BEGRENZT, danach kommt es zurueck ==")
+# GEÄNDERT 09.12.2026 (smilez: *„Wenn er es im Turn setzt soll es
+# denken/arbeiten/tooluse fuer 30 Sekunden ueberschreiben … dann greift wieder
+# das System"*). Vorher loeste der Zustand das Gesicht SOFORT ab; ein einmal
+# gesetztes Gesicht war damit nie zu sehen.
+face.show_state("denkt")
+check("denkt ueberdeckt ROCK noch nicht (Frist laeuft)", st.mood_name, "ROCK")
+uhr.vor(31)                       # AGENT_STAND_S ist abgelaufen
 face.show_state("denkt")
 # "denkt" zeigt seit 25.11.2026 THINKING (Denkblase); CURIOUS ist der
 # Rueckfall fuer ein Gesicht ohne THINKING in der Bibliothek.
-check("denkt zeigt seinen Ausdruck", st.mood_name, "THINKING")
+check("nach der Frist zeigt denkt seinen Ausdruck", st.mood_name, "THINKING")
 face.show_state("wartet")
 check("danach wieder ROCK", st.mood_name, "ROCK")
+# Sprechen bricht die Frist wie ein Reflex (Mund, Regel Sprechgesicht) --
+# danach gilt wieder das Agentengesicht.
 face.show_state("spricht")
-check("spricht zeigt SPEAK", st.mood_name, "SPEAK")
+check("spricht zeigt SPEAK (bricht die Frist)", st.mood_name, "SPEAK")
 face.show_state("wartet")
 check("danach wieder ROCK", st.mood_name, "ROCK")
 
