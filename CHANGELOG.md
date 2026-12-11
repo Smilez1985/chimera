@@ -3204,6 +3204,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Die Guthaben- und Verbrauchsanzeige hat einen Test** (11.12.2026, ROADMAP
+  „Der JS-Test für die Guthaben- und Verbrauchsanzeige fehlt"). `konten.js`
+  hatte bis dahin keinen: die Anzeige war im Browser gesehen (6,60 USD +
+  165,70 CNY = 29,02 €, Ollama „kein Guthaben nötig", Kurszeile), aber kein
+  Autotest hätte gemerkt, wenn sie kaputtgeht. Neu: `tests/js/konten_anzeige.mjs`
+  lädt die **echte** Datei in Node mit DOM-Ersatz und prüft die drei Fälle
+  (Anbieter mit Pools, ohne Guthabenbedarf, mit Fehler) plus Kurszeile,
+  fehlenden Kurs, Abrechnung und den Verbrauchsreiter mit Balken —
+  **64 ok**. Beleg, dass jede Zusage wirklich bricht:
+  `tests/gegenprobe_konten_anzeige.py` **10/10 rot**, Meldung je Mutant
+  gelesen. Eine Mutation war zuerst tot (`r.tag || []` greift nicht, weil
+  `tag: []` truthy ist) — der Befund „Test blieb grün" galt der Mutation,
+  nicht dem Test; neu gefasst auf `if (!tage.length) {`.
+  Rahmen: `tests/test_konten_anzeige_js.py` (ohne `node` übersprungen, nicht
+  grün); `tools/testauswahl.py` nimmt ihn bei Änderungen an `konten.js` mit.
 - **Die Modulablage hat jetzt eine Gegenprobe** (09.12.2026, Fortsetzung von
   „Web-Module kommen aus dem Repo"). Zwei Mutationen in `counter-check-gateway2`:
   `module-fehlen` (der Kopier-Aufruf fällt weg → „Modul-Datei liegt am Ziel"

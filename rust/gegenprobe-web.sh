@@ -72,7 +72,7 @@ mutiere "Marke nicht verlangt" \
 mutiere "Pfadschutz: '..' erlaubt" \
   '&& !s.contains("..")' ''
 mutiere "Endungsliste: alles ausliefern" \
-  '_ => return None, // unbekannte Endung: nicht ausliefern' '_ => "application/octet-stream",'
+  '        _ => return None,' '        _ => "application/octet-stream",'
 mutiere "Chat ohne Recht" \
   'x.name == name && x.rechte.iter().any(|r| r == recht)' 'x.name == name'
 mutiere "Cookie ohne HttpOnly" \
