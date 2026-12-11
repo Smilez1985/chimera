@@ -241,10 +241,20 @@ def text(*, version: str = "", werkzeuge: list[str] | None = None,
     offene, gesamt = offen(w)
     zeilen.append("")
     if offene:
+        # WARNUNG, die zur Sache gehoert (smilez, 11.12.2026): Der Agent hat
+        # "die Gebuehrenanzeige wurde nie im Browser gesichtet" aus dieser
+        # Liste vorgelesen -- waehrend smilez sie auf dem Schirm hatte. Ein
+        # Roadmap-Punkt ist eine **Absicht zum damaligen Stand**, keine
+        # Messung von jetzt. Wer daraus einen Mangel behauptet, behauptet
+        # etwas Ungeprueftes; pruefen laesst sich das nur am System.
         zeilen.append(f"Offen laut docs/ROADMAP.md ({gesamt} Punkte, "
                       f"hier die ersten {len(offene)}):")
         for t in offene:
             zeilen.append(f"- {t}")
+        zeilen.append(
+            "ACHTUNG: Das sind Absichten aus der Roadmap, keine Messung. "
+            "Ob ein Punkt noch gilt, weiss nur, wer ihn jetzt prueft -- "
+            "behaupte keinen Mangel, den du nicht selbst gesehen hast.")
     else:
         zeilen.append("docs/ROADMAP.md: keine offenen Punkte lesbar "
                       "(Datei fehlt oder alle erledigt).")
