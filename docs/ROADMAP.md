@@ -356,15 +356,18 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
 
 ## Betrieb — was am Gerät auffällt
 
-- [ ] **Die Guthaben- und Verbrauchsanzeige ist nie im Browser angesehen
-      worden** (15.11.2026): am Pi belegt ist die **Op-Antwort** —
+- [ ] **Der JS-Test für die Guthaben- und Verbrauchsanzeige fehlt**
+      (Stand 11.12.2026: smilez hat die Anzeige im Browser **gesehen** —
+      DeepSeek 6,60 USD + 165,70 CNY = 29,02 €, Ollama „kein Guthaben nötig",
+      Kurszeile „1 CNY = 0,14 €", Stand „gerade eben". Der frühere Punkt
+      „nie angesehen" ist damit erledigt; offen bleibt allein der Test.)
+      Am Pi belegt ist die **Op-Antwort** —
       Kurse vom 13.11., DeepSeek 5,88 € + 6,32 € = 12,20 €, ein Verbrauch von
-      12 613 Eingabe/2 Ausgabe. Was **nicht** belegt ist, ist das, was smilez
-      sieht: `konten.js` (Kurszeile, „≈ €" in Klammern, „Gesamt", der Reiter
-      „Verbrauch" mit Tabelle und Balken) hat keinen JS-Test und lief nie in
-      einem Browser. Zu tun: Modul öffnen, alle drei Fälle ansehen (Anbieter
-      mit Pools, Ollama ohne Guthaben, Anbieter mit Fehler), und — wie bei
-      `freigaben_anzeige.mjs` — einen `node`-Test mit DOM-Ersatz dazulegen.
+      12 613 Eingabe/2 Ausgabe. Was **weiter fehlt**: `konten.js` (Kurszeile,
+      „≈ €" in Klammern, „Gesamt", der Reiter „Verbrauch" mit Tabelle und
+      Balken) hat keinen JS-Test. Zu tun — wie bei `freigaben_anzeige.mjs` —
+      ein `node`-Test mit DOM-Ersatz für alle drei Fälle (Anbieter mit Pools,
+      Ollama ohne Guthaben, Anbieter mit Fehler).
 - [ ] **Werkzeugaufrufe als ausklappbare Zeile im Web-Chat** (Auftrag smilez
       15.11.2026, DESIGN „Werkzeugaufrufe im Chat"): Zugeklappt nur der
       Werkzeugname, aufgeklappt Argumente, Ergebnis-Kurzfassung, Dauer und ob

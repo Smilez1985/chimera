@@ -306,6 +306,49 @@ class Toolbox:
                           f"   {t.get('auszug', '')}")
         return "\n".join(zeilen)
 
+    def _freigaben(self, werkzeug: str = "", ziel: str = "") -> str:
+        """Was ist freigegeben? **Messen statt annehmen** (smilez, 11.12.2026).
+
+        Der Agent behauptete im Chat, er müsse jede Aktion einzeln genehmigen
+        lassen -- obwohl alle Werkzeuge auf "offen" standen. Er konnte es nicht
+        besser wissen: den Freigabe-Zustand gab es nur in der Oberflaeche.
+        Hier fragt er das Gateway (dieselbe Auskunft, die der Ausfuehrer vor
+        dem Handeln holt), ohne dass etwas geschieht.
+        """
+        from ..provider import gateway
+
+        try:
+            if werkzeug:
+                a = gateway.anfragen({"op": "freigabe_pruefen",
+                                      "werkzeug": str(werkzeug).strip(),
+                                      "ziel": str(ziel or "").strip()})
+                d = a.get("data") or a
+                erlaubt = d.get("erlaubt")
+                return (f"{werkzeug}"
+                        + (f" [{ziel}]" if ziel else "")
+                        + f": " + ("erlaubt" if erlaubt else "NICHT erlaubt")
+                        + f" -- {d.get('grund') or 'ohne Grund'}")
+            a = gateway.anfragen({"op": "freigabe_lesen"})
+            d = a.get("data") or a
+            f = d.get("freigaben") or {}
+            vorgabe = (f.get("vorgabe") or {}).get("modus") or "?"
+            wz = f.get("werkzeuge") or {}
+            zeilen = [f"Vorgabe fuer nicht genannte Werkzeuge: {vorgabe}"]
+            for name in sorted(wz):
+                e = wz[name] or {}
+                teile = [f"- {name}: {e.get('modus') or '?'}"]
+                if e.get("positiv"):
+                    teile.append(f"{len(e['positiv'])} erlaubt")
+                if e.get("negativ"):
+                    teile.append(f"{len(e['negativ'])} gesperrt")
+                if e.get("bis"):
+                    teile.append("auf Zeit")
+                zeilen.append(", ".join(teile))
+            zeilen.append("Ein einzelnes Ziel pruefen: werkzeug und ziel nennen.")
+            return "\n".join(zeilen)
+        except Exception as exc:                      # noqa: BLE001
+            return f"Der Freigabe-Zustand ist nicht lesbar: {type(exc).__name__}: {exc}"
+
     def _web_abruf(self, url: str) -> str:
         """Eine Adresse lesen lassen — das Gateway prüft die Freigabe (5r).
 
@@ -588,9 +631,9 @@ class Toolbox:
         der Freigabe heisst `prozess_pausieren`. Wer beides verwechselt, steht
         vor einem „unbekannte Operation" und sucht an der falschen Stelle.
 
-        Ohne Annahme des Vorschlags im Modul „Freigaben" kommt hier ein
-        „Abgelehnt: … nicht freigegeben" zurück — das ist der Normalfall,
-        nicht ein Fehler.
+        Ob dieses Ziel freigegeben ist, **misst** das Werkzeug `freigaben`
+        (Werkzeug und Ziel nennen) — nicht aus diesem Text schliessen. Kommt
+        „Abgelehnt: … nicht freigegeben" zurueck, nennt `freigaben` den Grund.
         """
         ziel = str(ziel or "").strip()
         if not ziel.startswith("pid:"):
@@ -630,6 +673,16 @@ class Toolbox:
             {"path": "Pfad, leer für das Arbeitsverzeichnis"},
             (),
         ), self._list_dir)
+
+        self.add(ToolSpec(
+            "freigaben",
+            "Was gerade freigegeben ist (Modus je Werkzeug), oder ob ein "
+            "bestimmtes Ziel durchginge. Misst, statt zu vermuten -- nichts "
+            "wird ausgeloest.",
+            {"werkzeug": "optional: nur dieses Werkzeug pruefen",
+             "ziel": "optional: das konkrete Ziel (z. B. 'ls', 'pid:12')"},
+            (),
+        ), self._freigaben)
 
         self.add(ToolSpec(
             "chat_suchen",

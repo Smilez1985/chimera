@@ -1707,6 +1707,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **„Die Gebührenanzeige wurde nie im Browser gesehen" — Roadmap als Messung
+  vorgelesen** (11.12.2026, smilez: *„eine lüge … die die roadmap oder der
+  changelog sie haben glauben lassen"*). Der Roadmap-Punkt vom 15.11. sagte
+  „nie im Browser angesehen"; der Agent trug das als **aktuellen Mangel** vor,
+  während smilez die Anzeige auf dem Schirm hatte (DeepSeek 6,60 USD + 165,70
+  CNY = 29,02 €, Ollama „kein Guthaben nötig", Kurs „1 CNY = 0,14 €").
+  Zwei Korrekturen: (1) Der Roadmap-Punkt nennt jetzt den belegten Stand und
+  lässt nur den noch fehlenden `node`-Test offen. (2) Die Selbstauskunft
+  (`selbstbild.py`) hängt an die Offen-Liste einen **Warnhinweis**: das seien
+  Absichten aus der Roadmap, keine Messung — *„behaupte keinen Mangel, den du
+  nicht selbst gesehen hast."*
+  Belege: `test_selbstbild` **26 ok**, Auskunftstext enthält den Hinweis.
 - **Das Archiv war im Chat unsichtbar — nur die gepackten Einträge wurden
   gelistet** (09.12.2026, von smilez gemeldet: *„kann keinen Chat aus dem Archiv
   mehr laden oder darauf verweisen"*). Mit dem Umstieg auf entpackte Archive
