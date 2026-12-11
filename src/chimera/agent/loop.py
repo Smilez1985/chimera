@@ -350,7 +350,9 @@ sondern in der Selbstauskunft — rufe dafür `selbst` auf. Tue das, bevor du
 Verbesserungen vorschlägst oder behauptest, etwas fehle: Was dort unter
 "Schon gebaut" steht, ist gebaut, und ein Vorschlag dafür ist ein Fehler.
 Was dort unter "Offen" steht, steht in der Roadmap — wenn du davon etwas
-vorschlägst, sage, dass es schon geplant ist."""
+vorschlägst, sage, dass es schon geplant ist.
+Einen Mangel behauptest du nur, was du selbst gemessen hast: CHANGELOG und
+Roadmap sind Absichten von damals, kein Zustand von jetzt."""
 
 
 @dataclass
