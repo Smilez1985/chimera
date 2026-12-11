@@ -351,5 +351,31 @@ lauf service_einrichten "$PY" "$REPO"
 hat "gepflegt: laesst sie stehen" "$F/aus" "liegt schon"
 hat "gepflegt: Inhalt bleibt" "$GLF" "Vom Agenten ergaenzt."
 
+# --- x. Mitgelieferte Skills (smilez, 11.12.2026) ------------------------
+# Ein Skill aus installer/vorlagen/skills/ wird gelegt, wenn er fehlt; ein
+# vorhandener bleibt unberuehrt (er gehoert dem Agenten).
+feld skills
+# Eigene Vorlagen-Wurzel fuer diesen Fall: der Test setzt CHIMERA_VORLAGEN,
+# damit er nicht von installer/vorlagen/ abhaengt (die waechst).
+_sv="$F/vorlagen"
+mkdir -p "$_sv/skills/skill-creator"
+printf -- '---\nname: skill-creator\ndescription: "x"\n---\nRumpf\n' >"$_sv/skills/skill-creator/SKILL.md"
+CHIMERA_VORLAGEN="$_sv"
+export CHIMERA_VORLAGEN
+lauf service_einrichten "$PY" "$REPO"
+# Das Feld legt seinen Datenbaum unter $R; dort muss der Skill liegen.
+_sk="$R$NUTZERBEREICH/data/skills"
+if [ -n "$_sk" ] && [ -f "$_sk/skill-creator/SKILL.md" ]; then
+	ok "mitgelieferter Skill liegt am Ziel"
+else
+	bad "mitgelieferter Skill fehlt (gesucht unter: ${_sk:-nichts})"
+fi
+# Zweiter Lauf: der Agent hat ihn geaendert -- er bleibt.
+if [ -n "$_sk" ]; then
+	printf -- '---\nname: skill-creator\ndescription: "vom Agenten"\n---\n' >"$_sk/skill-creator/SKILL.md"
+	lauf service_einrichten "$PY" "$REPO"
+	hat "vorhandener Skill bleibt" "$_sk/skill-creator/SKILL.md" "vom Agenten"
+fi
+
 printf '\nErgebnis: %d ok, %d fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
