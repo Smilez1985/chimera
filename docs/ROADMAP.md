@@ -369,18 +369,17 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
 
 ## Betrieb — was am Gerät auffällt
 
-- [ ] **Der JS-Test für die Guthaben- und Verbrauchsanzeige fehlt**
-      (Stand 11.12.2026: smilez hat die Anzeige im Browser **gesehen** —
-      DeepSeek 6,60 USD + 165,70 CNY = 29,02 €, Ollama „kein Guthaben nötig",
-      Kurszeile „1 CNY = 0,14 €", Stand „gerade eben". Der frühere Punkt
-      „nie angesehen" ist damit erledigt; offen bleibt allein der Test.)
-      Am Pi belegt ist die **Op-Antwort** —
-      Kurse vom 13.11., DeepSeek 5,88 € + 6,32 € = 12,20 €, ein Verbrauch von
-      12 613 Eingabe/2 Ausgabe. Was **weiter fehlt**: `konten.js` (Kurszeile,
-      „≈ €" in Klammern, „Gesamt", der Reiter „Verbrauch" mit Tabelle und
-      Balken) hat keinen JS-Test. Zu tun — wie bei `freigaben_anzeige.mjs` —
-      ein `node`-Test mit DOM-Ersatz für alle drei Fälle (Anbieter mit Pools,
-      Ollama ohne Guthaben, Anbieter mit Fehler).
+- [x] **Der JS-Test für die Guthaben- und Verbrauchsanzeige** (erledigt
+      11.12.2026). `tests/js/konten_anzeige.mjs` lädt die echte `konten.js` in
+      Node mit DOM-Ersatz: 64 ok über die drei Fälle (Anbieter mit Pools,
+      Ollama ohne Guthaben, Anbieter mit Fehler), Kurszeile, fehlenden Kurs,
+      Abrechnung und den Verbrauchsreiter mit Tabelle, Balken und Summe.
+      `tests/gegenprobe_konten_anzeige.py` **10/10 rot**, Meldung je Mutant
+      gelesen. Rahmen `tests/test_konten_anzeige_js.py` (ohne `node`
+      übersprungen), von `tools/testauswahl.py` zugeordnet.
+      Der frühere Befund „nie angesehen" war schon am 11.12. erledigt (smilez
+      im Browser: DeepSeek 6,60 USD + 165,70 CNY = 29,02 €, Ollama „kein
+      Guthaben nötig", Kurszeile „1 CNY = 0,14 €", Stand „gerade eben").
 - [ ] **Werkzeugaufrufe als ausklappbare Zeile im Web-Chat** (Auftrag smilez
       15.11.2026, DESIGN „Werkzeugaufrufe im Chat"): Zugeklappt nur der
       Werkzeugname, aufgeklappt Argumente, Ergebnis-Kurzfassung, Dauer und ob
