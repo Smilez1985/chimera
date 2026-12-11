@@ -30,6 +30,7 @@ import logging
 import os
 import re
 import socket
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -180,6 +181,95 @@ def _gedaechtnis(pfad: Path | str | None) -> str:
     return ", ".join(teile)
 
 
+#: Wohin die Dienste ihre Sockets legen (eine Konvention, DESIGN 5v).
+RUN = Path("/run/chimera")
+
+def _socket_da(name: str) -> str:
+    """Läuft der Dienst? Ein Socket ist die Messung, kein Versprechen."""
+    p = RUN / name
+    try:
+        return "da" if p.exists() else "FEHLT"
+    except OSError:
+        return "nicht messbar"
+
+def _alter(pfad: Path) -> str:
+    """Wie alt ist eine Datei? „vor 3 s" statt eines Zeitstempels."""
+    try:
+        sek = max(0.0, time.time() - pfad.stat().st_mtime)
+    except OSError:
+        return "nicht messbar"
+    if sek < 90:
+        return f"vor {sek:.0f} s"
+    if sek < 5400:
+        return f"vor {sek / 60:.0f} min"
+    if sek < 172800:
+        return f"vor {sek / 3600:.1f} h"
+    return f"vor {sek / 86400:.0f} Tagen"
+
+def _speicher() -> str:
+    """Freier Speicher -- gemessen aus /proc, nicht geschätzt."""
+    try:
+        t = Path("/proc/meminfo").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "nicht messbar"
+    def feld(name: str) -> int | None:
+        for z in t.splitlines():
+            if z.startswith(name):
+                teile = z.split()
+                if len(teile) >= 2:
+                    try:
+                        return int(teile[1]) // 1024
+                    except ValueError:
+                        return None
+        return None
+    frei, gesamt = feld("MemAvailable:"), feld("MemTotal:")
+    if frei is None:
+        return "nicht messbar"
+    return f"{frei} MiB frei" + (f" von {gesamt} MiB" if gesamt else "")
+
+def _anzeige() -> str:
+    """Steht ein Bild an der Anzeige, und wie alt ist es?"""
+    p = RUN / "anzeige" / "bild"
+    if not p.exists():
+        return "kein Bild (Panel aus oder Spiegel abgeschaltet)"
+    try:
+        groesse = p.stat().st_size
+    except OSError:
+        return "nicht messbar"
+    return f"{groesse} Byte, {_alter(p)}"
+
+def _stand(w: Path) -> str:
+    """Der ausgelieferte Stand: Version und wie alt der Quellbaum ist."""
+    teile = []
+    try:
+        teile.append((w / "VERSION").read_text(encoding="utf-8").strip() or "ohne Fassung")
+    except OSError:
+        teile.append("Fassung nicht messbar")
+    for name in ("CHANGELOG.md", "docs/ROADMAP.md"):
+        p = w / name
+        if p.exists():
+            teile.append(f"{name} {_alter(p)}")
+    return ", ".join(teile)
+
+def messungen(daten: Path | str | None = None) -> list[str]:
+    """Der **Ist-Zustand am Gerät**, gemessen.
+
+    Warum das hier steht und nicht „was laut CHANGELOG gebaut ist"
+    (smilez, 11.12.2026: *„Selbstbild soll vor allem den echten Ist-Zustand
+    auf dem Gerät messen und nicht Annahmen aufgrund von Textdateien
+    tätigen"*): Eine Textdatei behauptet. Ein Socket, ein Bild, ein Wert aus
+    /proc messen. Was nicht messbar ist, steht als solches da.
+    """
+    zeilen = []
+    zeilen.append("Sockets: gateway %s, sitzung %s, ausfuehrer %s"
+                  % (_socket_da("gateway.sock"), _socket_da("sitzung.sock"),
+                     _socket_da("sohelper.sock")))
+    zeilen.append(f"Anzeige: {_anzeige()}")
+    zeilen.append(f"Speicher: {_speicher()}")
+    if daten:
+        zeilen.append("Gedaechtnis: " + _gedaechtnis(daten))
+    return zeilen
+
 def text(*, version: str = "", werkzeuge: list[str] | None = None,
          ausdruecke: int | None = None, freigabe: str = "",
          tueren: list[str] | None = None, skills: int | None = None,
@@ -214,25 +304,29 @@ def text(*, version: str = "", werkzeuge: list[str] | None = None,
         zeilen.append("Offene Türen: " + ", ".join(tueren))
     if skills is not None:
         zeilen.append(f"Skills: {skills}")
-    zeilen.append("Gedächtnis: " + _gedaechtnis(gedaechtnis))
+    # Der Ist-Zustand am Gerät -- gemessen, nicht aus Dateien abgeleitet.
+    zeilen.append("")
+    zeilen.extend(messungen(gedaechtnis))
 
     if w is None:
         zeilen.append("")
-        zeilen.append("Dokumente: nicht gefunden — was gebaut und was offen ist, "
-                      "kann ich nicht sagen (nicht raten).")
+        zeilen.append("Quellbaum: nicht gefunden — den ausgelieferten Stand "
+                      "kann ich nicht messen (nicht raten).")
         return "\n".join(zeilen)
 
-    zeilen.append(f"Dokumente: {w} (docs/DESIGN.md, docs/ROADMAP.md, CHANGELOG.md)")
+    zeilen.append("")
+    zeilen.append("Ausgelieferter Stand: " + _stand(w))
 
     gebaute = gebaut(w)
     if gebaute:
         zeilen.append("")
-        zeilen.append("Schon gebaut (neueste Einträge aus CHANGELOG.md):")
+        zeilen.append("Laut CHANGELOG.md (Absicht zum damaligen Stand, "
+                      "KEINE Messung -- im Zweifel oben nachsehen):")
         for abschnitt, titel in gebaute:
             for t in titel:
                 zeilen.append(f"- [{abschnitt}] {t}")
-        zeilen.append("Das ist gebaut. Schlage es nicht als Verbesserung vor — "
-                      "die vollständige Liste steht in CHANGELOG.md.")
+        zeilen.append("Was oben unter Sockets/Anzeige/Speicher steht, ist "
+                      "gemessen; diese Liste ist Text. Beides nicht verwechseln.")
     else:
         zeilen.append("")
         zeilen.append("CHANGELOG.md: nicht lesbar — was gebaut ist, kann ich "

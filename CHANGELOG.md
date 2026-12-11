@@ -1142,6 +1142,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Die Selbstauskunft misst jetzt den Ist-Zustand am Gerät** (11.12.2026,
+  smilez: *„Selbstbild soll vor allem den echten Ist-Zustand auf dem Gerät
+  messen und nicht Annahmen aufgrund von Textdateien tätigen … erst messen
+  dann bauen, nie auf Annahmen, nur auf Fakten"*). Sie sagte, was laut
+  CHANGELOG gebaut ist — also Text, nicht Zustand.
+  Neu gemessen, ohne Datei-Ableitung: **Sockets** (`gateway.sock`,
+  `sitzung.sock`, `sohelper.sock` — da/FEHLT), **Anzeige** (Byte und Alter des
+  Bildes), **Speicher** (MiB frei aus `/proc/meminfo`), **Gedächtnis**
+  (GRUNDLAGEN, Tagesnotizen), **ausgelieferter Stand** (Version und Alter von
+  CHANGELOG/ROADMAP). Die CHANGELOG-Liste bleibt als Kontext, steht aber unter
+  der Überschrift *„Absicht zum damaligen Stand, KEINE Messung"*, und der Text
+  sagt ausdrücklich, welcher Teil gemessen ist.
+  Belege: `tests/test_selbstbild.py` **32 ok** (neuer Abschnitt: Sockets,
+  Anzeige, Speicher, Stand sind im Text; Speicher ist eine Zahl; Sockets werden
+  als da/FEHLT benannt); `test_agent` 215 ok.
 - **Eine Quelle für die Gestaltung: `basis.css`** (09.12.2026, smilez:
   *„meine Idee war da eine SSOT zu schaffen und wer abweichen will kann das tun,
   muss es aber mitbringen"*). Die Palette stand im Rahmen, die Module

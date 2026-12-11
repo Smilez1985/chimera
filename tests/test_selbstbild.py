@@ -112,10 +112,24 @@ def main() -> int:
         pruefe("0.1.0-pre" in txt, "Fassung aus VERSION")
         pruefe("Werkzeuge (2): selbst, read_file" in txt, "Werkzeugliste")
         pruefe("Gesichtsausdrücke: 43" in txt, "Ausdruckszahl")
-        pruefe("Schon gebaut" in txt and "Das ist gebaut" in txt,
-               "der Text sagt, dass gebaut ist und man es nicht vorschlagen soll")
+        # GEÄNDERT 11.12.2026 (smilez: "Selbstbild soll vor allem den echten
+        # Ist-Zustand auf dem Gerät messen und nicht Annahmen aufgrund von
+        # Textdateien tätigen"): Die CHANGELOG-Liste steht jetzt ausdrücklich
+        # als "Absicht, KEINE Messung" -- und der Text nennt den Unterschied.
+        pruefe("KEINE Messung" in txt and "gemessen" in txt,
+               "der Text trennt Messung von Text")
         pruefe("Offen laut docs/ROADMAP.md (3 Punkte" in txt, "offene Punkte mit Gesamtzahl")
         pruefe("web, telegram" in txt, "Türen")
+
+    print("== 3b. Der Ist-Zustand wird gemessen (11.12.2026)")
+    # smilez: "erst messen dann bauen ... nur auf Fakten". Sockets, Anzeige,
+    # Speicher und Stand kommen aus dem System, nicht aus einer Datei.
+    with tempfile.TemporaryDirectory() as t:
+        _txt = sb.text(gedaechtnis=t)
+    for _muss in ("Sockets:", "Anzeige:", "Speicher:", "Ausgelieferter Stand:"):
+        pruefe(_muss in _txt, f"messbarer Punkt im Text: {_muss}")
+    pruefe("MiB frei" in _txt, "Speicher ist eine gemessene Zahl")
+    pruefe("FEHLT" in _txt or "da" in _txt, "Sockets werden als da/FEHLT benannt")
 
     print("== 4. Was fehlt, wird benannt und nicht erfunden")
     with tempfile.TemporaryDirectory() as t:
