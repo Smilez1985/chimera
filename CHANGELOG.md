@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die Selbstauskunft misst das laufende Gateway-Binary gegen die Ablage**
+  (11.12.2026, Faden aus der Übergabe). Bisher nannte „Ausgelieferter Stand"
+  nur VERSION und das Alter der Dokumente — genau der blinde Fleck vom
+  05.12.2026: Code von heute, Binary von vorgestern, alle Dienste „active",
+  `run_command` monatelang tot. Jetzt wird `sha256` des laufenden Binaries
+  (`/opt/chimera/bin/chimera-gateway`, übersteuerbar mit `CHIMERA_BINAR`)
+  gegen `gateway/chimera-gateway-aarch64.sha256` verglichen; bei gleicher
+  Prüfsumme steht der Bau-Stand aus `.stand` dabei, bei Abweichung beide
+  Prüfsummen. Beleg: `test_selbstbild` **39 ok** (vorher 32),
+  `gegenprobe_selbstbild` **11/11 rot** — die vier neuen Mutanten einzeln
+  gefahren und die Meldung gelesen („anderer Inhalt wird als Abweichung
+  gemeldet", „der Bau-Stand …", „fehlendes Binary …").
 - **Der Titel entsteht aus dem ersten Satz** (09.12.2026, smilez: *„Darf Agent
   selbst setzen wenn ich keinen Titel setze"*). Bisher blieb eine Sitzung ohne
   Nutzertitel für immer „ohne Titel (Datum)" — auch die beiden alten Chats im

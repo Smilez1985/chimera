@@ -13,6 +13,7 @@ Aufruf: python3 tests/test_selbstbild.py
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import tempfile
@@ -135,6 +136,44 @@ def main() -> int:
            "Stand gemessen oder ausdruecklich als nicht messbar benannt")
     pruefe("MiB frei" in _txt, "Speicher ist eine gemessene Zahl")
     pruefe("FEHLT" in _txt or "da" in _txt, "Sockets werden als da/FEHLT benannt")
+
+    print("== 3c. Das laufende Binary wird gegen die Ablage gemessen (11.12.)")
+    # Der Fehler vom 05.12.: Binary von vorgestern, Code von heute, alle
+    # Dienste "active". Die Pruefsumme misst den Inhalt.
+    with tempfile.TemporaryDirectory() as t:
+        b = baum(Path(t))
+        (b / "gateway").mkdir()
+        bin_ = Path(t) / "chimera-gateway"
+        bin_.write_bytes(b"BINARY-INHALT-1")
+        soll = hashlib.sha256(bin_.read_bytes()).hexdigest()
+        (b / "gateway" / "chimera-gateway-aarch64.sha256").write_text(
+            f"{soll}  chimera-gateway-aarch64\n", encoding="utf-8")
+        (b / "gateway" / "chimera-gateway-aarch64.stand").write_text(
+            "abc1234 ea5 0.1.0-pre\n", encoding="utf-8")
+        alt = os.environ.get(sb.BINAR_ENV)
+        os.environ[sb.BINAR_ENV] = str(bin_)
+        try:
+            txt = sb.text(root=b)
+            pruefe("Binary passt zur Ablage" in txt, "passendes Binary wird als passend benannt")
+            pruefe("abc1234" in txt, "der Bau-Stand aus .stand steht dabei")
+            pruefe("ABWEICHUNG" not in txt, "kein Fehlalarm bei gleicher Pruefsumme")
+
+            bin_.write_bytes(b"BINARY-INHALT-2")
+            txt = sb.text(root=b)
+            pruefe("ABWEICHUNG" in txt, "anderer Inhalt wird als Abweichung gemeldet")
+            pruefe(soll[:12] in txt, "die Ablage-Pruefsumme steht zum Vergleich dabei")
+            pruefe(hashlib.sha256(b"BINARY-INHALT-2").hexdigest()[:12] in txt,
+                   "auch die laufende Pruefsumme")
+
+            bin_.unlink()
+            txt = sb.text(root=b)
+            pruefe("nicht messbar" in txt and str(bin_) in txt and "fehlt" in txt,
+                   "fehlendes Binary wird benannt, nicht verschwiegen")
+        finally:
+            if alt is None:
+                os.environ.pop(sb.BINAR_ENV, None)
+            else:
+                os.environ[sb.BINAR_ENV] = alt
 
     print("== 4. Was fehlt, wird benannt und nicht erfunden")
     with tempfile.TemporaryDirectory() as t:

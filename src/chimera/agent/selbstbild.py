@@ -26,6 +26,7 @@ Was nicht lesbar ist, wird **benannt** und nicht erfunden (Regel 8a).
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -44,6 +45,15 @@ DOKUMENTE_ENV = "CHIMERA_DOKUMENTE"
 #: Datei: „mehr steht in CHANGELOG.md" ist ehrlicher als alles abzuschneiden.
 GEBAUT_JE_ABSCHNITT = 4
 OFFEN_MAX = 20
+
+#: Wo das laufende Binary liegt. Der Installer legt es nach `$CHIMERA_OPT/bin`;
+#: die Umgebungsvariable sticht die Vorgabe (Prüfbaum, anderer Ort).
+BINAR_ENV = "CHIMERA_BINAR"
+BINAR_VORGABE = "/opt/chimera/bin/chimera-gateway"
+
+#: Was die Ablage über das Binary sagt: Prüfsumme und Bau-Stand.
+BINAR_SHA = "gateway/chimera-gateway-aarch64.sha256"
+BINAR_STAND = "gateway/chimera-gateway-aarch64.stand"
 
 #: Reihenfolge, in der die Abschnitte des CHANGELOG gelesen werden. Das
 #: Neueste steht jeweils oben (angehängt wird vorn).
@@ -238,8 +248,39 @@ def _anzeige() -> str:
         return "nicht messbar"
     return f"{groesse} Byte, {_alter(p)}"
 
+def _binary(w: Path) -> str:
+    """Passt das **laufende** Binary zum Quellbaum?
+
+    Der Fehler, der das ausgelöst hat (05.12.2026): Code von heute, Binary von
+    vorgestern — `run_command` war monatelang tot, während alle Dienste
+    „active" sagten. Die Prüfsumme misst den Inhalt, nicht den Dienstnamen.
+    Was nicht messbar ist, wird benannt (Regel 8a).
+    """
+    p = Path(os.environ.get(BINAR_ENV) or BINAR_VORGABE)
+    if not p.is_file():
+        return f"nicht messbar ({p} fehlt)"
+    try:
+        ist = hashlib.sha256(p.read_bytes()).hexdigest()
+    except OSError:
+        return f"nicht messbar ({p} nicht lesbar)"
+    try:
+        soll = (w / BINAR_SHA).read_text(encoding="utf-8").split()[0]
+    except (OSError, IndexError):
+        return (f"laufend {ist[:12]} — keine Prüfsumme in der Ablage, "
+                "nicht vergleichbar")
+    stand = ""
+    try:
+        teile = (w / BINAR_STAND).read_text(encoding="utf-8").split()
+        if teile:
+            stand = f", Bau-Stand {teile[0]}"
+    except OSError:
+        pass
+    if ist == soll:
+        return f"passt zur Ablage ({ist[:12]}{stand})"
+    return f"ABWEICHUNG — laufend {ist[:12]}, Ablage {soll[:12]}{stand}"
+
 def _stand(w: Path) -> str:
-    """Der ausgelieferte Stand: Version und wie alt der Quellbaum ist."""
+    """Der ausgelieferte Stand: Version, Alter der Dokumente, das Binary."""
     teile = []
     try:
         teile.append((w / "VERSION").read_text(encoding="utf-8").strip() or "ohne Fassung")
@@ -249,6 +290,7 @@ def _stand(w: Path) -> str:
         p = w / name
         if p.exists():
             teile.append(f"{name} {_alter(p)}")
+    teile.append("Binary " + _binary(w))
     return ", ".join(teile)
 
 def messungen(daten: Path | str | None = None) -> list[str]:
