@@ -126,8 +126,13 @@ def main() -> int:
     # Speicher und Stand kommen aus dem System, nicht aus einer Datei.
     with tempfile.TemporaryDirectory() as t:
         _txt = sb.text(gedaechtnis=t)
-    for _muss in ("Sockets:", "Anzeige:", "Speicher:", "Ausgelieferter Stand:"):
+    for _muss in ("Sockets:", "Anzeige:", "Speicher:"):
         pruefe(_muss in _txt, f"messbarer Punkt im Text: {_muss}")
+    # Der Quellbaum ist hier nicht zwingend da (die Gegenprobe laeuft in einer
+    # Kopie von src/). Beides ist ehrlich: der Stand -- oder der Satz, dass er
+    # nicht messbar ist. Keine der beiden Zeilen darf fehlen (Regel 8a).
+    pruefe("Ausgelieferter Stand:" in _txt or "Quellbaum: nicht gefunden" in _txt,
+           "Stand gemessen oder ausdruecklich als nicht messbar benannt")
     pruefe("MiB frei" in _txt, "Speicher ist eine gemessene Zahl")
     pruefe("FEHLT" in _txt or "da" in _txt, "Sockets werden als da/FEHLT benannt")
 

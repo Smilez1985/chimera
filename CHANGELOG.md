@@ -1722,6 +1722,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **`gegenprobe_selbstbild` war rot, weil der Test eine Form verlangte statt
+  einer Wirkung** (11.12.2026, CI-Lauf 48878726702). Mein neuer Messungs-Test
+  verlangte die Zeile „Ausgelieferter Stand:" **immer** — die Gegenprobe fährt
+  den Test aber in einer Kopie von `src/`, wo `wurzel()` keinen Quellbaum
+  findet und der Text korrekt „Quellbaum: nicht gefunden — nicht raten" sagt.
+  Die Zusage lautet jetzt: **Stand gemessen oder ausdrücklich als nicht messbar
+  benannt** — beides ist ehrlich (Regel 8a).
+  Belege: `gegenprobe_selbstbild` **7/7 rot**, Grundlauf grün;
+  `test_selbstbild` 32 ok.
 - **„Die Gebührenanzeige wurde nie im Browser gesehen" — Roadmap als Messung
   vorgelesen** (11.12.2026, smilez: *„eine lüge … die die roadmap oder der
   changelog sie haben glauben lassen"*). Der Roadmap-Punkt vom 15.11. sagte
