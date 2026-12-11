@@ -408,6 +408,28 @@ service_agent_basis() {
 		return 0
 	fi
 
+	# Mitgelieferte Skills (installer/vorlagen/skills/<name>/): nur wenn der
+	# Name am Ziel FEHLT (smilez, 11.12.2026: "einen brauchbaren, chimera
+	# eigenen Skill creator"). Ein vorhandener Skill gehoert dem Agenten --
+	# er entwickelt ihn weiter, der Installer ueberschreibt ihn nicht.
+	_sab_sv="$CHIMERA_VORLAGEN/skills"
+	if [ -d "$_sab_sv" ]; then
+		for _sab_e in "$_sab_sv"/*/; do
+			[ -d "$_sab_e" ] || continue
+			_sab_n="$(basename "$_sab_e")"
+			_sab_z="$(rootpath "$CHIMERA_DATA/skills/$_sab_n")"
+			[ -d "$_sab_z" ] && continue
+			mkdir -p "$_sab_z" || { err "Skill-Ordner nicht anlegbar: $_sab_n"; return 2; }
+			cp -R "$_sab_e"/* "$_sab_z"/ 2>/dev/null || \
+				{ err "Skill nicht kopierbar: $_sab_n"; return 2; }
+			# Ergebnis pruefen, nicht den Exitcode.
+			[ -f "$_sab_z/SKILL.md" ] || { err "Skill ohne SKILL.md: $_sab_n"; return 2; }
+			chown -R "$_sab_u:$_sab_u" "$_sab_z" 2>/dev/null
+			chmod -R u+rwX,g+rwX,o-rwx "$_sab_z" 2>/dev/null
+			info "Skill mitgeliefert: $_sab_n"
+		done
+	fi
+
 	for _sab_d in gedaechtnis arbeit skills; do
 		_sab_p="$(rootpath "$CHIMERA_DATA/$_sab_d")"
 		mkdir -p "$_sab_p" || { err "nicht anlegbar: $CHIMERA_DATA/$_sab_d"; return 2; }
