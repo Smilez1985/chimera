@@ -1154,6 +1154,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Der Prompt verlangt eine Messung, bevor der Agent einen Mangel behauptet**
+  (12.12.2026, Faden aus der Übergabe; Freigabe smilez). `SELBST_TEMPLATE` hat
+  dafür zwei Zeilen bekommen: „Einen Mangel behauptest du nur, was du selbst
+  gemessen hast: CHANGELOG und Roadmap sind Absichten von damals, kein Zustand
+  von jetzt." Anlass: der Agent hat einen Roadmap-Punkt als offenen Mangel
+  vorgelesen, während smilez die Funktion auf dem Schirm hatte. Eine Stelle —
+  wirkt überall; der Hinweis bleibt unter der Cache-Grenze (Regel 5q, 9 Zeilen).
+  Beleg: `test_selbstbild` **40 ok** (vorher 39), neue Zusage „der Prompt
+  verlangt eine Messung" mit eigener Gegenprobe.
 - **Die Selbstauskunft misst jetzt den Ist-Zustand am Gerät** (11.12.2026,
   smilez: *„Selbstbild soll vor allem den echten Ist-Zustand auf dem Gerät
   messen und nicht Annahmen aufgrund von Textdateien tätigen … erst messen

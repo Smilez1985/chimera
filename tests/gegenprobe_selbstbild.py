@@ -69,6 +69,11 @@ MUTATIONEN = [
      SB,
      "    if not p.is_file():",
      "    if False:"),
+    # 12.12.2026: die Prompt-Zeile "Mangel nur gemessen" (Faden 3 der Uebergabe).
+    ("prompt-ohne-messpflicht",
+     LP,
+     "Einen Mangel behauptest du nur, was du selbst gemessen hast: CHANGELOG und",
+     "Einen Mangel behauptest du, was in CHANGELOG und"),
 ]
 
 

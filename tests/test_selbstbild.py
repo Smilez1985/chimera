@@ -202,6 +202,12 @@ def main() -> int:
         pruefe("Selbstauskunft" in system and "`selbst`" in system,
                "der Systemprompt verweist auf die Auskunft")
         pruefe(SELBST_TEMPLATE.strip().count("\n") < 12, "der Hinweis bleibt kurz (Cache, 5q)")
+        # 12.12.2026 (Faden 3 der Uebergabe, smilez' Ja): Der Prompt sagt jetzt,
+        # dass ein Mangel GEMESSEN sein muss -- CHANGELOG und Roadmap sind
+        # Absichten von damals, kein Zustand von jetzt. Ohne diese Zeile hat der
+        # Agent einen Roadmap-Punkt vorgelesen, den smilez auf dem Schirm hatte.
+        pruefe("gemessen" in SELBST_TEMPLATE,
+               "der Prompt verlangt eine Messung, bevor ein Mangel behauptet wird")
 
     print()
     print(f"Ergebnis: {PASS} ok, {FAIL} fehlgeschlagen")
