@@ -132,6 +132,19 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
   einen Schalter „alle Fundstellen" im Werkzeug **und** eine Aussage im
   Prüfer, dass Mehrfachtreffer dann erlaubt sind (sonst meldet er sie weiter).
 
+## Offen aus dem 11.12.2026
+
+- **CI rot: `gegenprobe_selbstbild.py` — der Grundlauf war rot** (11.12.2026,
+  Lauf 48878726702). Ursache: Mein neuer Testfall für die Messungen verlangte
+  die Zeile „Ausgelieferter Stand:" **immer**. Die Gegenprobe fährt den Test
+  aber in einer Kopie von `src/` — dort findet `wurzel()` keinen Quellbaum, und
+  der Text sagt korrekt „Quellbaum: nicht gefunden — nicht raten".
+  Behoben: Die Zusage lautet jetzt „Stand gemessen **oder** ausdrücklich als
+  nicht messbar benannt" — beides ist ehrlich, und genau das prüft Regel 8a.
+  Belege: Gegenprobe **7/7 rot**, Grundlauf grün; `test_selbstbild` 32 ok.
+  **Lehre:** Ein Test, der eine *Form* verlangt, wo die Zusage eine *Wirkung*
+  meint, bricht in jeder anderen Umgebung — hier in der Kopie der Gegenprobe.
+
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
 Aus dem Prüfbericht `docs/../shared` bzw. dem Plan
