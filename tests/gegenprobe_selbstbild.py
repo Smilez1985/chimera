@@ -52,6 +52,23 @@ MUTATIONEN = [
      LP,
      "self.guard = LoopGuard(guard, known_tools=toolbox.names())",
      "self.guard = LoopGuard(guard, known_tools=())"),
+    # 11.12.2026: Die Pruefsumme des laufenden Binaries (Faden 1 der Uebergabe).
+    ("binary-immer-passend",
+     SB,
+     "    if ist == soll:",
+     "    if True:"),
+    ("binary-stand-verschwiegen",
+     SB,
+     '            stand = f", Bau-Stand {teile[0]}"',
+     '            stand = ""'),
+    ("binary-fehlt-im-stand",
+     SB,
+     '    teile.append("Binary " + _binary(w))',
+     '    pass'),
+    ("binary-ohne-dateipruefung",
+     SB,
+     "    if not p.is_file():",
+     "    if False:"),
 ]
 
 
