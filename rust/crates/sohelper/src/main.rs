@@ -137,7 +137,15 @@ fn main() {
             // Installer prueft damit, ob das abgelegte Binary zur VERSION im
             // Repo passt (Aufnahme in DESIGN, Regel 14 -- Binary im Repo).
             "--version" | "-V" => {
-                println!("chimera-sohelper {}", gemein::version());
+                // Der Name kommt aus dem Binary, nicht aus einer Konstante
+                // (smilez, 12.12.2026): der Installer prueft damit, ob das
+                // abgelegte Binary zu seinem Platz passt -- stand hier immer
+                // "chimera-sohelper", war der Runner nicht ablegbar.
+                println!("{} {}", if cfg!(feature = "laeufer") {
+                    "chimera-runner"
+                } else {
+                    "chimera-sohelper"
+                }, gemein::version());
                 std::process::exit(0);
             }
             "--socket" => socket = args.next().map(PathBuf::from),
