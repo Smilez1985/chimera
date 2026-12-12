@@ -74,6 +74,12 @@ MUTATIONEN = [
      LP,
      "Einen Mangel behauptest du nur, was du selbst gemessen hast: CHANGELOG und",
      "Einen Mangel behauptest du, was in CHANGELOG und"),
+    # 12.12.2026: ohne diese Zeile sucht der Agent sein Zuhause mit ls/find und
+    # laeuft in eine Rechte-Schleife (Runde 14-24, je ~75 s).
+    ("prompt-ohne-nachsehweg",
+     LP,
+     "Deine Dateien siehst du mit `list_dir` und `read_file`; `ls` und `find`",
+     "Deine Dateien siehst du mit jedem Werkzeug; `ls` und `find`"),
 ]
 
 
