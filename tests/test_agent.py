@@ -575,6 +575,58 @@ try:
 finally:
     _gw.anfragen = _echt_gw
 
+print("== Rechte-Schleife: der Loop bricht ab, statt Runden zu verbrennen ==")
+# Am 12.12.2026 lief ein Turn von Runde 14 bis 30, weil der Agent sein eigenes
+# Zuhause mit `ls`/`find` suchte und der Ausfuehrer dort keine Rechte hat --
+# jede Runde ein Fehlschlag, je ~75 s Modellzeit.
+from chimera.agent import loop as _loop  # noqa: E402
+from chimera.provider.base import Access, CostClass, Reply  # noqa: E402
+
+class _ImmerVerboten:
+    """Jede Runde derselbe Werkzeugaufruf, der am Recht scheitert."""
+    def __init__(self, anzahl=12):
+        self.anzahl = anzahl
+        self.gesehen = 0
+
+    def resolve(self, task):
+        return [(_ConnStub(), "m")]
+
+    def call(self, task, prompt, history=None, system=None, **kw):
+        self.gesehen += 1
+        return Reply("", "stub", "m", Access.LOCAL, CostClass.FREE,
+                     werkzeuge=[{"name": "run_command",
+                                 "argumente": {"command": "ls /home"}}])
+
+class _ConnStub:
+    name = "stub"
+    context_window = 200_000
+    access = Access.LOCAL
+    cost = CostClass.FREE
+
+with tempfile.TemporaryDirectory() as td:
+    tb = Toolbox(td)
+    _echt = tb.call
+    def _verboten(name, args):
+        if name == "run_command":
+            return ("Fehlerausgabe: ls: Zugriff auf '/home/chimera' nicht "
+                    "moeglich: Keine Berechtigung")
+        return _echt(name, args)
+    tb.call = _verboten
+    a = Agent(_ImmerVerboten(), tb)
+    res = a.run("sieh nach")
+    check("der Lauf endet mit benanntem Grund (nicht nach 30 Runden)",
+          "abgebrochen" in res.text, True)
+    check("der Grund nennt die Zahl der Fehlschlaege", "5-mal" in res.text, True)
+    check("ein Hinweis steht als Warnschritt im Protokoll",
+          any(s.kind == "warn" for s in res.steps), True)
+    check("das Modell hat den Hinweis im Verlauf gesehen",
+          any(_loop.RECHT_HINWEIS == m.get("content")
+              for m in a.history), True)
+    # Die Zahl ist der Beleg, nicht die Konstante: der Lauf hat GENAU so viele
+    # Werkzeugaufrufe gemacht, wie die Bremse erlaubt -- nicht 12, nicht 30.
+    check("genau so viele Aufrufe wie die Grenze erlaubt", a.guard.calls,
+          _loop.RECHT_ENDE_AB)
+
 print("== Native Werkzeugaufrufe (DESIGN, Regel „Aufrufe, nicht Text“) ==")
 # Der Anbieter liefert strukturierte Aufrufe -- kein Text-Protokoll.
 from chimera.provider.base import Access, CostClass, Reply  # noqa: E402

@@ -1154,6 +1154,20 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Der Loop bricht eine Rechte-Schleife ab, statt 30 Runden zu verbrennen**
+  (12.12.2026). Am Gerät gemessen: ein Turn lief von Runde 14 bis 30, jede
+  Runde ein `ls`/`find` auf einen Pfad, den der Ausführer nicht lesen darf —
+  je ~75 s Modellzeit für nichts. Neu: `RECHT_HINWEIS_AB = 3` (das Modell
+  bekommt einen Hinweis mit dem richtigen Weg: `list_dir`/`read_file`) und
+  `RECHT_ENDE_AB = 5` (der Lauf endet mit **benanntem** Grund — welches
+  Werkzeug, wie oft, und dass es einen anderen Weg braucht). Gezählt wird
+  **in Folge und je Werkzeug**; ein gelungener Aufruf setzt zurück, damit
+  echte Arbeit nicht bestraft wird, die einmal an eine geschützte Datei
+  stößt.
+  Beleg: `test_agent` **220 ok** (vorher 215), darunter die Wirkung im echten
+  Lauf (genau 5 Aufrufe, Hinweis im Verlauf, Abbruchtext). Gegenprobe von
+  Hand: Ende-Bedingung abgeschaltet → 3 Zusagen rot (u. a. „erwartet 5, bekam
+  30"), Quelle per `cmp` zurückgelegt.
 - **Ein Zustand, den niemand sieht, ist keine Anzeige: Mindeststandzeit für
   Systemzustände** (12.12.2026). Im Protokoll des laufenden Dienstes lebte
   `arbeitet` **27–66 ms**, dann setzte der Rundenanfang `denkt` — bei 0,45 s

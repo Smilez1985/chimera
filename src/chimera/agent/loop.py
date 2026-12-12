@@ -75,6 +75,34 @@ MAX_UMLAEUFE = 30
 #: ein Netzaufruf, der als Dateiarbeit erscheint, ist eine Lüge).
 DATEI_WERKZEUGE = frozenset({"read_file", "write_file", "list_dir"})
 
+#: Rechte-Schleife (smilez, 12.12.2026, am Geraet gemessen): Ein Turn lief von
+#: Runde 14 bis 30, weil der Agent sein eigenes Zuhause mit `ls`/`find` suchte
+#: und der Ausfuehrer dort keine Rechte hat -- jede Runde ein Fehlschlag, je
+#: ~75 s Modellzeit. Ab dem dritten gleichen Fehlschlag bekommt das Modell
+#: einen Hinweis, ab dem fuenften endet der Lauf mit benanntem Grund.
+#:
+#: Warum ZWEI Schwellen: Der Hinweis wirkt oft schon (das Modell wechselt das
+#: Werkzeug). Ein sofortiger Abbruch naehme ihm die Chance, es besser zu
+#: machen -- ein spaeterer verbrennt Runden, die niemand bezahlt haben will.
+RECHT_HINWEIS_AB = 3
+RECHT_ENDE_AB = 5
+
+#: Woran ein Rechte-Fehlschlag erkannt wird. Nur Muster, die am Geraet
+#: wirklich vorkamen (12.12.2026): `ls`/`find` sagen "Keine Berechtigung",
+#: andere Werkzeuge "Permission denied", der Kernel "Operation not permitted",
+#: und der Ausfuehrer meldet "Zugriff auf ... nicht moeglich".
+RECHT_MARKER = ("Keine Berechtigung", "Permission denied",
+                "Operation not permitted", "nicht möglich")
+
+#: Was das Modell beim dritten Fehlschlag liest. Kurz, konkret, ohne Vorwurf.
+RECHT_HINWEIS = (
+    "Hinweis: Dein Ausfuehrer-Benutzer darf nur in deinen drei Baeumen lesen "
+    "und schreiben (arbeit, gedaechtnis, skills). Alles andere -- /home, "
+    "/opt, /proc -- gibt 'Keine Berechtigung'. Nimm fuer deine eigenen "
+    "Dateien `list_dir` und `read_file` statt `ls`/`find`; die laufen im "
+    "Dienst und duerfen das."
+)
+
 #: Zustand je Werkzeug — eine Stelle, damit Loop und Test nicht zwei
 #: Wahrheiten haben.
 def zustand_fuer(werkzeug: str) -> str:
@@ -595,6 +623,39 @@ class Agent:
             except Exception as exc:       # das Gesicht darf nie stören
                 log.debug("Zustandsmeldung fehlgeschlagen: %s", exc)
 
+    def _recht_buchen(self, name: str, out: str, steps: list[Step]) -> None:
+        """Einen Werkzeugausgang auf Rechte-Fehlschlag pruefen und zaehlen.
+
+        Zaehlt **in Folge** und **je Werkzeug**: ein gelungener Aufruf setzt
+        zurueck, ein anderer Werkzeugname ebenso. So trifft es die Schleife
+        ("immer wieder dasselbe verbotene Ziel") und nicht echte Arbeit, die
+        gelegentlich an eine geschuetzte Datei stoesst.
+        """
+        if not any(m in out for m in RECHT_MARKER):
+            self._recht_tool = ""
+            self._recht_n = 0
+            return
+        if name != self._recht_tool:
+            self._recht_tool = name
+            self._recht_n = 0
+        self._recht_n += 1
+        if self._recht_n == RECHT_HINWEIS_AB:
+            steps.append(Step("warn", "fehlendes Recht wiederholt", name))
+            self.history.append({"role": "user", "content": RECHT_HINWEIS})
+        if self._recht_n >= RECHT_ENDE_AB:
+            self._recht_ende = (
+                f"Ich habe abgebrochen: {name} ist {self._recht_n}-mal in "
+                "Folge am fehlenden Recht gescheitert. Mit dem Werkzeug komme "
+                "ich dort nicht heran -- es braucht einen anderen Weg oder "
+                "eine Entscheidung von dir.")
+
+    def _recht_stopp(self, steps: list[Step]) -> bool:
+        """Hat die Rechte-Schleife den Lauf beendet?"""
+        if not self._recht_ende:
+            return False
+        steps.append(Step("error", "abgebrochen: fehlendes Recht"))
+        return True
+
     def _check_context(self, conn) -> Action:
         pol = policy_for(conn)
         used = estimate_tokens(self.history)
@@ -618,6 +679,10 @@ class Agent:
         (smilez, 16.11.2026: „Kanal im prompt, aber nicht als prompt Text,
         sondern als Systemmeldung").
         """
+        # Rechte-Schleife: Zaehler je Auftrag zuruecksetzen (smilez, 12.12.2026)
+        self._recht_tool = ""
+        self._recht_n = 0
+        self._recht_ende = ""
         try:
             return self._run(prompt, anbieter=anbieter, modell=modell,
                              denken=denken, kanal=kanal)
@@ -714,6 +779,9 @@ class Agent:
                     out = self._fuehre_aus(a["name"], a.get("argumente") or {}, steps)
                     self.history.append({"role": "tool", "content": out,
                                          "tool_name": a["name"]})
+                    if self._recht_stopp(steps):
+                        return Result(self._recht_ende, steps, provider, model,
+                                      fell_back, self.guard.calls, dict(kosten))
                 continue
 
             # Nativer Weg: Ein Textaufruf wird NICHT ausgefuehrt (smilez,
@@ -761,6 +829,10 @@ class Agent:
                                                steps)
                         self.history.append({"role": "tool", "content": out,
                                              "tool_name": aufruf["name"]})
+                        if self._recht_stopp(steps):
+                            return Result(self._recht_ende, steps, provider,
+                                          model, fell_back, self.guard.calls,
+                                          dict(kosten))
                     continue
                 self.history.append({"role": "assistant", "content": text})
                 steps.append(Step("text", text[:80]))
@@ -834,6 +906,8 @@ class Agent:
             out = self.tools.call(name, args)
             self.guard.record(name, args, out)
             steps.append(Step("tool", out[:80], name))
+            # Rechte-Schleife zaehlen (smilez, 12.12.2026)
+            self._recht_buchen(name, out, steps)
             # Was preflight repariert hat, MUSS beim Modell ankommen (Befund
             # F1, 04.10.2026): sonst schickt es denselben kaputten Aufruf
             # wieder, und niemand kann sagen, warum er trotzdem lief.
@@ -940,6 +1014,9 @@ class Agent:
         out = self.tools.call(name, args)
         self.guard.record(name, args, out)
         steps.append(Step("tool", out[:80], name))
+        # Rechte-Schleife zaehlen (smilez, 12.12.2026) -- DIES ist die Stelle,
+        # die im Betrieb laeuft; die zweite in `_run` ist der Text-Weg.
+        self._recht_buchen(name, out, steps)
         # Protokoll (DESIGN, Regel „Aufrufe, nicht Text", Nachtrag 15.11.2026):
         # ohne diese Zeile war "es passiert nichts" nicht prüfbar.
         log.info("Werkzeug %s %s -> %d Zeichen in %.2f s: %s",
