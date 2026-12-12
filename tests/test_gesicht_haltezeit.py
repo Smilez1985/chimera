@@ -244,7 +244,9 @@ from chimera.render.avatar import mood_halten, MOOD_MIN_S  # noqa: E402
 
 pruefe(mood_halten("THINKING", "WORK", 0.0, 0.03), "WORK",
        "zu frueh: der gehaltene Ausdruck bleibt stehen")
-pruefe(mood_halten("THINKING", "WORK", 0.0, MOOD_MIN_S + 0.1), "THINKING",
+# Fuer Zustaende ohne verlaengerte Standzeit gilt MOOD_MIN_S (1,5 s);
+# WORK/TOOLS haben ihre eigene, laengere Frist (eigene Zusicherungen unten).
+pruefe(mood_halten("IDLE", "THINKING", 0.0, MOOD_MIN_S + 0.1), "IDLE",
        "nach der Frist kommt der neue Ausdruck (verzoegert, nicht verschluckt)")
 pruefe(mood_halten("WORK", "WORK", 0.0, 5.0), "WORK", "gleicher Ausdruck bleibt")
 pruefe(mood_halten("CHAOS", "WORK", 0.0, 0.03), "CHAOS",
@@ -252,6 +254,15 @@ pruefe(mood_halten("CHAOS", "WORK", 0.0, 0.03), "CHAOS",
 pruefe(mood_halten("SPEAK", "WORK", 0.0, 0.03), "SPEAK",
        "Sprechen bricht die Mindestzeit (Sprechgesicht)")
 pruefe(mood_halten("IDLE", "", 0.0, 0.0), "IDLE", "ohne Vorzustand zeigt er sofort")
+# 12.12.2026 (smilez: "Haltezeit 3 s"): Werkzeugaufrufe dauern 0,01 s, die
+# Modellantwort ~75 s -- mit 1,5 s waren sie praktisch unsichtbar.
+from chimera.render.avatar import MOOD_MIN_S_ARBEIT  # noqa: E402
+pruefe(mood_halten("THINKING", "TOOLS", 0.0, 2.5), "TOOLS",
+       "Werkzeugarbeit bleibt 3 s stehen (nicht 1,5)")
+pruefe(mood_halten("THINKING", "WORK", 0.0, 2.5), "WORK",
+       "Dateiarbeit bleibt 3 s stehen")
+pruefe(mood_halten("THINKING", "TOOLS", 0.0, MOOD_MIN_S_ARBEIT + 0.1), "THINKING",
+       "nach 3 s kommt 'denkt' zurueck")
 
 print(f"\n{PASS} ok, {FAIL} FAIL")
 sys.exit(1 if FAIL else 0)

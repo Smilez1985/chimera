@@ -1154,6 +1154,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Arbeitszustände stehen 3 s statt 1,5 s** (12.12.2026, Entscheidung smilez:
+  *„Haltezeit 3 s"*). Anlass: ein Werkzeugaufruf dauert **0,01 s**, die
+  Modellantwort danach ~75 s (qwen 35B auf einer RTX 3090) — mit 1,5 s waren
+  die Zustände `WORK`/`TOOLS` rund 2 % der Turn-Zeit und praktisch unsichtbar.
+  Nur die beiden Arbeitszustände bekommen die längere Frist
+  (`MOOD_MIN_S_ARBEIT`), alles andere bleibt bei `MOOD_MIN_S` — sonst hinge das
+  Gesicht generally 3 s hinter der Wirklichkeit.
+  Beleg: `test_gesicht_haltezeit` **48 ok**, Gegenprobe von Hand (Frist auf
+  1,5 s zurück → 2 Zusagen rot, Quelle per `cmp` zurück).
 - **Der Loop bricht eine Rechte-Schleife ab, statt 30 Runden zu verbrennen**
   (12.12.2026). Am Gerät gemessen: ein Turn lief von Runde 14 bis 30, jede
   Runde ein `ls`/`find` auf einen Pfad, den der Ausführer nicht lesen darf —
