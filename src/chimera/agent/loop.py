@@ -430,6 +430,10 @@ class Result:
     #: Was dieser Auftrag laut Anbietern gekostet hat (Summe aller Runden,
     #: DESIGN „Verbrauch" 15.11.2026). Leer heißt: niemand hat es gesagt.
     verbrauch: dict = field(default_factory=dict)
+    #: Denktext des Modells, sofern der Anbieter ihn liefert (smilez,
+    #: 12.12.2026: „optional sehen, was die KI denkt"). Der Web-Chat zeigt ihn
+    #: zugeklappt; am Panel erscheint er nie.
+    gedacht: str = ""
 
 
 class Agent:
@@ -684,8 +688,12 @@ class Agent:
         self._recht_n = 0
         self._recht_ende = ""
         try:
-            return self._run(prompt, anbieter=anbieter, modell=modell,
-                             denken=denken, kanal=kanal)
+            r = self._run(prompt, anbieter=anbieter, modell=modell,
+                          denken=denken, kanal=kanal)
+            # Denktext an das Ergebnis haengen (Web-Chat zeigt ihn zugeklappt,
+            # das Panel nie -- Entscheidung smilez, 12.12.2026).
+            r.gedacht = getattr(self, "_gedacht", "")
+            return r
         finally:
             self._state("wartet")
 
@@ -710,6 +718,9 @@ class Agent:
         provider = model = ""
         fell_back = False
         text = ""
+        # Denktext sammeln (nur zum ANZEIGEN; das Zurueckschicken an DeepSeek
+        # macht der Verlauf selbst). Auf self, damit JEDER Rueckweg ihn traegt.
+        self._gedacht = ""
         geruegt = False          # ein Textaufruf wird einmal geruegt, nicht oefter
         # Was dieser Auftrag gekostet hat: je Runde addiert (DESIGN
         # „Verbrauch" 15.11.2026). Leere Meldung des Anbieters zaehlt nicht.
@@ -774,6 +785,7 @@ class Agent:
                 # Ollama: wird entfernt).
                 if getattr(reply, "gedacht", ""):
                     nachricht["gedacht"] = reply.gedacht
+                    self._gedacht = reply.gedacht
                 self.history.append(nachricht)
                 for a in aufrufe:
                     out = self._fuehre_aus(a["name"], a.get("argumente") or {}, steps)

@@ -30,6 +30,9 @@ pub struct Ereignis {
     pub tuer: String,
     pub text: String,
     pub bezug: String,
+    /// Denktext des Modells, wenn der Anbieter ihn liefert (smilez, 12.12.2026).
+    /// Leer heisst: kein Denktext -- das Feld wird dann nicht mitgeschickt.
+    pub gedacht: String,
 }
 
 /// Aus einer Zeile `{"ereignis":{..}}` das Ereignis lesen, sonst `None`.
@@ -41,6 +44,7 @@ pub fn ereignis_aus(zeile: &Value) -> Option<Ereignis> {
         tuer: e.get("tuer")?.as_str()?.to_string(),
         text: e.get("text").and_then(Value::as_str).unwrap_or("").to_string(),
         bezug: e.get("ref").and_then(Value::as_str).unwrap_or("").to_string(),
+        gedacht: e.get("gedacht").and_then(Value::as_str).unwrap_or("").to_string(),
     })
 }
 
@@ -122,7 +126,7 @@ mod tests {
         let z = json!({"ereignis": {"nr": 3, "art": "antwort", "tuer": "web", "text": "hi", "ref": "r"}});
         assert_eq!(
             ereignis_aus(&z),
-            Some(Ereignis { nr: 3, art: "antwort".into(), tuer: "web".into(), text: "hi".into(), bezug: "r".into() })
+            Some(Ereignis { nr: 3, art: "antwort".into(), tuer: "web".into(), text: "hi".into(), bezug: "r".into(), gedacht: String::new() })
         );
     }
 

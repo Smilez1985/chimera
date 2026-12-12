@@ -1009,7 +1009,12 @@ fn login(z: &Zustand, a: &Anfrage) -> Antwort {
 }
 
 fn ereignis_json(e: &sitzung::Ereignis) -> Value {
-    json!({"nr": e.nr, "art": e.art, "tuer": e.tuer, "text": e.text, "ref": e.bezug})
+    let mut o = json!({"nr": e.nr, "art": e.art, "tuer": e.tuer, "text": e.text, "ref": e.bezug});
+    // Denktext nur mitschicken, wenn es einen gibt (Strom bleibt schlank).
+    if !e.gedacht.is_empty() {
+        o["gedacht"] = json!(e.gedacht);
+    }
+    o
 }
 
 /// Darf das Modul `name` das Recht `recht` ausueben? Nur, was sein Manifest nennt.

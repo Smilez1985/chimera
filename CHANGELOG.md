@@ -34,6 +34,21 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Denktext des Modells ist im Web-Chat ausklappbar** (12.12.2026,
+  Bestellung smilez: *„optional sehen, was die KI denkt (ein/ausblendbar)"*).
+  Ollama liefert ihn in `message.thinking`, DeepSeek als `reasoning_content` —
+  bisher wurde er **weggeworfen** (Ollama: nur im Fehlerfall `nur_gedacht`
+  benutzt). Jetzt: das Gateway gibt ihn als `gedacht` mit, das Ereignis trägt
+  ihn (nur wenn vorhanden — der Strom bleibt schlank), und `chat.js` zeigt
+  einen **zugeklappten** Block „Denken (n Zeichen)". Zugeklappt heißt aus —
+  das ist die Vorgabe; wer ihn lesen will, klappt auf. Am Panel erscheint er
+  nie.
+  Belege: Rust `661 passed` (neu: `denktext_geht_mit_einer_antwort_mit`,
+  `ohne_denktext_kein_feld`), JS `chat_denktext.mjs` **9 ok** (Block bei
+  Denktext, keiner ohne, keiner bei leerem, auch bei Fehlerblasen), Rahmen
+  `tests/test_chat_denktext_js.py`. Gegenproben von Hand: Weitergabe im
+  Gateway entfernt → Rust-Test rot; Block im JS entfernt → JS-Test rot
+  (Quellen per `cmp` zurückgelegt).
 - **Die Selbstauskunft misst das laufende Gateway-Binary gegen die Ablage**
   (11.12.2026, Faden aus der Übergabe). Bisher nannte „Ausgelieferter Stand"
   nur VERSION und das Alter der Dokumente — genau der blinde Fleck vom
