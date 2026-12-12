@@ -1169,6 +1169,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Zwei Widersprüche in den Dokumenten behoben** (12.12.2026, gefunden bei
+  einer Dokumentprüfung). (1) `docs/ROADMAP.md` führte den „geordneten Neustart
+  vor OOM" als **offen**, während `docs/DESIGN.md` ihn am 29.11.2026 nach
+  Messung **verworfen** hatte — zwei Wahrheiten über denselben Punkt. Die
+  Roadmap sagt es jetzt wie das Design, mit der Messung als Grund. (2) Der
+  Ausführer hieß an einer Stelle `chimera-sohelper`, an einer anderen
+  `chimera-run`: Es gibt **ein Binary** (`/opt/chimera/bin/chimera-sohelper`)
+  und **zwei Units** (`chimera-runner` für Nutzer `chimera-run` = Ausführen,
+  `chimera-sohelper` für Nutzer `chimera-sohelper` = Schlüssel). Das steht
+  jetzt einmal im Design, statt sich zu widersprechen.
+  Gemessen dazu: `chimera` läuft in Python, `chimera-gateway`/`chimera-runner`/
+  `chimera-sohelper` sind dasselbe Rust-Binary in drei Units — nicht vier
+  Rust-Dienste.
 - **Arbeitszustände stehen 3 s statt 1,5 s** (12.12.2026, Entscheidung smilez:
   *„Haltezeit 3 s"*). Anlass: ein Werkzeugaufruf dauert **0,01 s**, die
   Modellantwort danach ~75 s (qwen 35B auf einer RTX 3090) — mit 1,5 s waren

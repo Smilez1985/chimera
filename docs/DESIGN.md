@@ -6901,10 +6901,22 @@ Programm. Drei Schichten, alle drei nötig:
 
 1. **Welcher Prozess.** Jede Klasse hat ihren eigenen Nutzer und ihre eigene
    Unit: der Agent liest und denkt (`chimera`, kein Netz, kein root), der
-   Ausführer führt aus (`chimera-sohelper`, `IPAddressDeny=any`, nur sein
-   Arbeitsordner beschreibbar), das Gateway ist der einzige Netznutzer
-   (`chimera-gateway`, 5t-Ablagen, `MemoryMax`). Ein Prozess, der zwei Klassen
-   kann, ist zwei Prozesse zu wenig.
+   Ausführer führt aus (`chimera-runner`/Nutzer `chimera-run`,
+   `IPAddressDeny=any`, nur sein Arbeitsordner beschreibbar), das Gateway ist
+   der einzige Netznutzer (`chimera-gateway`, 5t-Ablagen, `MemoryMax`). Ein
+   Prozess, der zwei Klassen kann, ist zwei Prozesse zu wenig.
+
+   **Namen, einmal festgehalten (12.12.2026, bei einer Dokumentprüfung
+   aufgefallen):** Es gibt **ein Rust-Binary** `/opt/chimera/bin/chimera-sohelper`
+   und **zwei Units**, die es starten — `chimera-runner.service` (Nutzer
+   `chimera-run`, Rolle *Ausführen*) und `chimera-sohelper.service` (Nutzer
+   `chimera-sohelper`, Rolle *Schlüssel*). Steht hier „der Ausführer
+   (chimera-sohelper)", ist damit das **Programm** gemeint, nicht die Rolle:
+   die Rolle Ausführen heißt `chimera-run`. Zwei Rollen teilen sich ein
+   Binary, weil beide dieselbe Absicherung brauchen (kein Netz, eigene
+   Kennung, eigener Socket) — der Name stammt aus der Zeit, als es nur die
+   Schlüssel-Rolle gab. Wer die Units sieht (vier Dienste, drei Nutzer), hält
+   es sonst für einen Widerspruch.
 2. **Was er erreichen kann.** Netz, Ordner und Speicher stehen in der Unit
    (`IPAddressDeny`/`IPAddressAllow`, `InaccessiblePaths`, `ReadWritePaths`,
    `ProtectSystem`, `MemoryMax`). Was dort nicht steht, gibt es für das
