@@ -194,7 +194,8 @@ class Session:
 
     # --- Ereignisstrom (Regel 5s) -----------------------------------------
 
-    def emit(self, art: str, tuer: str, text: str = "", ref: str = "") -> dict:
+    def emit(self, art: str, tuer: str, text: str = "", ref: str = "",
+             gedacht: str = "") -> dict:
         """Ein Ereignis mit laufender Nummer an alle Abonnenten verteilen.
 
         Ein Abonnent ist eine Funktion ``f(ereignis) -> bool``; gibt sie
@@ -206,6 +207,10 @@ class Session:
             self._nr += 1
             ev = {"nr": self._nr, "art": art, "tuer": tuer, "text": text,
                   "ref": ref, "zeit": round(_t.time(), 3)}
+            # Denktext nur mitschicken, wenn es einen gibt: das Ereignis bleibt
+            # sonst so schlank wie bisher (Strom, Spiegel, Tests).
+            if gedacht:
+                ev["gedacht"] = gedacht
             self._strom.append(ev)
             if len(self._strom) > self.strom_size:
                 del self._strom[: len(self._strom) - self.strom_size]
@@ -418,7 +423,8 @@ class Session:
 
             self._verbrauch_melden(turn)
             self.emit("fehler" if turn.error else "antwort",
-                      channel.name, turn.text, ref)
+                      channel.name, turn.text, ref,
+                      gedacht=getattr(turn, "gedacht", ""))
             self.letzter_kennwert = (turn.provider or "", turn.model or "")
             self._turns.append(turn)
             if len(self._turns) > self.log_size:

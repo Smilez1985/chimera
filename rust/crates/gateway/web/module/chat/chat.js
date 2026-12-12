@@ -102,6 +102,12 @@ class ChimeraChat extends HTMLElement {
            schmaler und bricht um. Das ist die Rechnung hinter „der Text
            fliesst darum herum" -- CSS kann das ohne Float nicht. */
         .m.weicht-rechts { margin-right: var(--frei, 126px); }
+        /* Denktext: zugeklappt, dezent, bricht lange Zeilen um (12.12.2026). */
+        .m details.denken { margin-top: .4rem; }
+        .m details.denken summary { cursor: pointer; font-size: .8rem; color: var(--gedimmt, #888); }
+        .m details.denken pre { margin: .3rem 0 0; padding: .4rem .5rem; max-height: 14rem;
+          overflow: auto; white-space: pre-wrap; font-size: .78rem;
+          background: rgba(0,0,0,.12); border-radius: .35rem; }
         .m.weicht-links { margin-left: var(--frei, 126px); }
         .ich { margin-left:auto; background:#2f4a8a; }
         .sie { margin-right:auto; background:var(--rd); }
@@ -430,7 +436,26 @@ class ChimeraChat extends HTMLElement {
       }
       this.blase("ich", e.text, e.tuer);
     }
-    else if (e.art === "antwort" || e.art === "fehler") { this.denkt.textContent = ""; this.blase("sie", e.text); }
+    else if (e.art === "antwort" || e.art === "fehler") {
+      this.denkt.textContent = "";
+      const d = this.blase("sie", e.text);
+      // Denktext des Modells (smilez, 12.12.2026: "optional sehen, was die KI
+      // denkt"). ZUGEKLAPPT -- zugeklappt heisst "aus", das ist die Vorgabe;
+      // wer ihn lesen will, klappt ihn auf. Kein Zustand im Server: der Text
+      // steht schon im Ereignis, und ein ausklappbares Feld braucht keine
+      // Einstellung, die man vergessen kann.
+      if (e.gedacht) {
+        const det = document.createElement("details");
+        det.className = "denken";
+        const s = document.createElement("summary");
+        s.textContent = `Denken (${String(e.gedacht).length} Zeichen)`;
+        det.appendChild(s);
+        const pre = document.createElement("pre");
+        pre.textContent = e.gedacht;
+        det.appendChild(pre);
+        d.appendChild(det);
+      }
+    }
     else if (e.art === "zustand") this.denkt.textContent = e.text;
     else if (e.art === "umgeleitet" || e.art === "wechsel" || e.art === "neu") this.blase("sys", e.text);
   }

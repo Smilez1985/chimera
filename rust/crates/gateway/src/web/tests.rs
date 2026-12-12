@@ -615,7 +615,7 @@ fn lesen_prueft_die_sitzungs_id() {
 }
 
 fn ev(nr: u64) -> sitzung::Ereignis {
-    sitzung::Ereignis { nr, art: "antwort".into(), tuer: "web".into(), text: format!("t{nr}"), bezug: String::new() }
+    sitzung::Ereignis { nr, art: "antwort".into(), tuer: "web".into(), text: format!("t{nr}"), bezug: String::new(), gedacht: String::new() }
 }
 
 #[test]

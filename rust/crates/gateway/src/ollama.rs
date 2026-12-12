@@ -296,6 +296,16 @@ pub fn chat_antwort(roh: &Value, modell: &str, host: &str) -> Value {
             "ausgabe": roh["eval_count"].as_u64(),
         },
     });
+    // Denktext MITGEBEN (smilez, 12.12.2026: "optional sehen, was die KI
+    // denkt"). Bis heute wurde `message.thinking` nur im Fehlerfall benutzt
+    // (nur_gedacht) und sonst weggeworfen -- der Web-Chat konnte es deshalb
+    // gar nicht zeigen. Der Text ist schon in der Antwort, er kostet keine
+    // Tokens; ob er ANGEZEIGT wird, entscheidet der Client (Vorgabe: aus).
+    if let Some(gedacht) = roh["message"]["thinking"].as_str()
+        .filter(|s| !s.trim().is_empty())
+    {
+        a["gedacht"] = json!(gedacht);
+    }
     if !aufrufe.is_empty() {
         a["werkzeuge"] = Value::Array(aufrufe);
     }
@@ -668,6 +678,26 @@ pub(crate) mod tests {
         assert_eq!(a["fehler"]["code"], "nur_gedacht");
         assert_eq!(a["fehler"]["denkzeichen"], 900);
         assert_eq!(a["fehler"]["denkauszug"].as_str().unwrap().chars().count(), 400);
+    }
+
+    #[test]
+    fn denktext_geht_mit_einer_antwort_mit() {
+        // smilez, 12.12.2026: "optional sehen, was die KI denkt". Der Denktext
+        // steckt schon in der Antwort -- er wurde nur weggeworfen. Jetzt geht
+        // er als `gedacht` mit, und die Anzeige entscheidet (Vorgabe: aus).
+        let r = json!({"message": {"content": "Fertig.", "thinking": "erst ueberlegen"}});
+        let a = chat_antwort(&r, "m", "h");
+        assert_eq!(a["ok"], true);
+        assert_eq!(a["text"], "Fertig.");
+        assert_eq!(a["gedacht"], "erst ueberlegen");
+    }
+
+    #[test]
+    fn ohne_denktext_kein_feld() {
+        // Das Ereignis bleibt schlank: kein leeres Feld im Strom.
+        let r = json!({"message": {"content": "Fertig."}});
+        let a = chat_antwort(&r, "m", "h");
+        assert!(a.get("gedacht").is_none());
     }
 
     #[test]
