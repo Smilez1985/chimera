@@ -72,10 +72,15 @@ Speicherwarnung und der automatische Gateway-Neustart gebaut wurden.
   **Stand 28.11.:** Pausieren *und* Beenden sind verdrahtet (Werkzeuge
   `prozess_pausieren`/`prozess_beenden`, Freigabe je Ziel, Ausnahmen,
   SIGTERM→SIGKILL mit Frist), dazu Warnton und LED rot beim Übergang in
-  `speicher`. **Offen** ist nur noch der **geordnete Neustart vor OOM**
-  (sichern, `sync`, `reboot`) — dafür fehlt die Entscheidung, *wann* niemand
-  reagiert hat: einen Automatik-Neustart ohne diese Frist wäre genau das
-  `kill -9 auf Verdacht`, das die Regel verbietet.
+  `speicher`.
+  **Der geordnete Neustart vor OOM ist VERWORFEN (29.11.2026, nach Messung)** —
+  er stand hier bis 12.12.2026 noch als offen, während DESIGN „Speicherwacht"
+  ihn längst verworfen hatte: zwei Wahrheiten, gefunden bei einer
+  Dokumentprüfung. Begründung steht dort: am Gerät gemessen 462 MB RAM,
+  343 MB verfügbar (72 %), zram 347 MB, 16-GB-Swap, `vm.swappiness = 1` — der
+  Kernel lagert aus, ein OOM-Kill ist praktisch ausgeschlossen; der reale
+  Notfall ist Thrashing, und ein Automatik-Neustart träfe entweder nie ein
+  oder genau den falschen Fall. Der Punkt ist damit erledigt, nicht offen.
 - **CPU-Hitze wird bei Kritisch ein eigener Mood**: heute nur Überlagerung
   (Lider, Schweiß > 60/70 °C). Bei bedrohlichen Werten soll ein eigener, die
   anderen verdrängender Ausdruck die Dringlichkeit zeigen — **ohne** harten
