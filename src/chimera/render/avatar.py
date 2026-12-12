@@ -113,6 +113,39 @@ def gaehn_mund(phase: float) -> tuple[int, int]:
     return 4 + int(9 * auf), 2 + int(26 * (auf ** 0.7))
 
 
+#: Mindeststandzeit eines Systemzustands (smilez, 12.12.2026).
+#:
+#: Gemessen im Protokoll des laufenden Dienstes: `arbeitet` lebte **27-66 ms**,
+#: dann kam `denkt` aus dem Rundenanfang. Bei 0,45 s Ueberblendung sieht das
+#: niemand -- das Gesicht war faktisch immer "denkt". Die Mindeststandzeiten
+#: aus DESIGN 7a gelten nur fuer **vom Agenten gesetzte** Ausdruecke, nicht fuer
+#: Systemzustaende; diese Luecke schliesst die Konstante hier.
+MOOD_MIN_S = 1.5
+
+#: Ausdruecke, die NICHT gehalten werden: ein Schreck ist ein Reflex, und
+#: Sprechen/Hoeren haengen am Mund (Regel "Sprechgesicht"). Verzoegert man sie,
+#: zeigt das Gesicht den falschen Zustand -- schlimmer als ein zu schneller
+#: Wechsel.
+MOOD_NIE_HALTEN = frozenset({"SPEAK", "LISTEN", "CHAOS", "SCARED", "SAD",
+                             "SPEICHER", "BONG"})
+
+def mood_halten(neu: str, gehalten: str, seit: float, jetzt: float,
+                min_s: float = MOOD_MIN_S) -> str:
+    """Welcher Ausdruck wird gezeichnet -- der neue oder der gehaltene?
+
+    ``seit`` ist der Zeitpunkt, an dem ``gehalten`` zum ersten Mal gezeichnet
+    wurde. Ein neuer Ausdruck kommt erst dran, wenn die Mindeststandzeit um
+    ist; er wird also **verzoegert, nicht verschluckt** (beim naechsten Bild
+    nach Ablauf greift er).
+    """
+    if not gehalten or neu == gehalten:
+        return neu or gehalten
+    if neu in MOOD_NIE_HALTEN or gehalten in MOOD_NIE_HALTEN:
+        return neu
+    if (jetzt - seit) >= min_s:
+        return neu
+    return gehalten
+
 def ablauf_pruefen(state, *, jetzt=None) -> bool:
     """Steht ein Ausdruck mit fester Dauer abgelaufen? Dann zurücknehmen.
 
@@ -2206,6 +2239,21 @@ class NoisyRenderer:
         # Mood-Daten aus dem Zustand. Der Helfer liefert immer ein
         # vollstaendiges Dict -- auch wenn noch nichts gesetzt wurde.
         rd = self._mood()
+        # MINDESTSTANDZEIT (smilez, 12.12.2026): Ein Systemzustand, der 27 ms
+        # gilt, ist keine Anzeige. Der zuletzt gezeichnete Ausdruck bleibt
+        # stehen, bis MOOD_MIN_S um ist; der neue wird verzoegert, nicht
+        # verschluckt. Sprechen/Hoeren und Reflexe sind ausgenommen.
+        _jetzt = time.monotonic()
+        _neu = rd.get("name", "IDLE")
+        _gehalten = mood_halten(_neu, getattr(self, "_mood_name", ""),
+                                getattr(self, "_mood_seit", 0.0), _jetzt)
+        if _gehalten != _neu and getattr(self, "_mood_dict", None):
+            rd = self._mood_dict
+        else:
+            if _neu != getattr(self, "_mood_name", ""):
+                self._mood_seit = _jetzt
+            self._mood_name = _neu
+            self._mood_dict = rd
         mood_id = rd.get("name", "IDLE")
 
         # --- AUDIO-KOPPLUNG: Lautstaerke + Beat ---

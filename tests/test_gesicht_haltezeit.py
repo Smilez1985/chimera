@@ -236,5 +236,22 @@ face.show_state("wartet")
 pruefe(aktuell(state), "IDLE",
        "'wartet' ist von der Haltezeit ausgenommen (gelöschter Ausdruck)")
 
+print("== Mindeststandzeit fuer SYSTEMZUSTAENDE (12.12.2026) ==")
+# Gemessen: "arbeitet" lebte 27-66 ms, dann kam "denkt" -- bei 0,45 s
+# Ueberblendung unsichtbar. Die Mindeststandzeiten aus DESIGN 7a gelten nur
+# fuer vom Agenten gesetzte Ausdruecke, nicht fuer Systemzustaende.
+from chimera.render.avatar import mood_halten, MOOD_MIN_S  # noqa: E402
+
+pruefe(mood_halten("THINKING", "WORK", 0.0, 0.03), "WORK",
+       "zu frueh: der gehaltene Ausdruck bleibt stehen")
+pruefe(mood_halten("THINKING", "WORK", 0.0, MOOD_MIN_S + 0.1), "THINKING",
+       "nach der Frist kommt der neue Ausdruck (verzoegert, nicht verschluckt)")
+pruefe(mood_halten("WORK", "WORK", 0.0, 5.0), "WORK", "gleicher Ausdruck bleibt")
+pruefe(mood_halten("CHAOS", "WORK", 0.0, 0.03), "CHAOS",
+       "ein Reflex bricht die Mindestzeit")
+pruefe(mood_halten("SPEAK", "WORK", 0.0, 0.03), "SPEAK",
+       "Sprechen bricht die Mindestzeit (Sprechgesicht)")
+pruefe(mood_halten("IDLE", "", 0.0, 0.0), "IDLE", "ohne Vorzustand zeigt er sofort")
+
 print(f"\n{PASS} ok, {FAIL} FAIL")
 sys.exit(1 if FAIL else 0)
