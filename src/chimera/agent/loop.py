@@ -56,6 +56,31 @@ MAX_WERKZEUGE_JE_RUNDE = 3
 #: Modell eine Rechnung, kein Sicherheitsnetz.
 MAX_UMLAEUFE = 30
 
+#: Werkzeuge, die eine DATEI anfassen — sie zeigen den Zustand ``arbeitet``
+#: (Gesicht WORK, die Tastatur). Alles andere ist ``werkzeug`` (Gesicht
+#: TOOLS, Presslufthammer mit Gehörschutz).
+#:
+#: Bestellung smilez, 12.12.2026: *„Work (Keyboard) und tool_use
+#: (Presslufthammer) sollten unterschiedliche Zustände sein … Work ist Dateien
+#: lesen, Dateien bearbeiten, Ordner erstellen, Dateien erstellen etc …,
+#: Tool_use sind skills, mcp, acp, etc."* Bis dahin meldete jeder Aufruf
+#: ``arbeitet``, und das Presslufthammer-Gesicht wurde von keinem Zustand
+#: benutzt.
+#:
+#: Die Liste ist absichtlich **kurz und geschlossen**: was hier nicht steht,
+#: ist ein Werkzeug nach draußen (Befehl, Netz, SSH, Skill, MCP, ACP) und
+#: bekommt den Presslufthammer. Ein neues Dateiwerkzeug muss hier eingetragen
+#: werden — sonst zeigt es den falschen Ausdruck (im Zweifel lieber
+#: ``werkzeug``: ein Dateizugriff, der als Werkzeug erscheint, ist harmlos,
+#: ein Netzaufruf, der als Dateiarbeit erscheint, ist eine Lüge).
+DATEI_WERKZEUGE = frozenset({"read_file", "write_file", "list_dir"})
+
+#: Zustand je Werkzeug — eine Stelle, damit Loop und Test nicht zwei
+#: Wahrheiten haben.
+def zustand_fuer(werkzeug: str) -> str:
+    """``arbeitet`` für Dateiarbeit, ``werkzeug`` für alles andere."""
+    return "arbeitet" if werkzeug in DATEI_WERKZEUGE else "werkzeug"
+
 #: Was das Modell in der Wrap-up-Runde hoert. Sie bekommt **keine** Werkzeuge
 #: (DESIGN, Muster 5): sonst endet ein erschoepfter Lauf mitten in einem
 #: Aufruf, und der Nutzer liest „Ich komme hier nicht weiter." statt eines
@@ -800,7 +825,10 @@ class Agent:
                 steps.append(Step("warn", verdict.message, name))
 
             # 3. Ausführen -- die Schranke sitzt in der Toolbox
-            self._state("arbeitet")
+            # Der Zustand haengt am WERKZEUG (smilez, 12.12.2026): Dateiarbeit
+            # ist "arbeitet" (Tastatur), alles nach draussen "werkzeug"
+            # (Presslufthammer). Vorher meldete jeder Aufruf "arbeitet".
+            self._state(zustand_fuer(name))
             out = self.tools.call(name, args)
             self.guard.record(name, args, out)
             steps.append(Step("tool", out[:80], name))
@@ -902,7 +930,10 @@ class Agent:
         if verdict.level is Level.WARN and verdict.message:
             steps.append(Step("warn", verdict.message, name))
 
-        self._state("arbeitet")
+        # Der Zustand haengt am WERKZEUG (smilez, 12.12.2026) -- dieselbe
+        # Regel wie in `_run`: Dateiarbeit ist "arbeitet", alles nach draussen
+        # "werkzeug". Zwei Stellen, eine Wahrheit (`zustand_fuer`).
+        self._state(zustand_fuer(name))
         start = _t.monotonic()
         out = self.tools.call(name, args)
         self.guard.record(name, args, out)

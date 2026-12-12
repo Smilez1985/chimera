@@ -1154,6 +1154,23 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Dateiarbeit und Werkzeugarbeit sind zwei Zustände** (12.12.2026,
+  Bestellung smilez: *„Work (Keyboard) und tool_use (Presslufthammer) sollten
+  unterschiedliche Zustände sein … Work ist Dateien lesen, Dateien bearbeiten,
+  Ordner erstellen … Tool_use sind skills, mcp, acp"*). Bisher meldete jeder
+  Werkzeugaufruf `arbeitet`, und das Presslufthammer-Gesicht `TOOLS`
+  (`ear_muffs` + `jackhammer`) benutzte **kein** Zustand — gemessen im
+  Protokoll des laufenden Dienstes. Jetzt: `read_file`/`write_file`/`list_dir`
+  → `arbeitet` (WORK, Tastatur), alles andere → `werkzeug` (TOOLS, mit
+  Rückfall WORK/CURIOUS). Die Zuordnung steht an **einer** Stelle
+  (`loop.DATEI_WERKZEUGE`, `loop.zustand_fuer`) und wird an beiden
+  Ausführungsstellen benutzt (`_run` und `_führe_aus`).
+  Beleg: `test_gesicht_zustand` **52 ok** (vorher 42), darunter die Wirkung
+  im echten Lauf (Dateiwerkzeug → „arbeitet", anderes → „werkzeug") und
+  `test_agent` 215 ok. Gegenprobe von Hand: `zustand_fuer` auf „arbeitet"
+  festgenagelt → 5 Zusagen rot, Quelle danach per `cmp` zurückgelegt.
+  **Noch offen** (steht in der ROADMAP): die Mindeststandzeit — im Protokoll
+  lebte `arbeitet` nur 27–66 ms, bei 0,45 s Überblendung unsichtbar.
 - **Der Prompt verlangt eine Messung, bevor der Agent einen Mangel behauptet**
   (12.12.2026, Faden aus der Übergabe; Freigabe smilez). `SELBST_TEMPLATE` hat
   dafür zwei Zeilen bekommen: „Einen Mangel behauptest du nur, was du selbst

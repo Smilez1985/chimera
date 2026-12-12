@@ -179,5 +179,63 @@ try:
 except Exception as exc:  # noqa: BLE001
     bad(f"Agent-Lauf nicht pruefbar: {type(exc).__name__}: {exc}")
 
+print("== Werkzeug-Zustand: Dateiarbeit ist nicht Werkzeugarbeit (12.12.2026) ==")
+# Bestellung smilez: Work (Tastatur) = Dateien lesen/schreiben/anlegen,
+# Tool_use (Presslufthammer) = Skills, MCP, ACP, alles nach draussen.
+# Bis dahin meldete jeder Aufruf "arbeitet", und TOOLS benutzte niemand.
+from chimera.agent.loop import zustand_fuer  # noqa: E402
+for _w, _soll in (("read_file", "arbeitet"), ("write_file", "arbeitet"),
+                  ("list_dir", "arbeitet"), ("run_command", "werkzeug"),
+                  ("web_abruf", "werkzeug"), ("ssh", "werkzeug"),
+                  ("repository", "werkzeug"), ("quatsch", "werkzeug")):
+    check(f"zustand_fuer({_w})", zustand_fuer(_w), _soll)
+check("werkzeug ist ein eigener Zustand mit dem Presslufthammer",
+      facemod.STATE_MOODS.get("werkzeug", ("",))[0], "TOOLS")
+check("arbeitet traegt weiter die Tastatur",
+      facemod.STATE_MOODS.get("arbeitet", ("",))[0], "WORK")
+
+# Die WIRKUNG: der Loop meldet den Zustand auch wirklich so. Ein Test, der
+# nur `zustand_fuer` prueft, bliebe gruen, wenn der Loop weiter "arbeitet"
+# schickt.
+try:
+    import tempfile
+    from chimera.agent.loop import Agent
+    from chimera.agent.tools import Toolbox
+    from chimera.provider.base import Access, CostClass, Reply
+
+    class _Conn:
+        name = "stub"
+        context_window = 200_000
+        access = Access.LOCAL
+        cost = CostClass.FREE
+
+    class Aufrufe:
+        """Runde 1: Dateiwerkzeug. Runde 2: anderes Werkzeug. Runde 3: Text."""
+        def __init__(self):
+            self.antworten = [
+                Reply("", "stub", "m", Access.LOCAL, CostClass.FREE,
+                      werkzeuge=[{"name": "list_dir", "argumente": {"path": "."}}]),
+                Reply("", "stub", "m", Access.LOCAL, CostClass.FREE,
+                      werkzeuge=[{"name": "moods", "argumente": {}}]),
+                Reply("fertig", "stub", "m", Access.LOCAL, CostClass.FREE),
+            ]
+
+        def resolve(self, task):
+            return [(_Conn(), "m")]
+
+        def call(self, task, prompt, history=None, system=None, **kw):
+            return self.antworten.pop(0)
+
+    _gesehen = []
+    _a = Agent(Aufrufe(), Toolbox(tempfile.mkdtemp(prefix="chimera-wz-")))
+    _a.on_state = _gesehen.append
+    _a.run("was liegt da?")
+    check("Dateiwerkzeug meldet 'arbeitet'", "arbeitet" in _gesehen, True)
+    check("Werkzeug ausserhalb der Dateiarbeit meldet 'werkzeug'",
+      "werkzeug" in _gesehen, True)
+    check("das Gesicht endet wieder im Ruhezustand", _gesehen[-1], "wartet")
+except Exception as exc:  # noqa: BLE001
+    bad(f"Werkzeug-Zustand nicht pruefbar: {type(exc).__name__}: {exc}")
+
 print(f"\nErgebnis: {PASS} ok, {FAIL} fehlgeschlagen")
 sys.exit(1 if FAIL else 0)
