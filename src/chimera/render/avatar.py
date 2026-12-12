@@ -122,6 +122,18 @@ def gaehn_mund(phase: float) -> tuple[int, int]:
 #: Systemzustaende; diese Luecke schliesst die Konstante hier.
 MOOD_MIN_S = 1.5
 
+#: Laengere Standzeit fuer die ZUSTAENDE DER ARBEIT (WORK, TOOLS).
+#:
+#: Bestellung smilez, 12.12.2026: "Haltezeit 3 s". Anlass: ein Werkzeugaufruf
+#: dauert 0,01 s, die Modellantwort danach ~75 s (qwen 35B auf einer 3090).
+#: Mit 1,5 s waren das 2 % der Turn-Zeit -- praktisch unsichtbar. Drei
+#: Sekunden sind der Kompromiss: sichtbar, ohne das Gesicht traege zu machen
+#: (andere Zustaende behalten MOOD_MIN_S).
+MOOD_MIN_S_ARBEIT = 3.0
+
+#: Diese Ausdruecke bekommen die laengere Standzeit.
+MOOD_LANG_HALTEN = frozenset({"WORK", "TOOLS"})
+
 #: Ausdruecke, die NICHT gehalten werden: ein Schreck ist ein Reflex, und
 #: Sprechen/Hoeren haengen am Mund (Regel "Sprechgesicht"). Verzoegert man sie,
 #: zeigt das Gesicht den falschen Zustand -- schlimmer als ein zu schneller
@@ -142,7 +154,8 @@ def mood_halten(neu: str, gehalten: str, seit: float, jetzt: float,
         return neu or gehalten
     if neu in MOOD_NIE_HALTEN or gehalten in MOOD_NIE_HALTEN:
         return neu
-    if (jetzt - seit) >= min_s:
+    _dauer = MOOD_MIN_S_ARBEIT if gehalten in MOOD_LANG_HALTEN else min_s
+    if (jetzt - seit) >= _dauer:
         return neu
     return gehalten
 
