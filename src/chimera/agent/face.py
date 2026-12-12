@@ -36,6 +36,11 @@ STATE_MOODS = {
     # ihn nicht hat — ein Zustand darf nie ohne Ausdruck dastehen.
     "denkt": ("THINKING", "CURIOUS", "IDLE"),
     "arbeitet": ("WORK", "CURIOUS"),
+    # Werkzeugarbeit (Skills, MCP, ACP, Befehle, Netz) — der Presslufthammer
+    # mit Gehoerschutz. Bestellung smilez, 12.12.2026: Work (Dateien) und
+    # Tool_use (Werkzeuge) sind ZWEI Zustaende; bis dahin trug auch die
+    # Werkzeugarbeit die Tastatur, und `TOOLS` wurde von niemandem benutzt.
+    "werkzeug": ("TOOLS", "WORK", "CURIOUS"),
     "spricht": ("SPEAK",),
     "verwirrt": ("CHAOS", "SCARED"),
     "fehler": ("SAD", "SCARED"),

@@ -379,6 +379,45 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
       Blase. Vorher gibt es in der Oberfläche nichts anzuzeigen — sie sieht
       nur den fertigen Antworttext.
 
+- [ ] **Arbeit und Werkzeug sind zwei Zustände — und man sieht keinen davon**
+      (Befund notes, 12.12.2026, am laufenden Dienst gemessen; Bestellung
+      smilez: *„Work (Keyboard) und tool_use (Presslufthammer) sollten
+      unterschiedliche Zustände sein … Work ist Dateien lesen, Dateien
+      bearbeiten, Ordner erstellen, Dateien erstellen etc …, Tool_use sind
+      skills, mcp, acp"*).
+      **Ist-Zustand:** `STATE_MOODS["arbeitet"] = ("WORK", "CURIOUS")` —
+      WORK trägt die **Tastatur**. Das Presslufthammer-Gesicht heißt `TOOLS`
+      (`ear_muffs` + `jackhammer`) und wird von **keinem** Zustand benutzt.
+      Gemessen im Protokoll (`/run/chimera/logs/productive/…`):
+      `01:21:11,221 Zustand: arbeitet -> name=WORK` und `01:21:11,287
+      Zustand: denkt -> name=THINKING` — **66 ms**, andere Paare 27/28/54 ms.
+      Bei 0,45 s Überblendung ist das unsichtbar; die Mindeststandzeiten aus
+      DESIGN „7a" gelten nur für **vom Agenten gesetzte** Ausdrücke, nicht für
+      Systemzustände. Folge: am Panel steht bei Werkzeugarbeit faktisch immer
+      nur „denkt".
+      **Zu tun:** (1) zwei Zustände — `arbeitet` (Dateien lesen/schreiben,
+      Ordner und Dateien anlegen) und `werkzeug` (Skills, MCP, ACP, externe
+      Aufrufe) mit eigener Zuordnung in `STATE_MOODS`
+      (`werkzeug` → `TOOLS`, Rückfall `WORK`, `CURIOUS`); (2) im Loop die
+      Art des Werkzeugs kennen und den passenden Zustand melden; (3) eine
+      **Mindeststandzeit für Systemzustände** (Vorschlag 1,5 s), sonst bleibt
+      der Wechsel messbar unsichtbar.
+- [ ] **Der Agent kann sein eigenes Zuhause nicht ansehen — und sucht deshalb
+      im Kreis** (Befund notes, 12.12.2026, am laufenden Dienst gemessen).
+      Sein `run_command` läuft unter dem Ausführer-Benutzer; `/home/chimera`
+      ist `0700 chimera:chimera`. Im Protokoll: `ls -la /opt/chimera/config`
+      → „Keine Berechtigung", `ls -la /home/chimera/chimera/data/arbeit/skills`
+      → „nicht möglich", `ls -la /opt/chimera/state` → „Keine Berechtigung",
+      Runde 14 bis 18, je ~75 s Modellzeit — ein Turn, der nur Pfade rät.
+      `read_file`/`list_dir` funktionieren (sie laufen im Prozess mit den
+      Dienst-Rechten), die Shell nicht. Folge: Chimera hat den Skill-Creator
+      um 01:12:50 selbst geschrieben (`write_file skills/skill-creator/
+      SKILL.md`, 4344 Byte) und danach behauptet, es gäbe ihn nicht.
+      **Zu tun:** (1) dem Ausführer Leserecht auf `/home/chimera` geben —
+      oder `ls`/`find` auf ein Werkzeug legen, das mit Dienst-Rechten liest;
+      (2) ein Wächter im Loop, der mehrere gleiche Berechtigungs-Fehler
+      hintereinander mit **benanntem Grund** beendet, statt 30 Runden
+      (`MAX_UMLAEUFE`) zu verbrennen.
 - [ ] **Der Agent baut sein Gesicht selbst** (Auftrag smilez 15.11.,
       DESIGN 3.3b „Nachtrag"): `mood_anlegen` existiert, **niemand ruft es
       auf**. Beim Dienststart prüfen, ob `moods.json` fehlt/leer ist → ein
