@@ -1,17 +1,17 @@
-//! Ausführer: nimmt Werkzeugwünsche über einen Unix-Socket an, prüft sie und
-//! führt sie aus (DESIGN, Regel „Wer prüft, führt aus").
-//!
-//! **Warum es diesen Prozess gibt:** Ein Prozess, der nur „ja" oder „nein"
-//! sagt, während der Agent selbst startet, ist keine Schranke — die Frage
-//! lässt sich auslassen. Prüfung und Ausführung liegen deshalb hier zusammen.
-//!
-//! **Transport:** eine JSON-Zeile hin, eine zurück (gemein::zeile), wie beim
-//! Gateway. Eine Zeile je Anfrage, kein Zustand zwischen Anfragen (die
-//! Ausnahmen sind der Zähler in der Antwort und die laufenden Prozesse).
-//!
-//! **Netz:** Der Prozess bekommt in seiner Unit `IPAddressDeny=any`; das ist
-//! die eigentliche Sperre. Hier gibt es zusätzlich kein `allow_network` —
-//! Netzprogramme werden immer abgelehnt (Regel 5n).
+// Ausführer: nimmt Werkzeugwünsche über einen Unix-Socket an, prüft sie und
+// führt sie aus (DESIGN, Regel „Wer prüft, führt aus").
+//
+// **Warum es diesen Prozess gibt:** Ein Prozess, der nur „ja" oder „nein"
+// sagt, während der Agent selbst startet, ist keine Schranke — die Frage
+// lässt sich auslassen. Prüfung und Ausführung liegen deshalb hier zusammen.
+//
+// **Transport:** eine JSON-Zeile hin, eine zurück (gemein::zeile), wie beim
+// Gateway. Eine Zeile je Anfrage, kein Zustand zwischen Anfragen (die
+// Ausnahmen sind der Zähler in der Antwort und die laufenden Prozesse).
+//
+// **Netz:** Der Prozess bekommt in seiner Unit `IPAddressDeny=any`; das ist
+// die eigentliche Sperre. Hier gibt es zusätzlich kein `allow_network` —
+// Netzprogramme werden immer abgelehnt (Regel 5n).
 
 use std::io::{BufReader, Read, Write};
 use std::os::unix::io::RawFd;
@@ -83,9 +83,14 @@ pub fn rolle_erlaubt(rolle: &str, op: &str) -> bool {
         // niemandem etwas, das er nicht schon haette (smilez, 29.11.2026:
         // *"die Dienste haben doch jeweils selbst eigene Sockets -- reicht der
         // nicht fuer einen Neustart?"*).
+        #[cfg(feature = "schlussel")]
         "ssh" => matches!(op, "ping" | "ssh" | "ssh_aufnahme" | "neustart" | "_ende" | "_zu_lang"),
+        #[cfg(feature = "laeufer")]
         "run" => matches!(op, "ping" | "run" | "pausieren" | "beenden" | "neustart" | "_ende" | "_zu_lang"),
-        _ => true,
+        // FRUEHER: `_ => true` -- eine unbekannte Rolle durfte ALLES.
+        // Das war die Luecke: ein Tippfehler in der Unit haette dem
+        // Schluesselhalter das Ausfuehren erlaubt (smilez, 12.12.2026).
+        _ => false,
     }
 }
 
@@ -118,7 +123,12 @@ fn main() {
     // Befehlslaeufer fuehrt Befehle aus und sendet Signale. Getrennt, weil
     // dieselbe Kennung, die Befehle startet, nicht die Schluessel halten darf
     // -- und weil Signale an Prozesse von 'chimera' nur als 'chimera' gehen.
-    let mut rolle = String::from("alle");
+    // DIE ROLLE STEHT IM BINARY, NICHT IN EINEM SCHALTER (smilez, 12.12.2026:
+    // "Es muessen bei 3 Diensten auch 3 binarys sein"). Frueher waehlte
+    // `--rolle` die Rolle zur Laufzeit -- ein Tippfehler in der Unit, und der
+    // Schluesselhalter durfte ausfuehren. Jetzt baut jedes Binary nur seinen
+    // Teil, und der Name sagt, wer es ist.
+    let rolle = if cfg!(feature = "schlussel") { "ssh" } else { "run" };
     let mut tor: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -165,7 +175,12 @@ fn main() {
             }
             "--arbeit" => arbeit = args.next().map(PathBuf::from),
             "--schluessel" => schluessel = args.next().map(PathBuf::from),
-            "--rolle" => rolle = args.next().unwrap_or_else(|| "alle".into()),
+            "--rolle" => {
+                // Bewusst hart: eine Rolle als Schalter waere wieder eine
+                // Einstellung statt einer Grenze.
+                eprintln!("--rolle gibt es nicht mehr: die Rolle steckt im Binary");
+                std::process::exit(2);
+            }
             // Wo das Gateway zu erreichen ist (Vorgabe: der Dienstpfad, oder
             // CHIMERA_GATEWAY_SOCKET aus der Umgebung). Fuer Tests und Sandbox.
             "--tor" => tor = args.next().map(PathBuf::from),
@@ -439,6 +454,7 @@ fn bearbeite(
         // gefragt, ob es erlaubt ist: beides hat das Gateway schon getan,
         // bevor es den Socket weiterreichte. Der Ausführer prüft die Form
         // des Auftrags und baut daraus eine feste Kommandozeile.
+        #[cfg(feature = "schlussel")]
         "ssh" => {
             let fd = match fds {
                 [eine] => *eine,
@@ -482,6 +498,7 @@ fn bearbeite(
         // **eine** authorized_keys-Zeile auf dem Ziel, Passwortdatei weg.
         // Der Hostschluessel wird dabei erfasst und zurueckgegeben; die
         // Tabelle schreibt erst der Nutzer (Bestaetigung im Modul).
+        #[cfg(feature = "schlussel")]
         "ssh_aufnahme" => {
             let fd = match fds {
                 [eine] => *eine,
@@ -513,6 +530,7 @@ fn bearbeite(
         // beim Pausieren: Freigabe, Name, Ausnahmen, dann **erst SIGTERM**,
         // und nur wenn er nach der Frist noch lebt, SIGKILL. Kein kill -9 auf
         // Verdacht.
+        #[cfg(feature = "laeufer")]
         "beenden" => {
             let Some(ziel) = wert.get("ziel").and_then(Value::as_str) else {
                 return antwort_fehler("ziel_fehlt", "beenden braucht ein Feld \"ziel\" (pid:NNN).");
@@ -591,6 +609,7 @@ fn bearbeite(
         // Prozess pausieren/fortsetzen -- nur nach Freigabe, nur mit
         // Sicherheitspruefung davor (smilez, 26.11.2026: invasive Eingriffe nur
         // auf Rueckfrage und Freigabe durch HITL).
+        #[cfg(feature = "laeufer")]
         "pausieren" => {
             let Some(ziel) = wert.get("ziel").and_then(Value::as_str) else {
                 return antwort_fehler("ziel_fehlt", "pausieren braucht ein Feld \"ziel\" (pid:NNN).");
@@ -630,6 +649,7 @@ fehlt das Recht auf diesen Prozess?"
                 Err(e) => antwort_fehler("kill_nicht_startbar", &e.to_string()),
             }
         }
+        #[cfg(feature = "laeufer")]
         "run" => {
             let Some(befehl) = wert.get("command").and_then(Value::as_str) else {
                 return antwort_fehler("befehl_fehlt", "run braucht ein Feld \"command\".");
@@ -724,6 +744,7 @@ static SSH_SPERRE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// nicht offen) und gibt dem Proxy nur stdin als Socketpair. Deshalb holt
 /// `chimera-fdpass` die Verbindung über diesen Unix-Socket beim Ausführer ab
 /// und reicht sie auf stdin an `ssh` weiter.
+#[cfg(feature = "schlussel")]
 fn ssh_ausfuehren(
     auftrag: &sohelper::ssh::Auftrag,
     keydir: &Path,
@@ -860,6 +881,7 @@ fn ssh_ausfuehren(
 /// **Ein** Verbindungsaufbau für alles: Passwort-Anmeldung, `~/.ssh` anlegen,
 /// die eine Zeile eintragen, Rechte setzen, fertig. Hostschlüssel fällt dabei
 /// als Nebenprodukt ab (eigene `known_hosts`) und geht zurück.
+#[cfg(feature = "schlussel")]
 fn aufnahme_ausfuehren(aufnahme: &sohelper::ssh::Aufnahme, passwort: &str, schluessel: &Path, fd: RawFd, grenzen: &Grenzen) -> Value {
     let _wache = SSH_SPERRE.lock().unwrap_or_else(|g| g.into_inner());
     let (keydir, _) = sohelper::ssh::ordner(schluessel);
