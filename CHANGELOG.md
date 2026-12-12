@@ -1154,6 +1154,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Der Ausführer sieht das Zuhause des Agenten — und nur dessen drei Bäume**
+  (12.12.2026, Feststellung smilez: *„der eigene skills Ordner sollte ja wohl
+  lese, schreib und änderungsrechte haben, genau so wie der eigene
+  Arbeitsordner"*). Der Agent hatte seinen selbst geschriebenen Skill mit
+  `ls`/`find` gesucht und „Keine Berechtigung" bekommen (Runde 14–30, je ~75 s
+  Modellzeit für nichts). Jetzt: `chimera-run` in der Gruppe `chimera`,
+  Durchgangsrecht (0710) auf `/home/chimera`, `/home/chimera/chimera` und
+  `data`, 0770 + setgid auf `arbeit`, `gedaechtnis`, `skills`; neue Dateien
+  erben über `Umask=0007` der Unit die Gruppe. **Die inneren Türen sind dabei
+  zugemacht worden:** `config`, `einstellungen` und `sitzungen-ablage` standen
+  auf 0755 und wären mit dem Durchgangsrecht lesbar geworden — sie gehören dem
+  Dienst, nicht dem Agenten, und sind jetzt 0700.
+  Alles im Installer (`sohelper.sh: runner_zugang`), nicht von Hand.
+  Am Pi gemessen: `chimera-run` liest und schreibt in `skills/`, kommt an
+  `sitzungen-ablage` und `config` nicht heran.
 - **Dateiarbeit und Werkzeugarbeit sind zwei Zustände** (12.12.2026,
   Bestellung smilez: *„Work (Keyboard) und tool_use (Presslufthammer) sollten
   unterschiedliche Zustände sein … Work ist Dateien lesen, Dateien bearbeiten,

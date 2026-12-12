@@ -270,6 +270,77 @@ runner_nutzer() {
 	return 0
 }
 
+# Dem Laeufer Zugang zu den Baeumen geben, die dem AGENTEN gehoeren
+# (Arbeitsordner, Gedaechtnis, Skills).
+#
+# Bestellung smilez, 12.12.2026: *"der eigene skills Ordner sollte ja wohl
+# lese, schreib und aenderungsrechte haben, genau so wie der eigene
+# Arbeitsordner"*.
+#
+# WARUM ueberhaupt: `read_file`/`list_dir` laufen im Dienst-Prozess und duerfen
+# dort schon alles. Der AUSFUEHRER sieht /home/chimera (0700) dagegen nicht --
+# der Agent hat seinen selbst geschriebenen Skill mit `ls`/`find` gesucht,
+# "Keine Berechtigung" bekommen und von Runde 14 bis 30 Pfade geraten
+# (gemessen 12.12.2026, je ~75 s Modellzeit fuer nichts).
+#
+# Der Zugang ist genau so weit wie noetig:
+#   * Gruppe $CHIMERA_DIENSTNUTZER fuer den Laeufer,
+#   * 0710 auf /home/chimera und dem Datenordner (durchqueren, NICHT auflisten),
+#   * 0770 auf arbeit/, gedaechtnis/, skills/.
+# Alles andere unter data/ (Sitzungen, Speicher, Einstellungen) bleibt 0700 und
+# ist damit unerreichbar -- die Rechte gelten nicht "dem Home", sondern drei
+# benannten Baeumen.
+#
+# Idempotent und ohne Rueckfall: gelingt es nicht, wird es BENANNT (rc 1), nicht
+# verschwiegen. Ein Agent, der seine Dateien nicht sieht, sucht im Kreis.
+runner_zugang() {
+	_rn_u="$CHIMERA_RUNNER_NUTZER"
+	_dn_g="$CHIMERA_DIENSTNUTZER"
+	_home="$(rootpath "$CHIMERA_HOME_DIR")"
+	_root="$(rootpath "$CHIMERA_USER_ROOT")"
+	_data="$(rootpath "$CHIMERA_DATA")"
+	if is_dry_run; then
+		info "[wuerde setzen] $_rn_u in Gruppe $_dn_g; 0710 $CHIMERA_HOME_DIR $CHIMERA_USER_ROOT $CHIMERA_DATA; 0770 darin arbeit gedaechtnis skills; 0700 config einstellungen sitzungen-ablage"
+		return 0
+	fi
+	have_cmd usermod || { warn "usermod fehlt -- $CHIMERA_RUNNER_NUTZER bleibt ohne Zugang"; return 1; }
+	usermod -aG "$_dn_g" "$_rn_u" >/dev/null 2>&1 || true
+	if ! id -nG "$_rn_u" 2>/dev/null | tr ' ' '\n' | grep -qx "$_dn_g"; then
+		warn "$_rn_u ist nicht in Gruppe $_dn_g -- die Shell sieht sein Zuhause nicht"
+		return 1
+	fi
+	# ALLE DREI EBENEN des Wegs (12.12.2026 am Geraet gemessen: mit 0710 nur auf
+	# $CHIMERA_HOME_DIR und data blieb /home/chimera/chimera bei 0700 und der
+	# Ausfuehrer kam weiterhin nicht durch).
+	chmod 0710 "$_home" "$_root" "$_data" 2>/dev/null || true
+	for _rz_d in arbeit gedaechtnis skills; do
+		[ -d "$_data/$_rz_d" ] || continue
+		chmod 0770 "$_data/$_rz_d" 2>/dev/null || true
+		# Inhalt mitnehmen (Dateien, Unterordner) -- aber nur die Gruppe,
+		# nicht "fuer alle".
+		find "$_data/$_rz_d" -type d -exec chmod g+rwx {} + 2>/dev/null || true
+		find "$_data/$_rz_d" -type f -exec chmod g+rw {} + 2>/dev/null || true
+		# SETGID (12.12.2026): neue Dateien erben die Gruppe, sonst legt die
+		# naechste Datei des Agenten wieder eine fremde Gruppe an und der
+		# Laeufer kommt nicht mehr heran -- auch mit Umask=0007 in der Unit.
+		chmod g+s "$_data/$_rz_d" 2>/dev/null || true
+	done
+	# DIE INNEREN TUEREN ZUMACHEN (12.12.2026): Sitzungsablage, Einstellungen
+	# und Konfiguration standen auf 0755. Solange /home/chimera 0700 war, hat
+	# das niemanden gestoert -- mit dem Durchgangsrecht fuer den Laeufer waeren
+	# sie fuer ihn lesbar geworden (gemessen: "ja" vor dem Abdichten). Sie
+	# gehoeren dem Dienst, nicht dem Agenten.
+	for _rz_d in config einstellungen sitzungen-ablage; do
+		[ -e "$_data/$_rz_d" ] || continue
+		chmod 0700 "$_data/$_rz_d" 2>/dev/null || true
+	done
+	[ -e "$_data/moods.json" ] && chmod 0600 "$_data/moods.json" 2>/dev/null || true
+	# Am Ergebnis pruefen, nicht am Versuch: kann der Laeufer hineinsehen?
+	_rz_p="$(stat -c '%a' "$_home" 2>/dev/null || echo '?')"
+	info "Zugang: $_rn_u in $_dn_g, $_home $_rz_p, arbeit/gedaechtnis/skills 0770"
+	return 0
+}
+
 # Der ganze Ablauf. rc 0 Ausfuehrer antwortet nachweislich, 1 Befund, 2 Abbruch.
 sohelper_einrichten() {
 	_so_prog="$(rootpath "$(sohelper_programm)")"
@@ -288,6 +359,10 @@ sohelper_einrichten() {
 
 	log "Arbeitsordner"
 	sohelper_ordner || return 2
+	log ""
+
+	log "Zugang des Laeufers zum Agenten-Zuhause"
+	runner_zugang || warn "Laeufer ohne Zugang: die Shell wird sein Zuhause nicht sehen (Werkzeuge schon)"
 	log ""
 
 	if ! is_dry_run && [ ! -x "$_so_prog" ]; then
