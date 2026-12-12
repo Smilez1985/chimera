@@ -179,12 +179,27 @@ D="$R/$DIENST"
 zeile "Dienst: eigener Nutzer" "$D" "User=chimera-sohelper"
 hat "Dienst: keine zusaetzlichen Gruppen" "$D" "Group=chimera-sohelper"
 hat "Dienst: erreicht den Gateway-Socket ueber die Gruppe" "$D" "SupplementaryGroups=chimera"
-# Seit 28.11.2026 hat der Sicherheitshelfer NUR noch die Rolle ssh: er haelt
-# die Schluessel und startet nichts, was das Modell waehlt (DESIGN, Regel
-# "Drei Rollen"). Befehle laufen im Runner.
-hat "Dienst: Rolle ssh" "$D" \
-	"ExecStart=/opt/chimera/bin/chimera-sohelper --arbeit /opt/chimera/sohelper --schluessel /opt/chimera/sohelper/ssh --rolle ssh"
+# Seit 12.12.2026 hat der Sicherheitshelfer sein EIGENES Binary (smilez:
+# "Es muessen bei 3 Diensten auch 3 binarys sein"): er haelt die Schluessel
+# und startet nichts, was das Modell waehlt (DESIGN, Regel "Drei Rollen").
+# Kein --rolle mehr: die Rolle steckt im Programm, ein Schalter waere eine
+# Einstellung statt einer Grenze.
+hat "Dienst: eigenes Schluessel-Binary" "$D" \
+	"ExecStart=/opt/chimera/bin/chimera-sohelper --arbeit /opt/chimera/sohelper --schluessel /opt/chimera/sohelper/ssh"
+hat_nicht "Dienst: kein --rolle mehr (Rolle steckt im Binary)" "$D" "--rolle"
 hat "Dienst: haengt am Socket" "$D" "Requires=chimera-sohelper.socket"
+
+# --- 3b. Der Befehlslaeufer hat seine EIGENE Unit und sein eigenes Binary ---
+# 12.12.2026: drei Dienste, drei Binaries. Vorher starteten beide Units
+# dasselbe Programm mit --rolle -- ein Binary mit Schluessel-Code UND
+# Ausfuehrungs-Code.
+RUNNER="$R/etc/systemd/system/chimera-runner.service"
+hat "Runner: eigene Unit" "$RUNNER" "[Service]"
+hat "Runner: eigenes Binary" "$RUNNER" \
+	"ExecStart=/opt/chimera/bin/chimera-runner --arbeit"
+hat_nicht "Runner: kein --rolle (Rolle steckt im Binary)" "$RUNNER" "--rolle"
+hat "Runner: eigener Nutzer" "$RUNNER" "User=chimera-run"
+hat "Runner: kein Netz (Regel 5n)" "$RUNNER" "IPAddressDeny=any"
 hat "Dienst: kein Netz (Regel 5n)" "$D" "IPAddressDeny=any"
 hat "Dienst: Schluessel unerreichbar" "$D" "InaccessiblePaths=/opt/chimera/config"
 hat "Dienst: Wurzel read-only" "$D" "ProtectSystem=strict"
