@@ -1165,6 +1165,11 @@ ZUSTAENDE: dict[str, tuple[str, str | None]] = {
     "hoert":    ("hoert zu", "hoert"),
     "denkt":    ("denkt nach", "agentenstatus"),
     "arbeitet": ("arbeitet", "agentenstatus"),
+    # Werkzeugarbeit (Skills, MCP, ACP, Befehle) -- eigener Zustand seit
+    # 12.12.2026. Ohne Eintrag hier meldet die Statuszeile ihn NICHT
+    # ("Zustaende ohne Eintrag werden nicht gemeldet"), und die Anzeige
+    # spraenge auf den Grundzustand zurueck, waehrend er arbeitet.
+    "werkzeug": ("Werkzeug", "agentenstatus"),
     "spricht":  ("spricht", "spricht"),
     "verwirrt": ("verwirrt", "agentenstatus"),
     "fehler":   ("Fehler", "agentenstatus"),

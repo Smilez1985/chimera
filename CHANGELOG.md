@@ -1154,6 +1154,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Ein Zustand, den niemand sieht, ist keine Anzeige: Mindeststandzeit für
+  Systemzustände** (12.12.2026). Im Protokoll des laufenden Dienstes lebte
+  `arbeitet` **27–66 ms**, dann setzte der Rundenanfang `denkt` — bei 0,45 s
+  Überblendung unsichtbar, das Gesicht war faktisch immer „denkt". Die
+  Mindeststandzeiten aus DESIGN 7a gelten nur für **vom Agenten gesetzte**
+  Ausdrücke. Jetzt hält der Renderer den zuletzt gezeichneten Ausdruck
+  `MOOD_MIN_S = 1,5 s`; der neue wird **verzögert, nicht verschluckt**.
+  Ausgenommen bleiben Reflexe (`CHAOS`, `SCARED`, `SAD`, `SPEICHER`) und
+  Sprechen/Hören — dort wäre eine Verzögerung eine falsche Aussage.
+  Dazu: der neue Zustand `werkzeug` steht in `ZUSTAENDE`, sonst meldet die
+  Statuszeile ihn nicht und springt auf den Grundzustand zurück.
+  Beleg: `test_gesicht_haltezeit` **45 ok** (vorher 39), Gegenprobe von Hand
+  (Haltedauer entfernt → rot, Quelle per `cmp` zurück), Nachbartests grün.
 - **Der Ausführer sieht das Zuhause des Agenten — und nur dessen drei Bäume**
   (12.12.2026, Feststellung smilez: *„der eigene skills Ordner sollte ja wohl
   lese, schreib und änderungsrechte haben, genau so wie der eigene
