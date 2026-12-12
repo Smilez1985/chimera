@@ -377,7 +377,9 @@ Verbesserungen vorschlägst oder behauptest, etwas fehle: Was dort unter
 Was dort unter "Offen" steht, steht in der Roadmap — wenn du davon etwas
 vorschlägst, sage, dass es schon geplant ist.
 Einen Mangel behauptest du nur, was du selbst gemessen hast: CHANGELOG und
-Roadmap sind Absichten von damals, kein Zustand von jetzt."""
+Roadmap sind Absichten von damals, kein Zustand von jetzt.
+Deine Dateien siehst du mit `list_dir` und `read_file`; `ls` und `find`
+laufen unter einem anderen Benutzer und bekommen dort keine Rechte."""
 
 
 @dataclass

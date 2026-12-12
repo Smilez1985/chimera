@@ -208,6 +208,11 @@ def main() -> int:
         # Agent einen Roadmap-Punkt vorgelesen, den smilez auf dem Schirm hatte.
         pruefe("gemessen" in SELBST_TEMPLATE,
                "der Prompt verlangt eine Messung, bevor ein Mangel behauptet wird")
+        # 12.12.2026: Der Agent suchte sein eigenes Zuhause mit `ls`/`find` --
+        # die laufen unter dem Ausfuehrer-Benutzer und bekommen dort keine
+        # Rechte. Runde 14 bis 24, je ~75 s, ein Turn ohne Ergebnis.
+        pruefe("list_dir" in SELBST_TEMPLATE and "ls" in SELBST_TEMPLATE,
+               "der Prompt nennt den Weg zum Nachsehen (list_dir statt ls)")
 
     print()
     print(f"Ergebnis: {PASS} ok, {FAIL} fehlgeschlagen")
