@@ -117,6 +117,14 @@ NotifyAccess=all
 WatchdogSec=30
 User=$CHIMERA_DIENSTNUTZER
 Group=$CHIMERA_DIENSTNUTZER
+# UMASK 0007 (notes, 12.12.2026): Der Agent schreibt seine Dateien selbst --
+# Skills, Arbeitsdateien, Gedaechtnis. Der Laeufer (chimera-run) soll sie
+# lesen UND aendern koennen (Bestellung smilez: "der eigene skills Ordner
+# sollte lese, schreib und aenderungsrechte haben"). Mit der Vorgabe 0022
+# entstuenden Dateien 0644 -- Gruppe nur lesend, also koennte die Shell sie
+# nicht mehr anfassen, sobald der Agent sie neu geschrieben hat.
+# 0007 heisst: Eigentuemer alles, Gruppe alles, sonst nichts.
+Umask=0007
 EOF
 	[ -n "$_su_gr" ] && printf 'SupplementaryGroups=%s\n' "$_su_gr"
 	cat <<EOF
