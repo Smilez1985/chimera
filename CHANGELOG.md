@@ -1169,6 +1169,18 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **`DESIGN.md` wird geradegezogen: verworfene Entwürfe wandern nach
+  `docs/GESCHICHTE.md`** (12.12.2026, smilez: *„Bitte gerade ziehen!"*, nach
+  einer Dokumentprüfung). Der erste Fall: die Ambiente-Regel trug ihren
+  **alten Entwurf vom 15.11.** als Fließtext neben der geltenden Fassung
+  (75 Zeilen). Er liegt jetzt in `GESCHICHTE.md` — mit dem Grund, warum er
+  verworfen wurde und was von ihm weiter gilt — und `DESIGN.md` behält einen
+  fünfzeiligen Verweis. Nichts gelöscht, nur getrennt: das Design ist
+  Blaupause, die Geschichte ist Beleg.
+  Dazu im Design die **Gewaltenteilung als Tabelle** (drei Dienste + Chimera,
+  wer was darf und was nicht), am Gerät gemessen.
+  Stand: `DESIGN.md` 8.497 → **8.449** Zeilen; die übrigen verworfenen
+  Abschnitte folgen nach demselben Muster.
 - **Zwei Widersprüche in den Dokumenten behoben** (12.12.2026, gefunden bei
   einer Dokumentprüfung). (1) `docs/ROADMAP.md` führte den „geordneten Neustart
   vor OOM" als **offen**, während `docs/DESIGN.md` ihn am 29.11.2026 nach
