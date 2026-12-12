@@ -44,6 +44,9 @@ fi
 BINARY_REPO="$(cd "$_HERE/.." && pwd)"
 export BINARY_REPO
 binary_aus_baum sohelper 99-sohelper
+# Der Laeufer ist ein eigenes Binary (12.12.2026) -- eigener Bau, eigene
+# Ablage, eigene Unit. Fehlt es, wird das BENANNT (binary_aus_baum meldet).
+binary_aus_baum runner 99-sohelper
 _ba=$?
 case "$_ba" in
 	2) log_close 2; exit 2 ;;

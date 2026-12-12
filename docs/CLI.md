@@ -164,6 +164,8 @@ only process with network access.
 | `--ziel VERZ` | (bei `--module-neu`) Zielverzeichnis, Vorgabe `.`. / Target directory, default `.`. |
 | `--module-pruefen VERZ` | Web-Modul prüfen und die SHA-256-Prüfsumme nennen (JSON). / Check a web module and print its SHA-256 checksum. |
 | `--module-vorlage` | Die Variablen der Vorlage ausgeben. / Print the template variables. |
+| `--modul-dienst VERZ` | Eine Modul-Dienst-Unit prüfen und fertig melden (Regel 5v, Punkt 4b). / Check a module service unit and report when done. |
+| `--modul-dienst-plan MODULVERZ ZIELVERZ` | Den Plan für die Modul-Dienste ausgeben, ohne etwas zu ändern. / Print the module service plan without changing anything. |
 | `--mojo` | Dienste, Sockets, gescheiterte Units, Speicherkarte (SD) und Arbeitsspeicher (RAM) prüfen; jeder Befund nennt Ursache, Beleg und Weg. Ohne `--miracle` ändert es nichts. Exitcode 0 sauber, 1 Warnung, 2 Fehler. / Check services, sockets, failed units, SD card and RAM; every finding names cause, evidence and fix. Changes nothing without `--miracle`. |
 | `--miracle` | (mit `--mojo`) Sanfte Reparaturen ausführen (Neustart, Socket nachziehen, fehlende Python-Pakete nachladen), danach nachprüfen; höchstens 2 wirkungslose Versuche je Gegenstand und Stunde. / (with `--mojo`) Run the gentle repairs, then re-check. |
 | `--json` | (mit `--mojo`) Bericht als JSON ausgeben. / (with `--mojo`) Print the report as JSON. |

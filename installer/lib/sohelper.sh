@@ -42,6 +42,10 @@
 : "${CHIMERA_RUNNER_NUTZER:=chimera-run}"
 
 sohelper_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-sohelper"; }
+# Der Befehlslaeufer hat sein eigenes Binary (smilez, 12.12.2026: "Es muessen
+# bei 3 Diensten auch 3 binarys sein"). Die Rolle steckt im Programm, nicht
+# in einem Schalter -- ein Tippfehler in der Unit kann sie nicht vertauschen.
+runner_programm() { printf '%s\n' "$CHIMERA_OPT/bin/chimera-runner"; }
 
 sohelper_socket_text() {
 	cat <<EOF
@@ -99,7 +103,7 @@ InaccessiblePaths=$CHIMERA_CONFIG
 # Nur noch die Rolle "ssh": Befehle laufen im Runner (siehe unten). Damit
 # haelt dieser Prozess die Schluessel und startet nichts, was das Modell
 # waehlt.
-ExecStart=$(sohelper_programm) --arbeit $CHIMERA_SOHELPER_ARBEIT --schluessel $CHIMERA_SOHELPER_ARBEIT/ssh --rolle ssh
+ExecStart=$(sohelper_programm) --arbeit $CHIMERA_SOHELPER_ARBEIT --schluessel $CHIMERA_SOHELPER_ARBEIT/ssh
 Restart=on-failure
 RestartSec=5
 # Exitcode 2 heisst "Aufruf falsch" -- ein Neustart hilft nicht.
@@ -169,7 +173,7 @@ SupplementaryGroups=$CHIMERA_DIENSTNUTZER
 IPAddressDeny=any
 # Die Schluessel des Sicherheitshelfers gehen ihn nichts an.
 InaccessiblePaths=$CHIMERA_CONFIG $CHIMERA_SOHELPER_ARBEIT
-ExecStart=$(sohelper_programm) --arbeit $CHIMERA_DATA/arbeit --tor /run/chimera/gateway.sock --rolle run
+ExecStart=$(runner_programm) --arbeit $CHIMERA_DATA/arbeit --tor /run/chimera/gateway.sock
 Restart=on-failure
 RestartSec=5
 RestartPreventExitStatus=2

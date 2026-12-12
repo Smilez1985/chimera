@@ -30,6 +30,10 @@ binary_art_programm() {
 	case "$1" in
 		tor)      printf '%s\n' chimera-gateway ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
+		# Der Befehlslaeufer ist ein EIGENES Binary (smilez, 12.12.2026):
+		# ein Programm, das Schluessel haelt UND ausfuehrt, waere die
+		# Luecke, die die Gewaltenteilung schliesst.
+		runner)   printf '%s\n' chimera-runner ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
 		*) return 1 ;;
 	esac
@@ -39,6 +43,7 @@ binary_art_asset() {
 	case "$1" in
 		tor)      printf '%s\n' chimera-gateway-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
+		runner)   printf '%s\n' chimera-runner-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
 		*) return 1 ;;
 	esac
@@ -48,6 +53,7 @@ binary_art_ordner() {
 	case "$1" in
 		tor)      printf '%s\n' gateway ;;
 		sohelper) printf '%s\n' sohelper ;;
+		runner)   printf '%s\n' sohelper ;;
 		# Der Deskriptor-Helfer reist mit dem Ausfuehrer (ein Ordner, ein
 		# Stand): beide gehoeren zur Fernausfuehrung.
 		fdpass)   printf '%s\n' sohelper ;;
@@ -69,6 +75,7 @@ binary_art_lokal_var() {
 	case "$1" in
 		tor)      printf '%s\n' CHIMERA_RUST_LOKAL ;;
 		sohelper) printf '%s\n' CHIMERA_SOHELPER_LOKAL ;;
+		runner)   printf '%s\n' CHIMERA_RUNNER_LOKAL ;;
 		fdpass)   printf '%s\n' CHIMERA_FDPASS_LOKAL ;;
 		*) return 1 ;;
 	esac

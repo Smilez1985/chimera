@@ -13,6 +13,11 @@
 //! **Was hier anders ist:** Es gibt kein `allow_network`. Der Ausführer hat
 //! nie Netz (DESIGN 5n): Programme aus `NETWORK` werden immer abgelehnt.
 
+// Das SSH-Modul (Schluessel, known_hosts, Auftrag) wird NUR ins
+// Schluessel-Binary kompiliert (smilez, 12.12.2026: drei Binaries, drei
+// Rollen). Der Runner kennt diesen Code dann gar nicht -- nicht "darf nicht",
+// sondern "ist nicht da".
+#[cfg(feature = "schlussel")]
 pub mod ssh;
 
 use std::path::{Path, PathBuf};

@@ -1169,6 +1169,26 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Drei Dienste, drei Binaries — die Gewaltenteilung ist jetzt auch im
+  Programm** (12.12.2026, smilez: *„Es müssen bei 3 Diensten auch 3 binarys
+  sein … wenn Runner und keyvault im sohelper liegen, dann hat ein einzelnes
+  binary sowohl die Schlüssel und darf auch ausführen — genau was wir mit der
+  Triforce-Trennung vermeiden wollten"*). Bis heute starteten **beide** Units
+  dasselbe Programm `chimera-sohelper` mit `--rolle run` bzw. `--rolle ssh`;
+  der Schlüssel-Code lag also auch im Prozess, der Befehle ausführt, und
+  `rolle_erlaubt()` hatte gar `_ => true` — eine unbekannte Rolle durfte
+  **alles**.
+  Jetzt: `chimera-gateway` (Netz, MCP/ACP), `chimera-sohelper` (Schlüssel),
+  `chimera-runner` (Ausführen) — je ein eigenes Binary aus derselben Crate,
+  per **Feature-Gate** gebaut (`schlussel` / `laeufer`), die Rolle steckt im
+  Programm statt in einem Schalter; `--rolle` wird abgewiesen, `_ => true` ist
+  `_ => false`.
+  **Beleg (gemessen an den Binaries):** `chimera-runner` enthält **0**
+  Treffer für `known_hosts` (der Schlüssel-Code ist nicht kompiliert), dafür
+  die Run-Ops; `chimera-sohelper` 3 Treffer `known_hosts` und **0** für
+  `pausieren`. Zwei Ziele mit *einem* `path` reichten nicht — Cargo baut sie
+  einmal und die Gates fallen still weg (gemessen: md5-gleich); deshalb hat
+  `chimera-runner` eine eigene Einstiegsdatei.
 - **`DESIGN.md` wird geradegezogen: verworfene Entwürfe wandern nach
   `docs/GESCHICHTE.md`** (12.12.2026, smilez: *„Bitte gerade ziehen!"*, nach
   einer Dokumentprüfung). Der erste Fall: die Ambiente-Regel trug ihren

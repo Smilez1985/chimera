@@ -36,12 +36,15 @@ REPO="$(cd "$_HERE/.." && pwd)"
 . "$REPO/installer/lib/source.sh"
 
 # art | Ordner im Repo | Dateiname | Programmname in --version
-ABLEGE_ARTEN="tor sohelper fdpass"
+# `runner` ist der Befehlslaeufer: eigenes Binary, gleiche Crate (smilez,
+# 12.12.2026 -- drei Dienste, drei Binaries, keine geteilte Rolle).
+ABLEGE_ARTEN="tor sohelper runner fdpass"
 
 art_ordner() {
 	case "$1" in
 		tor)      printf '%s\n' gateway ;;
 		sohelper) printf '%s\n' sohelper ;;
+		runner)   printf '%s\n' sohelper ;;
 		fdpass)   printf '%s\n' sohelper ;;
 		*) return 1 ;;
 	esac
@@ -51,6 +54,7 @@ art_asset() {
 	case "$1" in
 		tor)      printf '%s\n' chimera-gateway-aarch64 ;;
 		sohelper) printf '%s\n' chimera-sohelper-aarch64 ;;
+		runner)   printf '%s\n' chimera-runner-aarch64 ;;
 		fdpass)   printf '%s\n' chimera-fdpass-aarch64 ;;
 		*) return 1 ;;
 	esac
@@ -60,6 +64,7 @@ art_programm() {
 	case "$1" in
 		tor)      printf '%s\n' chimera-gateway ;;
 		sohelper) printf '%s\n' chimera-sohelper ;;
+		runner)   printf '%s\n' chimera-runner ;;
 		fdpass)   printf '%s\n' chimera-fdpass ;;
 		*) return 1 ;;
 	esac
@@ -92,7 +97,7 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$BIN" ] || { usage; exit 2; }
-[ -n "$ART" ] || { err "Ohne --art kein Ziel (tor|sohelper)."; usage; exit 2; }
+[ -n "$ART" ] || { err "Ohne --art kein Ziel (tor|sohelper|runner|fdpass)."; usage; exit 2; }
 case " $ABLEGE_ARTEN " in
 	*" $ART "*) : ;;
 	*) err "Unbekannte Art '$ART' (erlaubt: $ABLEGE_ARTEN)."; exit 2 ;;

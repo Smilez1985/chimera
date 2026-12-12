@@ -10,9 +10,23 @@ publish.workspace = true
 name = "sohelper"
 path = "src/lib.rs"
 
+[features]
+# JEDES Binary nennt seine Rolle beim Bauen (smilez, 12.12.2026: "Es muessen
+# bei 3 Diensten auch 3 binarys sein"). Ein Binary, das Schluessel haelt UND
+# ausfuehrt, ist genau die Luecke, die die Gewaltenteilung schliessen soll --
+# ein Laufzeit-Flag (--rolle) ist eine Einstellung, keine Grenze.
+schlussel = []
+laeufer = []
+
 [[bin]]
 name = "chimera-sohelper"
 path = "src/main.rs"
+required-features = ["schlussel"]
+
+[[bin]]
+name = "chimera-runner"
+path = "src/runner_main.rs"
+required-features = ["laeufer"]
 
 # Der kleine Helfer fuer `ProxyUseFdpass`: er gibt den geerbten Deskriptor als
 # Zeile "fd <n>" aus und oeffnet selbst nichts (DESIGN, Fernausfuehrung).
