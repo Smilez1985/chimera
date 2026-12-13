@@ -25,6 +25,25 @@ on:
 permissions:
   contents: read
 
+# EIN Lauf je Zweig (Befund 13.12.2026, gemessen von pi500).
+#
+# Bis heute lief jeder Push seinen Volllauf zu Ende, auch wenn zwei Minuten
+# spaeter der naechste Commit kam: 25 der letzten 75 Tests-Laeufe auf
+# `entwicklung` wurden waehrend des Laufs ueberholt -- zusammen 574
+# Job-Minuten (nachgezaehlt ueber die Jobs-API), die kein Ergebnis mehr
+# lieferten, das jemand gelesen haette. Bei ~28 Minuten je Lauf ist das der
+# groesste Posten, den eine Zeile stilllegt.
+#
+# `github.ref` statt PR-Nummer: auf `entwicklung` und `main` sollen zwei
+# Laeufe nicht denselben Eimer teilen, und ein PR-Lauf darf einen Zweiglauf
+# nicht abbrechen.
+#
+# Was NICHT abgeschafft wird: der Lauf auf dem letzten Commit. Abgebrochen
+# wird nur, was ohnehin nichts mehr aussagt.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   python:
     name: Python (${{ matrix.python }})
