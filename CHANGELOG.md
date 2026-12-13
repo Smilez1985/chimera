@@ -1871,6 +1871,23 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Das Rust-Workflow war seit `25f68f0` durchgehend rot — sechs Stunden
+  unbemerkt** (13.12.2026, gefunden beim Aufräumen der CI). Zwei Ursachen:
+  (1) `rust.yml` rief cargo ohne `--features` auf, obwohl die beiden
+  Dienste-Binaries seit `25f68f0` `required-features` tragen (`schlussel` /
+  `laeufer`) — der Debug-Build brach ab, der **Release-Build hätte die
+  Binaries still übersprungen**; (2) `let rolle = if cfg!(feature = …)` stand
+  in `main.rs`, das `runner_main.rs` per `include!` einbindet — mit beiden
+  Features im selben Aufruf meldeten **beide** Ziele die Rolle `ssh`, und der
+  Runner verweigerte `run`. Jetzt entscheidet `env!("CARGO_BIN_NAME")`, und
+  jedes Binary wird in einem **eigenen** Aufruf mit genau seinem Feature
+  gebaut (ein gemeinsamer Aufruf baute `ssh.rs`, das an `schlussel` hängt,
+  auch in den Runner). Belege: `tests/test_sohelper_gleichheit.py` **49 ok,
+  0 fehlgeschlagen** (vorher 55 Fehlschläge), `chimera-runner --version` →
+  `chimera-runner 0.1.0-pre`, beide Builds einzeln grün. Neu:
+  `tests/test_rust_bauaufrufe.py` liest die Anforderung aus der `Cargo.toml`
+  und schlägt an, wenn ein Bauaufruf im Repo das Feature weglässt
+  (Gegenprobe: `--features` aus einer Workflow-Zeile entfernt → rot).
 - **`gegenprobe_selbstbild` war rot, weil der Test eine Form verlangte statt
   einer Wirkung** (11.12.2026, CI-Lauf 48878726702). Mein neuer Messungs-Test
   verlangte die Zeile „Ausgelieferter Stand:" **immer** — die Gegenprobe fährt
