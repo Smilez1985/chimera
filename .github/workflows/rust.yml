@@ -113,13 +113,10 @@ jobs:
           # aus sohelper/ -- also den letzten Stand aus dem Repo, nicht den
           # dieses Commits. Genau daran ist der Lauf zu b5bad82 gescheitert
           # (dem alten Binary fehlte --tor).
-          # ZWEI getrennte Aufrufe, nicht einer mit beiden Features: die
-          # Rolle steckt im Binary und wird aus CARGO_BIN_NAME abgeleitet,
-          # aber `ssh.rs` haengt am Feature `schlussel`. Ein gemeinsamer
-          # Aufruf mit `--features schlussel,laeufer` baute den Schlues-
-          # sel-Code auch in den Runner (genau das, was die Trennung
-          # verhindern soll) -- und vor dem 13.12. meldeten beide Ziele
-          # wegen `cfg!(feature = "schlussel")` die Rolle "ssh".
+          # Jedes Binary MIT SEINEM Feature, je ein Aufruf. Ein gemeinsamer
+          # Aufruf mit `--features schlussel,laeufer` baute den Schluessel-
+          # Code (ssh.rs haengt an `schlussel`) auch in den Runner -- also
+          # genau das, was die Gewaltenteilung verhindern soll.
           cargo build --locked --target "$ZIEL" --features schlussel \
             --bin chimera-sohelper
           cargo build --locked --target "$ZIEL" --features laeufer \
@@ -140,22 +137,21 @@ jobs:
           /tmp/"$d"/cargo-deny check
 
       - name: Release-Build
-        # --features ist seit 12.12.2026 Pflicht: seit 25f68f0 tragen die
-        # beiden Dienste-Binaries `required-features` (schlussel / laeufer,
-        # Gewaltenteilung). Ohne das Flag ueberspringt cargo sie STILL -- der
-        # Release-Build waere gruen und das Binary fehlte, aufgefallen waere es
-        # erst im Schritt "Binary pruefen". Genau daran war der Lauf zu
-        # 25f68f0 rot (error: target `chimera-sohelper` ... requires the
-        # features: `schlussel`), und es hat sechs Stunden niemand gesehen,
-        # weil nur das Tests-Workflow beobachtet wurde.
+        # Jedes Binary mit seinem Feature, je ein Aufruf. Ohne Features
+        # ueberspringt cargo die beiden Dienste-Binaries STILL (25f68f0: das
+        # Workflow war sechs Stunden rot, weil der Release-Build gruen aussah
+        # und der Abbruch im Debug-Build davor lag). tests/test_rust_bauaufrufe.py
+        # wacht darueber: es liest die Anforderung aus der Cargo.toml.
         run: |
           set -eu
-          # Getrennt, aus demselben Grund wie oben: der Schluessel-Code darf
-          # nicht im Runner landen.
+          cargo build --release --locked --target "$ZIEL" \
+            --bin chimera-gateway
           cargo build --release --locked --target "$ZIEL" --features schlussel \
-            --bin chimera-sohelper --bin chimera-fdpass
+            --bin chimera-sohelper
           cargo build --release --locked --target "$ZIEL" --features laeufer \
             --bin chimera-runner
+          cargo build --release --locked --target "$ZIEL" \
+            --bin chimera-fdpass
 
       - name: Binary pruefen und Pruefsumme
         # Statisch heisst: kein Interpreter-Eintrag. Und das Binary muss
