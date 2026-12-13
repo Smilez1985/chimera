@@ -45,6 +45,20 @@ on:
 permissions:
   contents: read
 
+# EIN Lauf je Zweig (Befund 13.12.2026, gemessen von pi500).
+#
+# Die Pfadfilter (`rust/**`, `VERSION`) verhindern schon die meisten Laeufe;
+# bleibt der Fall zweier Pushes hintereinander, laeuft der ueberholte weiter
+# und belegt einen arm64-Runner. Nachgezaehlt ueber die Jobs-API: 24 Laeufe
+# in 10 Tagen, 26 Job-Minuten (40 Lauf-Minuten Wanduhr -- die Differenz ist
+# Warteschlange, keine Rechenzeit). Klein, aber derselbe Grund: ein
+# abgebrochener Lauf kostet nichts, ein ueberholter kostet alles.
+#
+# `github.ref`: ein PR-Lauf und ein Zweiglauf teilen sich keinen Eimer.
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust:
     name: Rust (aarch64-musl)
