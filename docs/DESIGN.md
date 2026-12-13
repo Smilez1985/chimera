@@ -7581,6 +7581,27 @@ Vorteil, sondern eine zweite Toolchain. Es bleibt bei einer.
   Debian und Armbian (10a, Board und Betriebssystem bleiben getrennte
   Achsen). Später kommt `armv7` dazu, falls ein 32-Bit-Board in die
   Profiltabelle (10c) aufgenommen wird.
+- **Jedes Rollen-Binary mit seinem Feature, je ein Aufruf** (13.12.2026).
+  Seit der Gewaltenteilung („drei Dienste, drei Binaries") tragen
+  `chimera-sohelper` und `chimera-runner` `required-features`
+  (`schlussel` / `laeufer`). Daraus folgen drei Regeln, alle drei bezahlt:
+  1. **Ohne `--features` bricht der Build ab** — oder, schlimmer, er
+     **überspringt das Binary still**, wenn er es nicht mit `--bin` nennt.
+     Der Release-Build sah deshalb grün aus, während das Binary fehlte
+     (Fund 13.12.2026: das Rust-Workflow war seit `25f68f0` sechs Stunden
+     rot, weil nur `Tests` beobachtet wurde).
+  2. **Ein Aufruf trägt genau ein Rollen-Binary.** Mit beiden Features in
+     einem Aufruf wandert `ssh.rs` (hängt an `schlussel`) auch in den
+     Runner — genau die Grenze, die die Trennung ziehen soll.
+  3. **Die Rolle kommt aus dem Binary-Namen** (`env!("CARGO_BIN_NAME")`),
+     nicht aus einem Feature: `runner_main.rs` bindet `main.rs` per
+     `include!` ein, also gilt `cfg!(feature = …)` für beide Ziele
+     gleichzeitig — gemessen: beide meldeten `ssh`, der Runner verweigerte
+     `run`.
+  Wächter: `tests/test_rust_bauaufrufe.py` liest die Anforderung aus der
+  `Cargo.toml`; ein Bauaufruf ohne das Feature wird rot. Ein neues Binary
+  mit `required-features` fällt damit auf, ohne dass jemand eine Liste
+  pflegt.
 - Gebaut und geprüft wird in der **CI** (GitHub Actions) — bei jeder
   Änderung an `rust/` oder `VERSION`. Dort läuft das Binary auch, auf einem
   arm64-Runner: ein Artefakt, das nie gestartet wurde, ist eine Behauptung.

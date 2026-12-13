@@ -128,7 +128,14 @@ fn main() {
     // `--rolle` die Rolle zur Laufzeit -- ein Tippfehler in der Unit, und der
     // Schluesselhalter durfte ausfuehren. Jetzt baut jedes Binary nur seinen
     // Teil, und der Name sagt, wer es ist.
-    let rolle = if cfg!(feature = "schlussel") { "ssh" } else { "run" };
+    // Der Name entscheidet, nicht das Feature: `runner_main.rs` bindet diese
+    // Datei per include! ein, also wird sie fuer BEIDE Ziele mit denselben
+    // Features uebersetzt. Mit `cfg!(feature = "schlussel")` meldete damit
+    // auch `chimera-runner` die Rolle "ssh" -- gemessen am 13.12.2026 an
+    // einem Build mit `--features schlussel,laeufer` (beide Dateien 9,9 MB,
+    // beide antworteten "Operation \"run\" gibt es in dieser Rolle (ssh)
+    // nicht"). CARGO_BIN_NAME kennt das jeweilige Ziel.
+    let rolle = if env!("CARGO_BIN_NAME") == "chimera-runner" { "run" } else { "ssh" };
     let mut tor: Option<PathBuf> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {

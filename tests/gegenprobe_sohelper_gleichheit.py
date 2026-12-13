@@ -38,19 +38,33 @@ def bad(m):
     print(f"  FAIL  {m}")
 
 
-def bauen(ziel: Path) -> Path | None:
+def bauen(ziel: Path) -> tuple[Path, Path] | None:
+    """Beide Rollen-Binaries, jedes mit SEINEM Feature (seit 25f68f0).
+
+    Ein Aufruf mit beiden Features baute den Schluessel-Code in den Runner;
+    einer ohne Features bricht seit den `required-features` ab (13.12.2026).
+    """
     env = dict(os.environ)
     env["CARGO_TARGET_DIR"] = str(ziel)
     env["PATH"] = f"{Path(CARGO).parent}:{env.get('PATH', '')}"
-    p = subprocess.run(
-        [CARGO, "build", "--release", "-p", "chimera-sohelper"],
-        cwd=ROOT / "rust", env=env, capture_output=True, text=True,
+    aufrufe = (
+        ("schlussel", "chimera-sohelper"),
+        ("laeufer", "chimera-runner"),
     )
-    if p.returncode != 0:
-        print(p.stderr[-1500:])
+    for feature, name in aufrufe:
+        p = subprocess.run(
+            [CARGO, "build", "--release", "-p", "chimera-sohelper",
+             "--features", feature, "--bin", name],
+            cwd=ROOT / "rust", env=env, capture_output=True, text=True,
+        )
+        if p.returncode != 0:
+            print(p.stderr[-1500:])
+            return None
+    sohelper = ziel / "release" / "chimera-sohelper"
+    runner = ziel / "release" / "chimera-runner"
+    if not (sohelper.is_file() and runner.is_file()):
         return None
-    b = ziel / "release" / "chimera-sohelper"
-    return b if b.is_file() else None
+    return sohelper, runner
 
 
 def mutation(name: str, alt: str, neu: str, erwartete_zeile: str, ziel: Path):
@@ -68,7 +82,8 @@ def mutation(name: str, alt: str, neu: str, erwartete_zeile: str, ziel: Path):
         bad(f"{name}: verfälschte Fassung baut nicht")
         return
     env = dict(os.environ)
-    env["CHIMERA_SOHELPER_BIN"] = str(b)
+    env["CHIMERA_SOHELPER_BIN"] = str(b[0])
+    env["CHIMERA_RUNNER_BIN"] = str(b[1])
     p = subprocess.run([sys.executable, str(TEST)], env=env,
                        capture_output=True, text=True, timeout=600)
     aus = p.stdout + p.stderr

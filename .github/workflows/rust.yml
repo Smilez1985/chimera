@@ -113,9 +113,16 @@ jobs:
           # aus sohelper/ -- also den letzten Stand aus dem Repo, nicht den
           # dieses Commits. Genau daran ist der Lauf zu b5bad82 gescheitert
           # (dem alten Binary fehlte --tor).
+          # Jedes Binary MIT SEINEM Feature, je ein Aufruf. Ein gemeinsamer
+          # Aufruf mit `--features schlussel,laeufer` baute den Schluessel-
+          # Code (ssh.rs haengt an `schlussel`) auch in den Runner -- also
+          # genau das, was die Gewaltenteilung verhindern soll.
           cargo build --locked --target "$ZIEL" --features schlussel \
             --bin chimera-sohelper
+          cargo build --locked --target "$ZIEL" --features laeufer \
+            --bin chimera-runner
           CHIMERA_SOHELPER_BIN="$PWD/target/$ZIEL/debug/chimera-sohelper" \
+          CHIMERA_RUNNER_BIN="$PWD/target/$ZIEL/debug/chimera-runner" \
             python3 ../tests/test_sohelper_gleichheit.py
 
       - name: Lizenzen und Schwachstellen (cargo deny)
@@ -130,15 +137,21 @@ jobs:
           /tmp/"$d"/cargo-deny check
 
       - name: Release-Build
-        # --features ist seit 12.12.2026 Pflicht: seit 25f68f0 tragen die
-        # beiden Dienste-Binaries `required-features` (schlussel / laeufer,
-        # Gewaltenteilung). Ohne das Flag ueberspringt cargo sie STILL -- der
-        # Release-Build waere gruen und das Binary fehlte, aufgefallen waere es
-        # erst im Schritt "Binary pruefen". Genau daran war der Lauf zu
-        # 25f68f0 rot (error: target `chimera-sohelper` ... requires the
-        # features: `schlussel`), und es hat sechs Stunden niemand gesehen,
-        # weil nur das Tests-Workflow beobachtet wurde.
-        run: cargo build --release --locked --target "$ZIEL" --features schlussel,laeufer
+        # Jedes Binary mit seinem Feature, je ein Aufruf. Ohne Features
+        # ueberspringt cargo die beiden Dienste-Binaries STILL (25f68f0: das
+        # Workflow war sechs Stunden rot, weil der Release-Build gruen aussah
+        # und der Abbruch im Debug-Build davor lag). tests/test_rust_bauaufrufe.py
+        # wacht darueber: es liest die Anforderung aus der Cargo.toml.
+        run: |
+          set -eu
+          cargo build --release --locked --target "$ZIEL" \
+            --bin chimera-gateway
+          cargo build --release --locked --target "$ZIEL" --features schlussel \
+            --bin chimera-sohelper
+          cargo build --release --locked --target "$ZIEL" --features laeufer \
+            --bin chimera-runner
+          cargo build --release --locked --target "$ZIEL" \
+            --bin chimera-fdpass
 
       - name: Binary pruefen und Pruefsumme
         # Statisch heisst: kein Interpreter-Eintrag. Und das Binary muss
@@ -149,7 +162,7 @@ jobs:
           set -eu
           soll="$(tr -d ' \t\r\n' < ../VERSION)"
           mkdir -p ../ausgabe
-          for pa in chimera-gateway:chimera-gateway-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
+          for pa in chimera-gateway:chimera-gateway-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-runner:chimera-runner-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
             prog="${pa%%:*}"; asset="${pa##*:}"
             b="target/$ZIEL/release/$prog"
             file "$b"
