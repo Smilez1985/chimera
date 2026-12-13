@@ -506,6 +506,23 @@ jobs:
           echo "Fund ohne Manifesteintrag unangetastet — richtig."
 
   gegenproben-langsam:
+    # needs (13.12.2026): erst, wenn die billigen Jobs gruen sind.
+    #
+    # Gemessen an den 17 Fehllaeufen der letzten 100 Laeufe: zusammen 428
+    # Job-Minuten, davon 330 in genau diesem Job. Er startet heute auch dann,
+    # wenn 'installer' nach einer Minute rot ist, und laeuft im Mittel noch
+    # 19 Minuten weiter (25, 24, 18, 16, 16, ...). Rund 77 Prozent der
+    # Minuten roter Laeufe sind dieser Job.
+    #
+    # Zwei Grenzen, die dabeistehen muessen:
+    # 1. GRUENE LAEUFE KOSTEN EXAKT DASSELBE wie vorher. Das ist keine
+    #    Sparmassnahme fuer gesunde Zweige -- nur fuer rote.
+    # 2. 'if:' wird NACH 'needs' ausgewertet, und ein uebersprungener Job
+    #    heisst im Protokoll 'skipped', nicht 'gruen'. Wer das 'if:' unten
+    #    spaeter auf 'always()' erweitert, schaltet die Ersparnis still wieder
+    #    ab -- und wer einen benoetigten Job mit eigenem 'if' abschaltet,
+    #    nimmt diesen hier mit. Beides ist gewollt so, aber nicht offensichtlich.
+    needs: [python, typen, installer, trockenlauf]
     # Acht Installer-Gegenproben brauchen zusammen rund 80 Minuten (gemessen
     # 01.12.2026, einzeln, unter busybox: 491+369+701+447+541+841 s). Sie
     # laufen deshalb NICHT im normalen Testlauf, sondern hier mit eigenem
