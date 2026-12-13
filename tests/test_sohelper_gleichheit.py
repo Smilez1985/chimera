@@ -9,9 +9,21 @@ Randfällen auseinanderlaufen — und `shlex.split` gegen sein Rust-Gegenstück
 ist genau so ein Randfall. Verglichen wird deshalb das **Urteil** (ja/nein)
 und der **Text** der Ablehnung, nicht der Quelltext.
 
-Der Test braucht ein gebautes Binary. Fehlt es, wird er übersprungen und
-sagt das (kein stiller Erfolg): `CHIMERA_SOHELPER_BIN` oder
-`rust/target/release/chimera-sohelper` oder `sohelper/chimera-sohelper-aarch64`.
+Der Test braucht gebaute Binaries. Fehlen sie, wird er übersprungen und
+sagt das (kein stiller Erfolg): `CHIMERA_RUNNER_BIN`/`CHIMERA_SOHELPER_BIN`
+oder `rust/target/release/<name>` oder `sohelper/<name>-aarch64`.
+
+ZWEI ROLLEN, ZWEI BINARIES (seit 13.12.2026): Bis 12.12. lief der Vergleich
+gegen EIN Binary in der Rolle `alle` -- die Rolle ist mit 25f68f0 entfallen
+("die Rolle steckt im Binary, `_ => false`"). Seither gilt:
+  - die Befehls- und Zerlegungs-Gleichheit laeuft gegen `chimera-runner`
+    (Rolle `run`),
+  - die Pfad-Operationen `read`/`write`/`list` gibt es in KEINER Rolle mehr.
+    Sie standen nie in `rolle_erlaubt`, sie lebten von `_ => true`; der
+    Python-Dienst sendet sie auch nicht. Geprueft wird deshalb die GRENZE:
+    beide Binaeries muessen sie abweisen -- und `ssh` im Runner, `run` im
+    Schluessel-Binary ebenso. Ein Test auf eine verschwundene Op sichert
+    nichts; ein Test auf die Grenze haelt auch, wenn spaeter etwas dazukommt.
 """
 from __future__ import annotations
 
@@ -51,11 +63,12 @@ def check(m, got, want):
     ok(m) if got == want else bad(f"{m} — erwartet {want!r}, bekam {got!r}")
 
 
-def binary() -> Path | None:
+def binary(env: str, name: str) -> Path | None:
     for kandidat in (
-        os.environ.get("CHIMERA_SOHELPER_BIN"),
-        ROOT / "rust" / "target" / "release" / "chimera-sohelper",
-        ROOT / "sohelper" / "chimera-sohelper-aarch64",
+        os.environ.get(env),
+        ROOT / "rust" / "target" / "release" / name,
+        ROOT / "rust" / "target" / "debug" / name,
+        ROOT / "sohelper" / f"{name}-aarch64",
     ):
         if kandidat and Path(kandidat).is_file():
             p = Path(kandidat)
@@ -263,89 +276,69 @@ def zerlegen_vergleichen(a: Ausfuehrer):
 
 
 # --- Pfade: read, write, list -------------------------------------------
-def pfade_vergleichen(a: Ausfuehrer):
-    print("\n== Pfade: dieselbe Grenze wie safe_path ==")
-    root = a.arbeit
-    (root / "unter").mkdir(exist_ok=True)
-    (root / "notes.txt").write_text("hallo\n")
+def grenzen_vergleichen(runner: "Ausfuehrer", schluessel: "Ausfuehrer"):
+    """Die Rollengrenze selbst -- nicht das Vorhandensein einzelner Ops.
 
-    faelle = [
-        ("read", "notes.txt", False),
-        ("read", "unter", False),
-        ("read", "../../etc/passwd", False),
-        ("read", "/etc/passwd", False),
-        ("read", ".env", False),
-        ("write", "neu.txt", True),
-        ("write", "../aussen.txt", True),
-        ("write", ".env", True),
-        # Befund F6c: der Waechter schuetzt sich selbst, auf beiden Seiten.
-        ("write", "src/chimera/agent/preflight.py", True),
-        ("write", "src/chimera/agent/loopguard.py", True),
-        ("write", "src/chimera/agent/loop.py", True),
-        ("list", "", False),
-        ("list", "unter", False),
-        ("list", "../..", False),
+    Bis 12.12. liefen hier 55 Faelle gegen `read`/`write`/`list` in der Rolle
+    `alle`. Diese Rolle ist mit 25f68f0 entfallen und die drei Ops mit ihr:
+    kein Python-Aufrufer sendet sie, `rolle_erlaubt()` nennt sie in keiner
+    Rolle. Ein Test auf eine verschwundene Op waere gruen und wertlos --
+    geprueft wird deshalb, dass die GRENZE haelt.
+    """
+    print("\n== Grenzen: was eine Rolle nicht darf, darf sie ueber keinen Weg ==")
+    abgewiesen = [
+        (runner, "run", "read", {"op": "read", "path": "x"}),
+        (runner, "run", "write", {"op": "write", "path": "x", "inhalt": "y"}),
+        (runner, "run", "list", {"op": "list", "path": ""}),
+        (runner, "run", "ssh", {"op": "ssh", "host": "beispiel"}),
+        (schluessel, "ssh", "run", {"op": "run", "command": "echo hallo"}),
+        (schluessel, "ssh", "read", {"op": "read", "path": "x"}),
+        (schluessel, "ssh", "write", {"op": "write", "path": "x", "inhalt": "y"}),
+        (schluessel, "ssh", "list", {"op": "list", "path": ""}),
     ]
-    for op, pfad, schreiben in faelle:
-        try:
-            safe_path(pfad, root, Limits(), for_write=schreiben)
-            py_ok, py_text = True, ""
-        except Rejected as exc:
-            py_ok, py_text = False, str(exc)
-
-        anfrage = {"op": op, "path": pfad}
-        if op == "write":
-            anfrage["inhalt"] = "x"
+    for a, rolle, op, anfrage in abgewiesen:
         antwort = a.frage(anfrage)
-        rs_ok = bool(antwort.get("ok"))
-        rs_text = "" if rs_ok else antwort["fehler"]["text"]
-
-        name = f"{op} {pfad!r}"
-        if py_ok != rs_ok:
-            bad(f"{name}: Python {'ja' if py_ok else 'nein'}, Rust {'ja' if rs_ok else 'nein'}"
-                + (f" (Rust: {rs_text})" if rs_text else ""))
-        elif py_ok:
-            ok(f"{name}: beide lassen durch")
-        elif py_text != rs_text:
-            bad(f"{name}: Text verschieden — Python {py_text!r}, Rust {rs_text!r}")
+        if antwort.get("ok"):
+            bad(f"{rolle}-Binary fuehrt {op!r} AUS -- die Grenze haelt nicht")
+            continue
+        text = antwort.get("fehler", {}).get("text", "")
+        if "Rolle" in text:
+            ok(f"{rolle}-Binary weist {op!r} ab (Rolle)")
         else:
-            ok(f"{name}: beide lehnen ab, gleicher Text")
+            bad(f"{rolle}-Binary weist {op!r} ab, aber nicht mit der Rolle: {text!r}")
 
-    # Symlink-Flucht: beide müssen den aufgelösten Pfad prüfen.
-    (root / "link").symlink_to("/etc/passwd")
-    try:
-        safe_path("link", root, Limits())
-        py_ok, py_text = True, ""
-    except Rejected as exc:
-        py_ok, py_text = False, str(exc)
-    antwort = a.frage({"op": "read", "path": "link"})
-    rs_ok = bool(antwort.get("ok"))
-    if py_ok == rs_ok and (py_ok or py_text == antwort["fehler"]["text"]):
-        ok("Symlink nach /etc/passwd: beide gleich")
+    # Und die Gegenprobe zur Gegenprobe: die erlaubte Op der eigenen Rolle
+    # muss durchgehen, sonst misst die Grenze nur, dass alles kaputt ist.
+    antwort = runner.frage({"op": "run", "command": "echo grenze-ok"})
+    if antwort.get("ok"):
+        ok("run-Binary darf 'run' (die Grenze sperrt nicht pauschal)")
     else:
-        bad(f"Symlink: Python {'ja' if py_ok else py_text!r}, "
-            f"Rust {'ja' if rs_ok else antwort['fehler']['text']!r}")
+        bad(f"run-Binary darf 'run' nicht: {antwort.get('fehler', {}).get('text')!r}")
 
 
 def main() -> int:
-    prog = binary()
-    print("== Gleichheit: safety.py gegen chimera-sohelper ==")
-    if prog is None:
-        print("  übersprungen: kein Binary (erst bauen: cargo build --release -p chimera-sohelper)")
+    print("== Gleichheit: safety.py gegen den Ausfuehrer (zwei Rollen) ==")
+    runner_prog = binary("CHIMERA_RUNNER_BIN", "chimera-runner")
+    schluessel_prog = binary("CHIMERA_SOHELPER_BIN", "chimera-sohelper")
+    if runner_prog is None or schluessel_prog is None:
+        print("  übersprungen: es fehlt mindestens ein Binary")
+        print("  (bauen: cargo build --release --features schlussel,laeufer)")
         return 0
-    print(f"  Binary: {prog}")
+    print(f"  run: {runner_prog}\n  ssh: {schluessel_prog}")
     try:
-        a = Ausfuehrer(prog)
+        runner = Ausfuehrer(runner_prog)
+        schluessel = Ausfuehrer(schluessel_prog)
     except NichtAusfuehrbar as exc:
         print(f"  übersprungen: {exc}")
         print("  (ein fremdarchitektonisches Binary ist kein Gleichheitsbefund)")
         return 0
     try:
-        befehle_vergleichen(a)
-        zerlegen_vergleichen(a)
-        pfade_vergleichen(a)
+        befehle_vergleichen(runner)
+        zerlegen_vergleichen(runner)
+        grenzen_vergleichen(runner, schluessel)
     finally:
-        a.schliessen()
+        runner.schliessen()
+        schluessel.schliessen()
     print(f"\nErgebnis: {PASS} ok, {FAIL} fehlgeschlagen")
     return 0 if FAIL == 0 else 1
 

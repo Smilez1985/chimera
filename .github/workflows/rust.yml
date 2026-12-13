@@ -113,9 +113,19 @@ jobs:
           # aus sohelper/ -- also den letzten Stand aus dem Repo, nicht den
           # dieses Commits. Genau daran ist der Lauf zu b5bad82 gescheitert
           # (dem alten Binary fehlte --tor).
+          # ZWEI getrennte Aufrufe, nicht einer mit beiden Features: die
+          # Rolle steckt im Binary und wird aus CARGO_BIN_NAME abgeleitet,
+          # aber `ssh.rs` haengt am Feature `schlussel`. Ein gemeinsamer
+          # Aufruf mit `--features schlussel,laeufer` baute den Schlues-
+          # sel-Code auch in den Runner (genau das, was die Trennung
+          # verhindern soll) -- und vor dem 13.12. meldeten beide Ziele
+          # wegen `cfg!(feature = "schlussel")` die Rolle "ssh".
           cargo build --locked --target "$ZIEL" --features schlussel \
             --bin chimera-sohelper
+          cargo build --locked --target "$ZIEL" --features laeufer \
+            --bin chimera-runner
           CHIMERA_SOHELPER_BIN="$PWD/target/$ZIEL/debug/chimera-sohelper" \
+          CHIMERA_RUNNER_BIN="$PWD/target/$ZIEL/debug/chimera-runner" \
             python3 ../tests/test_sohelper_gleichheit.py
 
       - name: Lizenzen und Schwachstellen (cargo deny)
@@ -138,7 +148,14 @@ jobs:
         # 25f68f0 rot (error: target `chimera-sohelper` ... requires the
         # features: `schlussel`), und es hat sechs Stunden niemand gesehen,
         # weil nur das Tests-Workflow beobachtet wurde.
-        run: cargo build --release --locked --target "$ZIEL" --features schlussel,laeufer
+        run: |
+          set -eu
+          # Getrennt, aus demselben Grund wie oben: der Schluessel-Code darf
+          # nicht im Runner landen.
+          cargo build --release --locked --target "$ZIEL" --features schlussel \
+            --bin chimera-sohelper --bin chimera-fdpass
+          cargo build --release --locked --target "$ZIEL" --features laeufer \
+            --bin chimera-runner
 
       - name: Binary pruefen und Pruefsumme
         # Statisch heisst: kein Interpreter-Eintrag. Und das Binary muss
@@ -149,7 +166,7 @@ jobs:
           set -eu
           soll="$(tr -d ' \t\r\n' < ../VERSION)"
           mkdir -p ../ausgabe
-          for pa in chimera-gateway:chimera-gateway-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
+          for pa in chimera-gateway:chimera-gateway-aarch64 chimera-sohelper:chimera-sohelper-aarch64 chimera-runner:chimera-runner-aarch64 chimera-fdpass:chimera-fdpass-aarch64; do
             prog="${pa%%:*}"; asset="${pa##*:}"
             b="target/$ZIEL/release/$prog"
             file "$b"
