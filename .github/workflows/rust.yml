@@ -93,6 +93,10 @@ jobs:
           rustc --version; cargo --version
 
       - name: Tests
+        # OHNE --features: die 9 Tests des Runner-Binaries sind noch nicht
+        # CI-fest (am 13.12. auf einem aarch64-Geraet: zwei rot, zwei haengen
+        # ueber 60 s). Sie mit einzuschalten waere eine zweite Aenderung in
+        # derselben Zeile -- erst klaeren, dann schalten.
         run: cargo test --locked --target "$ZIEL"
 
       - name: Gleichheit Python <-> Ausfuehrer
@@ -109,7 +113,8 @@ jobs:
           # aus sohelper/ -- also den letzten Stand aus dem Repo, nicht den
           # dieses Commits. Genau daran ist der Lauf zu b5bad82 gescheitert
           # (dem alten Binary fehlte --tor).
-          cargo build --locked --target "$ZIEL" --bin chimera-sohelper
+          cargo build --locked --target "$ZIEL" --features schlussel \
+            --bin chimera-sohelper
           CHIMERA_SOHELPER_BIN="$PWD/target/$ZIEL/debug/chimera-sohelper" \
             python3 ../tests/test_sohelper_gleichheit.py
 
@@ -125,7 +130,15 @@ jobs:
           /tmp/"$d"/cargo-deny check
 
       - name: Release-Build
-        run: cargo build --release --locked --target "$ZIEL"
+        # --features ist seit 12.12.2026 Pflicht: seit 25f68f0 tragen die
+        # beiden Dienste-Binaries `required-features` (schlussel / laeufer,
+        # Gewaltenteilung). Ohne das Flag ueberspringt cargo sie STILL -- der
+        # Release-Build waere gruen und das Binary fehlte, aufgefallen waere es
+        # erst im Schritt "Binary pruefen". Genau daran war der Lauf zu
+        # 25f68f0 rot (error: target `chimera-sohelper` ... requires the
+        # features: `schlussel`), und es hat sechs Stunden niemand gesehen,
+        # weil nur das Tests-Workflow beobachtet wurde.
+        run: cargo build --release --locked --target "$ZIEL" --features schlussel,laeufer
 
       - name: Binary pruefen und Pruefsumme
         # Statisch heisst: kein Interpreter-Eintrag. Und das Binary muss
