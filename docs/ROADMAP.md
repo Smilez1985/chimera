@@ -137,18 +137,58 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
   einen Schalter „alle Fundstellen" im Werkzeug **und** eine Aussage im
   Prüfer, dass Mehrfachtreffer dann erlaubt sind (sonst meldet er sie weiter).
 
-## Offen aus dem 11.12.2026
+## Offen aus dem 16./17.12.2026 (Nacht auf den 17.12.)
 
-- **CI rot: `gegenprobe_selbstbild.py` — der Grundlauf war rot** (11.12.2026,
-  Lauf 48878726702). Ursache: Mein neuer Testfall für die Messungen verlangte
-  die Zeile „Ausgelieferter Stand:" **immer**. Die Gegenprobe fährt den Test
-  aber in einer Kopie von `src/` — dort findet `wurzel()` keinen Quellbaum, und
-  der Text sagt korrekt „Quellbaum: nicht gefunden — nicht raten".
-  Behoben: Die Zusage lautet jetzt „Stand gemessen **oder** ausdrücklich als
-  nicht messbar benannt" — beides ist ehrlich, und genau das prüft Regel 8a.
-  Belege: Gegenprobe **7/7 rot**, Grundlauf grün; `test_selbstbild` 32 ok.
-  **Lehre:** Ein Test, der eine *Form* verlangt, wo die Zusage eine *Wirkung*
-  meint, bricht in jeder anderen Umgebung — hier in der Kopie der Gegenprobe.
+Aus der Nacht, in der der Web-Chat viermal „Da ging gerade etwas schief"
+meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
+
+- **Ollama liefert seinen Fehler mit HTTP 200 — und Chimera verschluckt ihn.**
+  Gemessen 17.12.2026: Ollama @ 192.0.2.100:11434 (Beispiel-Adresse) antwortet auf den
+  Web-Chat mit `{"error": "XML syntax error on line 3: unexpected end element
+  </parameter>"}` und Status **200** (kein `message`-Objekt). `provider/ollama.py`
+  liest nur `data.message.content` und `data.message.thinking` — der Fehlertext
+  kommt nie an: gemeldet wird „Ollama lieferte eine leere Antwort." (viermal
+  im Dienst-Log: 00:36:01, 00:37:11, 00:37:52, 00:40:49, je ~30 s Aufruf).
+  Zu tun: `if data.get("error"): raise LLMError("Ollama: " + data["error"])`,
+  dazu ein Test mit einer 200-Antwort, die nur `error` trägt. Der XML-Fehler
+  selbst ist Sache des Ollama-Servers (kaputtes Tag in der Modellausgabe des
+  Tool-Call-Parsers; am PC nachzustellen).
+- **Der Verlauf hat keine Obergrenze.** 237 Nachrichten = **30.885
+  Prompt-Token von 32.768** (`/api/ps` des Modells qwen3.8:27b-q8_0,
+  ctx 32768) — 94 % des Fensters. `context_window` steht am Provider
+  (`ollama.py`, 32 000), wird im Loop aber nicht benutzt; eine Kürzung fehlt
+  (`grep` auf `kürzen/trim/context_window` in `loop.py`: nichts). Zu tun:
+  Verlauf begrenzen (nach Token, nicht nach Nachrichten) und den vorhandenen
+  Denk-Block-Weg nutzen; vorher messen, ab welcher Füllung die Antworten
+  leer werden.
+- **Verdichtung nach dem Papier fehlt (LTSC / Wörterbuch-Makros).** Papier
+  „Kontext aus Chathistorie" (14.11.2026, `analyse/2026-11-14-kontext-kompression.md`),
+  im DESIGN bewertet: **Stufe 1 (In-Context-Wörterbuch) übernehmbar** —
+  wiederkehrende Phrasen durch Makros `[1]`, `[2]` ersetzen, Wörterbuch vorn
+  im Prompt; größter Hebel: Systemprompt und Werkzeugliste. Stufe 2
+  (Trägerwörter) verworfen. Gebaut ist davon **nichts** — gebaut ist die
+  mechanische Verdichtung (14.11.2026), die den Prompt nicht verkleinert.
+  Reihenfolge: erst das Wörterbuch, klein, prüfbar, Gewinn als Token-Differenz
+  vor/nach gemessen (die 18–27 % des Papiers sind unbelegt).
+- **Programmname im `ping`**: `rust/crates/sohelper/src/main.rs:611` gibt
+  `"programm": "chimera-sohelper"` — auch der Runner antwortet so (er
+  `include!`t `main.rs`). Kosmetisch, aber irreführend; Name aus
+  `env!("CARGO_BIN_NAME")` wie bei `--version`.
+- **Denktext am Gerät ungeprüft**: der Verlauf enthält **0 Einträge mit
+  `gedacht`** (geprüft 17.12. 01:00). Die Kette ist per Rust-Test
+  (`denktext_geht_mit_einer_antwort_mit`) und JS-Test belegt, aber nie mit
+  einem echten `message.thinking` am Web-Chat gesehen. Prüfpunkt: Antwort im
+  Web-Chat, Streifen „Denken (n Zeichen)".
+- **Chimeras eigene Gegenprobe**: `skill-creator` einmal echt benutzen
+  („erst dann gilt er als gebaut, nicht als Entwurf").
+- **Design-Kur**: `docs/DESIGN.md` hat 8.449 Zeilen, `GESCHICHTE.md` 95; der
+  Umzug (Grund bleibt, Entwurf geht, Verweis) ist erst am Abschnitt „Ambiente"
+  gemacht. Wächter: `test_regelnamen`.
+- **Scrub-Rest (private Heimnetz-Adresse)**: die Zweige und Tags sind bereinigt
+  (filter-repo, 13.12.), aber `refs/pull/1..5/head` auf GitHub tragen die
+  alten Commits weiter — vollständig weg nur über ein neu angelegtes Repo
+  oder GitHub Support. Und eine RFC1918-Adresse (`10.0.0.x`) steht noch in Testdaten und
+  im Binary `gateway/chimera-tor-aarch64`.
 
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 

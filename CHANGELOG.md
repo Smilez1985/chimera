@@ -1169,6 +1169,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Ein CI-Lauf je Zweig — überholte Vollläufe werden abgebrochen** (13.12.2026,
+  Befund und PR von pi500). Bis dahin lief jeder Push den vollen Lauf zu Ende,
+  auch wenn zwei Minuten später der nächste Commit kam: **25 von 75
+  Tests-Läufen** wurden während des Laufs überholt — **586 Job-Minuten** ohne
+  lesbares Ergebnis (nachgezählt über die Läufe- und Jobs-API, 03.–13.12.);
+  `concurrency` fehlte in **allen** Workflows. Jetzt `concurrency: group:
+  tests-${{ github.ref }}, cancel-in-progress: true` in `tests.yml` (`edac481`)
+  und `group: rust-${{ github.ref }}` in `rust.yml` (`2452292`). Abbrüche
+  melden `conclusion: cancelled` — die Klingel der CI unterscheidet das seit
+  1.0.39 von rot.
+- **Der langsame Gegenproben-Job startet erst nach den billigen Jobs**
+  (13.12.2026, pi500): `gegenproben-langsam` hängt jetzt an
+  `needs: [python, typen, installer, trockenlauf]` (`1a9e1b8`). Gemessen an
+  17 Tests-Fehlläufen: **428 Job-Minuten**, davon **330 in genau diesem Job**
+  (er lief im Mittel 19 Minuten weiter, während `installer` nach einer Minute
+  rot war). Grüne Läufe kosten unverändert dasselbe. Hinweis: Standard-Runner
+  in öffentlichen Repos sind kostenlos — gespart werden Runner-Slots und
+  Wanduhr, nicht Guthaben (Korrektur pi500).
 - **Drei Dienste, drei Binaries — die Gewaltenteilung ist jetzt auch im
   Programm** (12.12.2026, smilez: *„Es müssen bei 3 Diensten auch 3 binarys
   sein … wenn Runner und keyvault im sohelper liegen, dann hat ein einzelnes
