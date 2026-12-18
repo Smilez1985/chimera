@@ -1889,6 +1889,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Ollama-Fehler kommen jetzt an: aus „leere Antwort" wird der echte Text**
+  (17.12.2026). Ollama antwortet auf einen kaputten Tool-Call-Parser mit
+  **HTTP 200** und einem Dokument `{"error": "XML syntax error …"}` **ohne**
+  `message`. `provider/ollama.py` las nur `data.message.content` und meldete
+  „Ollama lieferte eine leere Antwort." — viermal an dem Abend im Web-Chat
+  (00:36:01, 00:37:11, 00:37:52, 00:40:49, je ~30 s). Jetzt: `if data.get("error"):
+  raise LLMError("Ollama: " + data["error"])`. Beleg: `tests/test_provider.py`
+  (46 ok, neu: „error wird benannt", „nicht 'leere Antwort'") und
+  `tests/gegenprobe_provider.py` (Verfälschung entfernt die Zeile → rot an der
+  erwarteten Stelle).
 - **Das Rust-Workflow war seit `25f68f0` durchgehend rot — sechs Stunden
   unbemerkt** (13.12.2026, gefunden beim Aufräumen der CI). Zwei Ursachen:
   (1) `rust.yml` rief cargo ohne `--features` auf, obwohl die beiden

@@ -142,17 +142,6 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 Aus der Nacht, in der der Web-Chat viermal „Da ging gerade etwas schief"
 meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
 
-- **Ollama liefert seinen Fehler mit HTTP 200 — und Chimera verschluckt ihn.**
-  Gemessen 17.12.2026: Ollama @ 192.0.2.100:11434 (Beispiel-Adresse) antwortet auf den
-  Web-Chat mit `{"error": "XML syntax error on line 3: unexpected end element
-  </parameter>"}` und Status **200** (kein `message`-Objekt). `provider/ollama.py`
-  liest nur `data.message.content` und `data.message.thinking` — der Fehlertext
-  kommt nie an: gemeldet wird „Ollama lieferte eine leere Antwort." (viermal
-  im Dienst-Log: 00:36:01, 00:37:11, 00:37:52, 00:40:49, je ~30 s Aufruf).
-  Zu tun: `if data.get("error"): raise LLMError("Ollama: " + data["error"])`,
-  dazu ein Test mit einer 200-Antwort, die nur `error` trägt. Der XML-Fehler
-  selbst ist Sache des Ollama-Servers (kaputtes Tag in der Modellausgabe des
-  Tool-Call-Parsers; am PC nachzustellen).
 - **Der Verlauf hat keine Obergrenze.** 237 Nachrichten = **30.885
   Prompt-Token von 32.768** (`/api/ps` des Modells qwen3.8:27b-q8_0,
   ctx 32768) — 94 % des Fensters. `context_window` steht am Provider

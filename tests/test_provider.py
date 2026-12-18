@@ -184,6 +184,19 @@ check("Text kommt weiter durch", _mit_antwort(
     '{"message": {"content": "fertig", "thinking": "hm"}}',
     lambda: _oc.call("hallo", [])), "fertig")
 
+print("== Ollama: Fehler im 200er-Dokument ==")
+# Gemessen 17.12.2026 (vier Fehlschlaege im Web-Chat, 00:34-00:40): Ollama
+# antwortet mit HTTP 200 und einem Dokument {"error": "..."} OHNE "message".
+# Der Anbieter las das als leere Antwort -- der echte Fehler ging verloren.
+_err = _mit_antwort(
+    '{"error": "XML syntax error on line 3: unexpected end element </parameter>"}',
+    lambda: _fehler_von(lambda: _oc.call("hallo", [])))
+ok("error wird benannt") if _err.startswith("Ollama: XML syntax error") \
+    else bad(f"nicht als error gemeldet: {_err!r}")
+ok("nicht 'leere Antwort'") if "leere Antwort" not in _err \
+    else bad(f"alte Meldung: {_err!r}")
+
+
 print("== Claude-Kennung (PR #407) ==")
 from chimera.provider import anthropic as ant  # noqa: E402
 v = ant.claude_cli_version()

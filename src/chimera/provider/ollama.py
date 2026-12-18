@@ -146,6 +146,16 @@ class OllamaConnector(Connector):
             self._probe = (time.monotonic(), False)
             raise Unavailable(f"Ollama nicht erreichbar: {exc}") from exc
 
+        # Ein Fehler kann mit HTTP 200 kommen: Ollama schickt dann ein Dokument
+        # {"error": "..."} OHNE "message" (gemessen 17.12.2026:
+        # {"error": "XML syntax error on line 3: unexpected end element
+        # </parameter>"} -- der Tool-Call-Parser des Servers hatte sich an
+        # einem kaputten Tag verschluckt). Ohne diese Zeile las der Anbieter
+        # den fehlenden message-Block als leere Antwort und meldete
+        # "Ollama lieferte eine leere Antwort." -- der echte Fehler ging
+        # verloren, und die Suche ging beim falschen Ende los.
+        if data.get("error"):
+            raise LLMError("Ollama: %s" % data["error"])
         text = (data.get("message") or {}).get("content", "")
         if not text:
             # Denktext ist keine Antwort (DESIGN, Regel „Aufrufe, nicht Text"):
