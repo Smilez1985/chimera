@@ -186,8 +186,15 @@ check("block wird ueber warn gehoben", Config(warn_at=10, block_at=3).block_at, 
 
 print("== Kontextschwellen ==")
 check("winziges Fenster: kein Verdichten", Policy.for_window(8000).compact_at, 0)
-check("mittleres: nur Auslagern", Policy.for_window(40_000).compact_at, 0)
+check("mittleres verdichtet (Rest 10 K)", Policy.for_window(40_000).compact_at, 30_000)
 ok("mittleres lagert aus") if Policy.for_window(40_000).offload_at == 30_000 else bad("falsch")
+# 17.12.2026: das 32-K-Fenster (Ollama) hatte compact_at = 0, und OFFLOAD ist
+# nicht gebaut -- der Verlauf wuchs bis 30.885 von 32.768 Token, nichts griff.
+check("32-K-Fenster verdichtet bei Rest 10 K", Policy.for_window(32_000).compact_at, 22_000)
+check("32-K-Fenster: ab 22 K wird verdichtet",
+      Policy.for_window(32_000).check(22_000), Action.COMPACT)
+check("32-K-Fenster: knapp darunter noch ok",
+      Policy.for_window(32_000).check(21_000), Action.OK)
 p200 = Policy.for_window(200_000)
 check("großes Fenster verdichtet", p200.compact_at, 180_000)
 check("unter der Schwelle", p200.check(100_000), Action.OK)

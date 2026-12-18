@@ -52,7 +52,15 @@ class Policy:
             # einen nennenswerten Teil des Fensters belegen.
             return cls(window, 0, 0, False)
         if window < 64_000:
-            return cls(window, window - 10_000, 0, True)
+            # 32-64 K: verdichten UND auslagern bei Rest 10 K (17.12.2026).
+            # Vorher stand hier compact_at = 0 ("nur Auslagern", Tabelle
+            # docs/HERKUNFT.md 2.3) -- und Auslagern (Action.OFFLOAD) ist nicht
+            # gebaut: der Loop ließ OFFLOAD fallen. Folge am 17.12.: auf einem
+            # 32-K-Fenster (Ollama) wuchs der Verlauf bis 30.885 von 32.768
+            # Token, nichts griff, und das Modell antwortete leer. Die
+            # Verdichtung ist mechanisch (kein Modell) und machte aus 190
+            # Nachrichten 1.777 Zeichen -- sie kostet hier fast nichts.
+            return cls(window, window - 10_000, window - 10_000, True)
         if window < 128_000:
             return cls(window, window - 20_000, window - 10_000, True)
         return cls(window, window - 40_000, window - 20_000, True)
@@ -85,13 +93,17 @@ def estimate_tokens(messages: list[dict]) -> int:
 
     Absichtlich einfach: Ein echter Zähler bräuchte je Anbieter ein
     eigenes Verfahren, und für eine Schwelle genügt die Größenordnung.
-    Vier Zeichen je Token ist für deutsche und englische Texte brauchbar;
-    dazu ein Zuschlag je Nachricht für den Rollenkopf.
+    Drei Zeichen je Token (bis 17.12.2026: vier) plus ein Zuschlag je
+    Nachricht für den Rollenkopf -- gemessen gegen Ollamas prompt_eval_count.
     """
     total = 0
     for m in messages:
         content = m.get("content") or ""
         if isinstance(content, list):      # Werkzeugergebnisse u. Ä.
             content = " ".join(str(c) for c in content)
-        total += len(str(content)) // 4 + 4
+        # 3 statt 4 Zeichen je Token (17.12.2026): mit 4 schätzte der Zähler
+        # 21.327, wo Ollama 30.885 Prompt-Token meldete (Faktor 1,45) -- die
+        # 95-%-Schwelle wurde nie erreicht und der Verlauf lief in das echte
+        # Fenster. Deutscher Text ist dichter als 4 Zeichen/Token.
+        total += len(str(content)) // 3 + 4
     return total

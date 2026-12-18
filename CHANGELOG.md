@@ -1889,6 +1889,21 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Ein 32-K-Fenster (Ollama) verdichtet jetzt, statt ins Volllaufen zu geraten**
+  (17.12.2026). `Policy.for_window` gab für 32–64 K `compact_at = 0` („nur
+  Auslagern", HERKUNFT 2.3) — und `Action.OFFLOAD` ist nicht gebaut: der Loop
+  ließ es fallen. Auf dem 32.768er-Fenster von qwen3.8:27b wuchs der Verlauf
+  auf **30.885 von 32.768 Prompt-Token** (237 Nachrichten), nichts griff, und
+  das Modell antwortete leer (vier Fehlschläge im Web-Chat, 00:34–00:40).
+  Jetzt: `compact_at = window - 10_000` (bei 32 K: 22 000), wie beim Auslagern.
+  Die Verdichtung ist mechanisch: aus 190 Nachrichten wurden **1.777 Zeichen**.
+  Dazu `estimate_tokens`: **3 statt 4 Zeichen je Token** — mit 4 schätzte sie
+  21.327, wo Ollama 30.885 meldete (Faktor 1,45), die 95-%-Schwelle also nie
+  erreicht. Belege: `tests/test_agent.py` **223 ok** (neu: „32-K-Fenster
+  verdichtet bei Rest 10 K", „ab 22 K wird verdichtet", „knapp darunter noch
+  ok"), `tests/gegenprobe_kontextschwellen.py` (compact_at zurück auf 0 →
+  rot an der erwarteten Stelle). DESIGN-Abschnitt „Gestaffelte
+  Kontextschwellen" nachgezogen; ROADMAP-Bullet entfernt.
 - **Ollama-Fehler kommen jetzt an: aus „leere Antwort" wird der echte Text**
   (17.12.2026). Ollama antwortet auf einen kaputten Tool-Call-Parser mit
   **HTTP 200** und einem Dokument `{"error": "XML syntax error …"}` **ohne**

@@ -142,14 +142,6 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 Aus der Nacht, in der der Web-Chat viermal „Da ging gerade etwas schief"
 meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
 
-- **Der Verlauf hat keine Obergrenze.** 237 Nachrichten = **30.885
-  Prompt-Token von 32.768** (`/api/ps` des Modells qwen3.8:27b-q8_0,
-  ctx 32768) — 94 % des Fensters. `context_window` steht am Provider
-  (`ollama.py`, 32 000), wird im Loop aber nicht benutzt; eine Kürzung fehlt
-  (`grep` auf `kürzen/trim/context_window` in `loop.py`: nichts). Zu tun:
-  Verlauf begrenzen (nach Token, nicht nach Nachrichten) und den vorhandenen
-  Denk-Block-Weg nutzen; vorher messen, ab welcher Füllung die Antworten
-  leer werden.
 - **Verdichtung nach dem Papier fehlt (LTSC / Wörterbuch-Makros).** Papier
   „Kontext aus Chathistorie" (14.11.2026, `analyse/2026-11-14-kontext-kompression.md`),
   im DESIGN bewertet: **Stufe 1 (In-Context-Wörterbuch) übernehmbar** —
