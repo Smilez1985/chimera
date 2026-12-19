@@ -1181,6 +1181,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Auf Ollamas Antwort wird ohne Zeitgrenze gewartet** (19.12.2026, smilez:
+  *„Die Antwort die von ollama kommt, sowie die Zeit die es bis zur Antwort
+  dauert braucht keine Grenze."*). Die 300-s-Grenze (`AUFRUF`) hat eine
+  richtige Antwort abgeschnitten, weil qwen3.8:27b mit **17 Token/s** denkt
+  (gemessen: 1.648 Token in 94 s; Kaltstart 68 s dazu). Der Chat-Aufruf läuft
+  jetzt über `agent_ohne_grenze()` — die Verbindung hat weiter 5 s, das
+  Warten auf die Antwort nicht. `AUFRUF` und der Grenze-Parameter in
+  `fehler_bei_aufruf` sind weg; die Meldung nennt jetzt die Verbindung, nicht
+  eine erfundene Antwortgrenze.
 - **Ein CI-Lauf je Zweig — überholte Vollläufe werden abgebrochen** (13.12.2026,
   Befund und PR von pi500). Bis dahin lief jeder Push den vollen Lauf zu Ende,
   auch wenn zwei Minuten später der nächste Commit kam: **25 von 75

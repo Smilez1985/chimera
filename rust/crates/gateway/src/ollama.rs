@@ -3,8 +3,10 @@
 //!
 //! Die Adresse kommt aus `OLLAMA_API_BASE` (EnvironmentFile der Unit, vom
 //! Installer oder der Netzsuche in die `.env` geschrieben). Sie steht nie im
-//! Repo (Regel 13). Zeitgrenzen nach PROVIDER.md: 5 s Verbindung, 300 s
-//! Aufruf (ein kaltes 31B-Modell braucht über 2 Minuten zum Laden).
+//! Repo (Regel 13). Zeitgrenzen: 5 s Verbindung. **Auf die Antwort wird ohne
+//! Grenze gewartet** (smilez, 19.12.2026: *„Die Antwort die von ollama kommt,
+//! sowie die Zeit die es bis zur Antwort dauert braucht keine Grenze."* --
+//! gemessen: 27b denkt mit 17 Token/s, ein langer Gedanke dauert > 300 s).
 //!
 //! Alles hier ist rein bis auf den HTTP-Aufruf; Tests sprechen mit einem
 //! Server aus dem Testprozess, nicht mit dem Netz.
@@ -24,7 +26,6 @@ const PLATZHALTER: &[&str] = &[
 ];
 
 pub const VERBINDUNG: Duration = Duration::from_secs(5);
-pub const AUFRUF: Duration = Duration::from_secs(300);
 /// Kurze Abfragen (Modellliste) brauchen keine fünf Minuten.
 pub const ABFRAGE: Duration = Duration::from_secs(8);
 
@@ -45,6 +46,16 @@ pub fn adresse() -> Option<String> {
 pub fn host_von(adresse: &str) -> String {
     let ohne = adresse.split("://").nth(1).unwrap_or(adresse);
     ohne.split('/').next().unwrap_or(ohne).to_string()
+}
+
+/// Wie `agent`, aber OHNE Gesamt-Zeitgrenze fuer die Antwort (19.12.2026).
+/// Die Verbindung hat weiter 5 s; das Warten auf ein Denkmodell nicht.
+fn agent_ohne_grenze() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(VERBINDUNG))
+        .http_status_as_error(false)
+        .build()
+        .into()
 }
 
 fn agent(global: Duration) -> ureq::Agent {
@@ -344,13 +355,14 @@ fn nicht_eingerichtet() -> Value {
 /// Denkmodell antwortet nach 300 s womoeglich noch nicht, weil es denkt --
 /// der Server ist da. „antwortet nicht" schickt den Suchenden zum Netz statt
 /// zum Modell, und das ist dieselbe Fehlerklasse wie „leere Antwort".
-pub fn fehler_bei_aufruf(e: &ureq::Error, host: &str, grenze: Duration) -> Value {
+pub fn fehler_bei_aufruf(e: &ureq::Error, host: &str) -> Value {
     if matches!(e, ureq::Error::Timeout(_)) {
         return fehlerantwort(
             "zeitgrenze",
             &format!(
-                "{host} hat nach {} s nicht geantwortet -- ein Denkmodell kann laenger denken, als die Zeitgrenze erlaubt.",
-                grenze.as_secs()
+                "{host} hat nicht geantwortet -- die Verbindung ({} s) kam nicht zustande. \
+                 Auf die Antwort selbst wird ohne Zeitgrenze gewartet.",
+                VERBINDUNG.as_secs()
             ),
         );
     }
@@ -562,9 +574,9 @@ pub fn op_chat(basis: Option<&str>, anfrage: &Value, katalog: &Value, bevorzugt:
         );
     }
     let url = format!("{b}/api/chat");
-    let mut r = match agent(AUFRUF).post(&url).send_json(&koerper) {
+    let mut r = match agent_ohne_grenze().post(&url).send_json(&koerper) {
         Ok(r) => r,
-        Err(e) => return fehler_bei_aufruf(&e, &host_von(b), AUFRUF),
+        Err(e) => return fehler_bei_aufruf(&e, &host_von(b)),
     };
     let status = r.status().as_u16();
     // Strom (DESIGN, Regel „Aufrufe, nicht Text"): Teilstuecke sammeln, damit
@@ -574,19 +586,15 @@ pub fn op_chat(basis: Option<&str>, anfrage: &Value, katalog: &Value, bevorzugt:
         let leser = std::io::BufReader::new(r.body_mut().as_reader());
         // Zeilen sammeln, OHNE den Lesefehler zu verschlucken (19.12.2026):
         // `map_while(Result::ok)` beendete den Strom beim ersten Fehler
-        // stillschweigend -- eine Zeitgrenze (AUFRUF = 300 s) sah dann aus wie
-        // eine leere Antwort ("Ollama lieferte eine leere Antwort."). Gemessen:
-        // 16:58:37 Runde 1 -> 17:03:37 Fehler, genau 300 s.
+        // stillschweigend -- ein Abbruch sah dann aus wie eine leere Antwort
+        // ("Ollama lieferte eine leere Antwort.").
         match zeilen_sammeln(leser) {
             Ok(zeilen) => strom_sammeln(zeilen.into_iter()),
             Err(e) => {
                 if ist_zeitgrenze(&e) {
                     return fehlerantwort(
                         "zeitgrenze",
-                        &format!(
-                            "Ollama hat nach {} s nicht geantwortet (Zeitgrenze im Strom): {e}",
-                            AUFRUF.as_secs()
-                        ),
+                        &format!("Ollama hat die Antwort im Strom abgebrochen (Zeitgrenze): {e}"),
                     );
                 }
                 return fehlerantwort(
@@ -682,17 +690,17 @@ pub(crate) mod tests {
         // Ein Denkmodell antwortet nach 300 s womoeglich noch nicht -- der
         // Server ist da. "antwortet nicht" waere die falsche Auskunft.
         let e = ureq::Error::Timeout(ureq::Timeout::Global);
-        let a = fehler_bei_aufruf(&e, "ollama.example:11434", AUFRUF);
+        let a = fehler_bei_aufruf(&e, "ollama.example:11434");
         assert_eq!(a["fehler"]["code"], "zeitgrenze");
         let t = a["fehler"]["text"].as_str().unwrap();
-        assert!(t.contains("300 s"), "Grenze fehlt im Text: {t}");
+        assert!(t.contains("ohne Zeitgrenze"), "Hinweis auf die offene Wartezeit fehlt: {t}");
         assert!(t.contains("ollama.example:11434"), "Host fehlt im Text: {t}");
     }
 
     #[test]
     fn andere_aufruffehler_bleiben_nicht_erreichbar() {
         let e = ureq::Error::HostNotFound;
-        let a = fehler_bei_aufruf(&e, "w eg", VERBINDUNG);
+        let a = fehler_bei_aufruf(&e, "w eg");
         assert_eq!(a["fehler"]["code"], "nicht_erreichbar");
         assert!(a["fehler"]["text"].as_str().unwrap().contains("antwortet nicht"));
     }
@@ -1184,8 +1192,7 @@ pub(crate) mod tests {
 
     #[test]
     fn lesefehler_im_strom_wird_zeitgrenze_statt_leer() {
-        // Ein Leser, der sofort mit TimedOut scheitert -- so sieht ureqs
-        // Strom aus, wenn AUFRUF (300 s) ablaeuft.
+        // Ein Leser, der sofort mit TimedOut scheitert (Verbindung bricht ab).
         struct Zeitgrenze;
         impl std::io::Read for Zeitgrenze {
             fn read(&mut self, _b: &mut [u8]) -> std::io::Result<usize> {
