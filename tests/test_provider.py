@@ -183,6 +183,15 @@ ok("nur gedacht: nennt die Laenge") if "15 Zeichen" in _txt else bad(f"ohne Laen
 check("Text kommt weiter durch", _mit_antwort(
     '{"message": {"content": "fertig", "thinking": "hm"}}',
     lambda: _oc.call("hallo", [])), "fertig")
+# 19.12.2026: der Denktext ging beim direkten Ollama-Anbieter verloren --
+# setzte `letzte_gedacht` nicht, deshalb 0 `gedacht`-Eintraege am Pi.
+check("Denktext kommt im Anbieter an", _mit_antwort(
+    '{"message": {"content": "fertig", "thinking": "ich ueberlege"}}',
+    lambda: (_oc.call("hallo", []), getattr(_oc, "letzte_gedacht", ""))[1]),
+    "ich ueberlege")
+check("ohne Denktext bleibt es leer", _mit_antwort(
+    '{"message": {"content": "fertig"}}',
+    lambda: (_oc.call("hallo", []), getattr(_oc, "letzte_gedacht", ""))[1]), "")
 
 print("== Ollama: Fehler im 200er-Dokument ==")
 # Gemessen 17.12.2026 (vier Fehlschlaege im Web-Chat, 00:34-00:40): Ollama

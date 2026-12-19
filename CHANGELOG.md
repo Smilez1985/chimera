@@ -1901,6 +1901,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Denktext kommt jetzt auch beim direkten Ollama-Anbieter an**
+  (19.12.2026). `provider/ollama.py` las `message.thinking` nur im
+  Fehlerzweig („nur gedacht"); `letzte_gedacht` setzte bis dahin nur der
+  Gateway-Weg. Folge: in allen Sitzungen am Pi stand **0× `gedacht`** im
+  Verlauf, obwohl das Modell ihn liefert (am Server nachgemessen: 188 Zeichen
+  bei „Sag nur: hallo"). Jetzt `self.letzte_gedacht = message.thinking` in
+  `call()`. Belege: `tests/test_provider.py` **48 ok** (neu: „Denktext kommt
+  im Anbieter an", „ohne Denktext bleibt es leer"),
+  `tests/gegenprobe_provider.py` (zwei Verfälschungen, beide rot an der
+  erwarteten Stelle).
 - **Der Runner antwortet im `ping` mit seinem eigenen Namen** (19.12.2026).
   `rust/crates/sohelper/src/main.rs` lieferte hart `"programm":
   "chimera-sohelper"` — auch `chimera-runner` (baut `main.rs` per `include!`

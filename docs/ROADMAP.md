@@ -151,11 +151,12 @@ meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
   mechanische Verdichtung (14.11.2026), die den Prompt nicht verkleinert.
   Reihenfolge: erst das Wörterbuch, klein, prüfbar, Gewinn als Token-Differenz
   vor/nach gemessen (die 18–27 % des Papiers sind unbelegt).
-- **Denktext am Gerät ungeprüft**: der Verlauf enthält **0 Einträge mit
-  `gedacht`** (geprüft 17.12. 01:00). Die Kette ist per Rust-Test
-  (`denktext_geht_mit_einer_antwort_mit`) und JS-Test belegt, aber nie mit
-  einem echten `message.thinking` am Web-Chat gesehen. Prüfpunkt: Antwort im
-  Web-Chat, Streifen „Denken (n Zeichen)".
+- **Denktext am Gerät bestätigen**: Am 19.12. gefunden, warum im Verlauf nie
+  `gedacht` stand — der direkte Ollama-Anbieter setzte `letzte_gedacht` nicht
+  (nur der Gateway-Weg tat das); behoben, `tests/test_provider.py` 48 ok.
+  Offen ist die SICHT am Gerät: die nächste Antwort im Web-Chat muss den
+  Streifen „Denken (n Zeichen)" zeigen — und dafür muss der Stand auf dem Pi
+  eingespielt sein.
 - **Chimeras eigene Gegenprobe**: `skill-creator` einmal echt benutzen
   („erst dann gilt er als gebaut, nicht als Entwurf").
 - **Design-Kur**: `docs/DESIGN.md` hat 8.449 Zeilen, `GESCHICHTE.md` 95; der

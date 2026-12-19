@@ -156,6 +156,13 @@ class OllamaConnector(Connector):
         # verloren, und die Suche ging beim falschen Ende los.
         if data.get("error"):
             raise LLMError("Ollama: %s" % data["error"])
+        # Denktext mitgeben (19.12.2026): Ollama liefert ihn als
+        # message.thinking. Bis dahin setzte nur der Gateway-Weg
+        # `letzte_gedacht` -- beim direkten Ollama-Anbieter kam der Denktext
+        # nie im Verlauf an (0 Eintraege mit `gedacht` in allen Sitzungen am
+        # Pi, obwohl das Modell ihn liefert; am Server nachgemessen:
+        # message.thinking 188 Zeichen bei "Sag nur: hallo").
+        self.letzte_gedacht = str((data.get("message") or {}).get("thinking") or "")
         text = (data.get("message") or {}).get("content", "")
         if not text:
             # Denktext ist keine Antwort (DESIGN, Regel „Aufrufe, nicht Text"):
