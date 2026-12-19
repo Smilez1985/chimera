@@ -142,6 +142,25 @@ pub fn aufrufe_aus(roh: &Value) -> Vec<Value> {
 /// `index`; Argumente kommen je nach Fassung als Objekt (dann Felder
 /// zusammenfuehren) oder als Text (dann aneinanderhaengen und am Ende
 /// lesen). Gezaehlt wird, solange die Gegenstelle nicht `done` meldet.
+/// Zeilen eines Stroms einsammeln — **mit** dem Lesefehler.
+///
+/// Vorher stand an der Aufrufstelle `leser.lines().map_while(Result::ok)`:
+/// der erste Lesefehler beendete den Strom STILLSCHWEIGEND, und ein
+/// Zeitgrenzen-Abbruch sah aus wie eine leere Antwort (19.12.2026).
+fn zeilen_sammeln<R: std::io::BufRead>(leser: R) -> std::io::Result<Vec<String>> {
+    let mut zeilen = Vec::new();
+    for z in leser.lines() {
+        zeilen.push(z?);
+    }
+    Ok(zeilen)
+}
+
+/// Ist der Lesefehler eine Zeitgrenze (ureq meldet sie als io::Error)?
+fn ist_zeitgrenze(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::TimedOut
+        || e.to_string().to_ascii_lowercase().contains("timed out")
+}
+
 pub fn strom_sammeln(zeilen: impl Iterator<Item = String>) -> Value {
     let mut text = String::new();
     let mut calls: Vec<(i64, String, String, String)> = Vec::new(); // index, id, name, args
@@ -553,7 +572,29 @@ pub fn op_chat(basis: Option<&str>, anfrage: &Value, katalog: &Value, bevorzugt:
     let roh: Value = if koerper["stream"].as_bool() == Some(true) && status == 200 {
         use std::io::BufRead;
         let leser = std::io::BufReader::new(r.body_mut().as_reader());
-        strom_sammeln(leser.lines().map_while(Result::ok))
+        // Zeilen sammeln, OHNE den Lesefehler zu verschlucken (19.12.2026):
+        // `map_while(Result::ok)` beendete den Strom beim ersten Fehler
+        // stillschweigend -- eine Zeitgrenze (AUFRUF = 300 s) sah dann aus wie
+        // eine leere Antwort ("Ollama lieferte eine leere Antwort."). Gemessen:
+        // 16:58:37 Runde 1 -> 17:03:37 Fehler, genau 300 s.
+        match zeilen_sammeln(leser) {
+            Ok(zeilen) => strom_sammeln(zeilen.into_iter()),
+            Err(e) => {
+                if ist_zeitgrenze(&e) {
+                    return fehlerantwort(
+                        "zeitgrenze",
+                        &format!(
+                            "Ollama hat nach {} s nicht geantwortet (Zeitgrenze im Strom): {e}",
+                            AUFRUF.as_secs()
+                        ),
+                    );
+                }
+                return fehlerantwort(
+                    "anbieter_fehler",
+                    &format!("Ollama-Strom abgebrochen: {e}"),
+                );
+            }
+        }
     } else {
         match r.body_mut().read_json() {
             Ok(v) => v,
@@ -1140,4 +1181,21 @@ pub(crate) mod tests {
         assert_ne!(r["fehler"]["code"], "werkzeuge_ungueltig", "{r}");
     }
 
+
+    #[test]
+    fn lesefehler_im_strom_wird_zeitgrenze_statt_leer() {
+        // Ein Leser, der sofort mit TimedOut scheitert -- so sieht ureqs
+        // Strom aus, wenn AUFRUF (300 s) ablaeuft.
+        struct Zeitgrenze;
+        impl std::io::Read for Zeitgrenze {
+            fn read(&mut self, _b: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "timed out"))
+            }
+        }
+        let e = zeilen_sammeln(std::io::BufReader::new(Zeitgrenze)).unwrap_err();
+        assert!(ist_zeitgrenze(&e), "{e:?}");
+        // Und ein normaler Strom liefert seine Zeilen.
+        let ok = zeilen_sammeln(std::io::Cursor::new("a\nb\n".as_bytes())).unwrap();
+        assert_eq!(ok, vec!["a".to_string(), "b".to_string()]);
+    }
 }

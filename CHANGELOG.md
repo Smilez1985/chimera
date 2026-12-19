@@ -1901,6 +1901,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Eine Zeitgrenze im Ollama-Strom heißt jetzt „Zeitgrenze", nicht „leere
+  Antwort"** (19.12.2026). Im Gateway las `strom_sammeln` die Zeilen über
+  `leser.lines().map_while(Result::ok)` — der erste Lesefehler beendete den
+  Strom **stillschweigend**. Ein Abbruch nach `AUFRUF` (300 s) sah dadurch
+  wie eine leere Antwort aus: gemessen 16:58:37 Runde 1 → 17:03:37 „Ollama
+  lieferte eine leere Antwort." (genau 300 s). Jetzt `zeilen_sammeln()` mit
+  Fehler, `ist_zeitgrenze()` erkennt `TimedOut` → Antwort `zeitgrenze` mit
+  „nach 300 s nicht geantwortet (Zeitgrenze im Strom)". Beleg:
+  `cargo test -p chimera-gateway ollama` **48 passed** (neu:
+  `lesefehler_im_strom_wird_zeitgrenze_statt_leer`), Gateway-Binary neu gebaut
+  und abgelegt.
 - **Der Denktext kommt jetzt auch beim direkten Ollama-Anbieter an**
   (19.12.2026). `provider/ollama.py` las `message.thinking` nur im
   Fehlerzweig („nur gedacht"); `letzte_gedacht` setzte bis dahin nur der
