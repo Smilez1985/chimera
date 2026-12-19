@@ -1246,7 +1246,6 @@ Offen bleibt:
 - [ ] **Verhalten am Gerät im Betrieb beobachten:** die Werkzeuge sind
       am 11.11. über den Socket durchgeschaltet (CHANGELOG); offen ist,
       wie sich lange Befehle und Zeitüberschreitungen im Alltag zeigen.
-- [ ] Auslagern bei `Action.OFFLOAD`: erkannt wird es, getan noch nicht
 - [ ] Schleifenzustand auf die RGB-LED (braucht Hardware)
 - [ ] **Regel 10q, Messen:** `VmRSS`/`VmHWM`/`VmSwap` je Arbeitsschritt ins
       Protokoll, mit Gegenprobe über `numpy.ones(...)`

@@ -4998,6 +4998,18 @@ data/gedaechtnis/
   und Entscheidungen werden **nie** beschnitten (`analyse/OPENMINIS-MUSTER.md`
   §2.3, Punkt 7; Papier vom 10.10.). Güte: `tests/test_verdichten.py`
   (46 ok) und `tests/gegenprobe_verdichten.py` (14 Verfälschungen, alle rot).
+- **Auslagern bei `Action.OFFLOAD` (19.12.2026):** Die Kontextschwellen
+  liefern für große Fenster zuerst OFFLOAD (128 K: Rest 20 K), vor COMPACT
+  (Rest 10 K). Bis dahin wurde OFFLOAD **erkannt und nicht getan** — `_run`
+  kannte nur COMPACT und EXHAUSTED. Jetzt wandern die größten
+  Werkzeugmeldungen (`role: tool`, über 400 Zeichen) in
+  `sitzungen/<id>/ausgelagert/` neben `verlauf.jsonl`; im Fenster bleibt ein
+  Verweis `[Ausgelagert: N Zeichen, <pfad> — mit read_file lesen]`, solange
+  der Verbrauch über der Offload-Schwelle liegt. **Gelöscht wird nichts** —
+  das Protokoll behält alles (8d), die Datei liegt daneben und ist relativ
+  zum Heimatordner lesbar. Ohne Ablage (Tests, Türen ohne Sitzungsdatei) wird
+  nichts erfunden: es wird gesagt und 0 zurückgegeben. Belege:
+  `tests/test_agent.py` (8 neue Prüfungen), `tests/gegenprobe_auslagern.py`.
 - **Papier „Kontext aus Chathistorie" (14.11.2026, `analyse/2026-11-14-kontext-kompression.md`), bewertet:**
   Es schlägt zwei Stufen vor. **Übernehmbar ist die erste:** ein
   In-Context-Wörterbuch („LTSC") — wiederkehrende lange Phrasen durch

@@ -735,6 +735,10 @@ class Agent:
                 if action is Action.COMPACT:
                     self._compact()
                     steps.append(Step("compact", "Verlauf verdichtet"))
+                elif action is Action.OFFLOAD:
+                    n_aus = self._offload(policy_for(targets[0][0]).offload_at)
+                    if n_aus:
+                        steps.append(Step("offload", "%d Ergebnisse ausgelagert" % n_aus))
                 elif action is Action.EXHAUSTED:
                     steps.append(Step("error", "Kontext voll"))
                     return Result(
@@ -1091,3 +1095,62 @@ class Agent:
             rest = gesamt[schnitt:]
             self.history = ([{"role": "user", "content": bericht.text}]
                             if bericht.text else []) + rest
+
+    #: Marke einer ausgelagerten Werkzeugmeldung (siehe `_offload`).
+    AUSGELAGERT = "[Ausgelagert: "
+
+    def _offload(self, grenze: int) -> int:
+        """Lange Werkzeugergebnisse in Dateien auslagern (Action.OFFLOAD).
+
+        Bis 19.12.2026 erkannte `_check_context` OFFLOAD und der Loop tat
+        nichts -- COMPACT und EXHAUSTED waren behandelt, OFFLOAD fiel durch.
+        Bei grossen Fenstern greift OFFLOAD VOR der Verdichtung (Rest 20 K bei
+        128 K), dort lief es also immer ins Leere.
+
+        Jetzt wandern die groessten Werkzeugmeldungen in
+        ``sitzungen/<id>/ausgelagert/`` neben ``verlauf.jsonl``; im Fenster
+        bleibt ein Verweis (Pfad und Laenge). Geloescht wird nichts: das
+        Protokoll behaelt ohnehin alles (Regel 8d), und die Datei ist mit
+        ``read_file`` lesbar (Pfad relativ zum Heimatordner).
+
+        Ohne Ablage (Tests, Tueren ohne Sitzungsdatei) wird nichts erfunden:
+        es wird GESAGT und 0 zurueckgegeben.
+        Rueckgabe: Zahl der ausgelagerten Meldungen.
+        """
+        if not isinstance(self.history, Verlauf):
+            log.info("Auslagern: Verlauf ohne Ablage -- nichts ausgelagert")
+            return 0
+        hist = self.history
+        if estimate_tokens(hist) < grenze:
+            return 0
+        kandidaten = sorted(
+            ((len(m.get("content") or ""), i)
+             for i, m in enumerate(hist)
+             if m.get("role") == "tool"
+             and isinstance(m.get("content"), str)
+             and not m["content"].startswith(self.AUSGELAGERT)
+             and len(m["content"]) > 400),
+            reverse=True)
+        if not kandidaten:
+            return 0
+        ziel = hist.ablage.wurzel / "sitzungen" / hist.sitzung / "ausgelagert"
+        ziel.mkdir(parents=True, exist_ok=True)
+        basis = hist.ablage.wurzel.parent          # der Heimatordner (Toolbox.heim)
+        anzahl = 0
+        for laenge, i in kandidaten:
+            if estimate_tokens(hist) < grenze:
+                break
+            m = hist[i]
+            text = m["content"]
+            datei = ziel / ("%04d-%d.txt" % (anzahl + 1, i))
+            datei.write_text(text, encoding="utf-8")
+            try:
+                pfad = str(datei.relative_to(basis))
+            except ValueError:
+                pfad = str(datei)
+            m["content"] = ("%s%d Zeichen, %s -- mit read_file lesen]"
+                            % (self.AUSGELAGERT, laenge, pfad))
+            anzahl += 1
+        if anzahl:
+            log.info("Auslagern: %d Werkzeugmeldungen nach %s", anzahl, ziel)
+        return anzahl

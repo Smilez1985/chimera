@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Auslagern bei `Action.OFFLOAD` — große Werkzeugergebnisse gehen in eine
+  Datei statt still zu bleiben** (19.12.2026). Die Schwellen liefern bei
+  64 K+ zuerst OFFLOAD (128 K: Rest 20 K), vor COMPACT — bis dahin wurde es
+  **erkannt und nicht getan** (`_run` kannte nur COMPACT und EXHAUSTED).
+  Jetzt wandern die größten `role: tool`-Meldungen (>400 Zeichen) nach
+  `sitzungen/<id>/ausgelagert/` neben `verlauf.jsonl`; im Fenster bleibt
+  `[Ausgelagert: N Zeichen, <pfad> — mit read_file lesen]`, bis der
+  Verbrauch unter die Schwelle fällt. Gelöscht wird nichts, das Protokoll
+  behält alles (8d). Ohne Ablage wird nichts erfunden (0, gesagt).
+  Belege: `tests/test_agent.py` **231 ok** (8 neue Prüfungen),
+  `tests/gegenprobe_auslagern.py` (`_offload` gibt 0 → rot an der
+  erwarteten Stelle).
 - **Der Denktext des Modells ist im Web-Chat ausklappbar** (12.12.2026,
   Bestellung smilez: *„optional sehen, was die KI denkt (ein/ausblendbar)"*).
   Ollama liefert ihn in `message.thinking`, DeepSeek als `reasoning_content` —

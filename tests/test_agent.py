@@ -212,6 +212,42 @@ ok("Rückfall ändert die Schwellen") \
 ok("Schätzung plausibel") if 20 < estimate_tokens(
     [{"role": "user", "content": "x" * 400}]) < 200 else bad("Schätzung daneben")
 
+print("== Auslagern (Action.OFFLOAD, 19.12.2026) ==")
+# Bis 19.12. erkannte _check_context OFFLOAD und der Loop tat nichts -- COMPACT
+# und EXHAUSTED waren behandelt, OFFLOAD fiel durch. Jetzt wandern grosse
+# Werkzeugmeldungen in eine Datei neben verlauf.jsonl; im Fenster bleibt ein
+# Verweis (Pfad + Laenge). Geloescht wird nichts.
+from chimera.ablage import Ablage, Verlauf  # noqa: E402
+
+with tempfile.TemporaryDirectory() as td:
+    _ab = Ablage(Path(td) / "sitzungen-ablage")
+    _sid = _ab.aktiv()
+    _gross = "Werkzeugausgabe " * 200          # ~3400 Zeichen
+    _hist = Verlauf(_ab, start=[
+        {"role": "user", "content": "frag"},
+        {"role": "tool", "tool_name": "read_file", "content": _gross},
+        {"role": "assistant", "content": "ok"},
+    ], sid=_sid)
+    _ag = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _ag.history = _hist
+    _vorher = estimate_tokens(_hist)
+    _n = _ag._offload(grenze=100)
+    check("eine Meldung ausgelagert", _n, 1)
+    ok("Verweis steht in der Meldung") \
+        if _hist[1]["content"].startswith("[Ausgelagert: ") else bad("kein Verweis")
+    ok("Verweis nennt Pfad und Laenge") \
+        if "ausgelagert" in _hist[1]["content"] and str(len(_gross)) + " Zeichen" in _hist[1]["content"] \
+        else bad("Laenge/Pfad fehlt: " + _hist[1]["content"][:120])
+    ok("Fenster ist kleiner geworden") if estimate_tokens(_hist) < _vorher \
+        else bad("keine Ersparnis")
+    _dateien = list((Path(td) / "sitzungen-ablage" / "sitzungen" / _sid / "ausgelagert").glob("*.txt"))
+    check("Datei liegt neben verlauf.jsonl", len(_dateien), 1)
+    ok("Datei enthaelt den vollen Text") if _dateien and _dateien[0].read_text() == _gross \
+        else bad("Inhalt nicht vollstaendig")
+    check("zweiter Aufruf lagert nichts doppelt aus", _ag._offload(grenze=100), 0)
+    check("ohne Ablage (Liste) wird nichts getan",
+          Agent(None, Toolbox(Path(td) / "arbeit"))._offload(grenze=1), 0)
+
 print("== Werkzeuge ==")
 # Seit 11.11.2026 führt der Dienst nichts mehr selbst aus: Prüfung und
 # Ausführung liegen beim Ausführer (DESIGN, Regel „Wer prüft, führt aus").
