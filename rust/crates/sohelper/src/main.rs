@@ -418,6 +418,19 @@ fn freigabe_fragen(pfad: &Path, werkzeug: &str, ziel: &str) -> Result<Value, Str
         .map_err(|e| format!("keine Antwort vom Gateway ({e})"))
 }
 
+/// Die Antwort auf `{"op":"ping"}` -- der Name kommt aus dem Ziel, nicht aus
+/// einem Literal (19.12.2026): der Runner antwortete als "chimera-sohelper",
+/// weil er main.rs per `include!` mitbaut. Wie bei `--version` und der Rolle.
+fn ping_antwort(arbeit: &Path, start: Instant, nr: u64) -> Value {
+    antwort_ok(json!({
+        "programm": env!("CARGO_BIN_NAME"),
+        "version": gemein::version(),
+        "arbeit": arbeit.display().to_string(),
+        "laufzeit_s": start.elapsed().as_secs(),
+        "anfragen": nr,
+    }))
+}
+
 fn antwort_ok(teile: Value) -> Value {
     let mut o = json!({ "ok": true });
     if let (Some(z), Some(v)) = (o.as_object_mut(), teile.as_object()) {
@@ -614,13 +627,7 @@ fn bearbeite(
         }
         "_ende" => antwort_ok(json!({"text": ""})),
         "_zu_lang" => antwort_fehler("zu_lang", "Die Anfrage ist laenger als erlaubt."),
-        "ping" => antwort_ok(json!({
-            "programm": "chimera-sohelper",
-            "version": gemein::version(),
-            "arbeit": arbeit.display().to_string(),
-            "laufzeit_s": start.elapsed().as_secs(),
-            "anfragen": nr,
-        })),
+        "ping" => ping_antwort(arbeit, start, nr),
         // Prozess pausieren/fortsetzen -- nur nach Freigabe, nur mit
         // Sicherheitspruefung davor (smilez, 26.11.2026: invasive Eingriffe nur
         // auf Rueckfrage und Freigabe durch HITL).
@@ -1408,5 +1415,15 @@ mod neustart_tests {
     fn der_neustart_code_ist_kein_sauberes_ende() {
         assert_ne!(SOHELPER_NEUSTART_CODE, 0);
         assert_ne!(SOHELPER_NEUSTART_CODE, 2);
+    }
+
+    #[test]
+    fn ping_nennt_das_eigene_programm() {
+        let d = arbeit("ping");
+        let a = ping_antwort(&d, Instant::now(), 1);
+        assert_eq!(a["ok"], true, "{a}");
+        // Der Name folgt dem Ziel: im sohelper-Binary "chimera-sohelper", im
+        // Runner "chimera-runner". Ein Literal hier waere der alte Fehler.
+        assert_eq!(a["programm"], env!("CARGO_BIN_NAME"), "{a}");
     }
 }

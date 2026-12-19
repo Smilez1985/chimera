@@ -1901,6 +1901,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Der Runner antwortet im `ping` mit seinem eigenen Namen** (19.12.2026).
+  `rust/crates/sohelper/src/main.rs` lieferte hart `"programm":
+  "chimera-sohelper"` — auch `chimera-runner` (baut `main.rs` per `include!`
+  mit). Jetzt `env!("CARGO_BIN_NAME")` wie bei `--version` und der Rolle; die
+  Antwort steht in `ping_antwort()` und ist damit testbar. Beleg:
+  `cargo test -p chimera-sohelper` **12 passed** (neu:
+  `ping_nennt_das_eigene_programm`), beide Rollen-Binaries `cargo check` ok.
 - **Ein 32-K-Fenster (Ollama) verdichtet jetzt, statt ins Volllaufen zu geraten**
   (17.12.2026). `Policy.for_window` gab für 32–64 K `compact_at = 0` („nur
   Auslagern", HERKUNFT 2.3) — und `Action.OFFLOAD` ist nicht gebaut: der Loop

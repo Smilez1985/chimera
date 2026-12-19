@@ -151,10 +151,6 @@ meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
   mechanische Verdichtung (14.11.2026), die den Prompt nicht verkleinert.
   Reihenfolge: erst das Wörterbuch, klein, prüfbar, Gewinn als Token-Differenz
   vor/nach gemessen (die 18–27 % des Papiers sind unbelegt).
-- **Programmname im `ping`**: `rust/crates/sohelper/src/main.rs:611` gibt
-  `"programm": "chimera-sohelper"` — auch der Runner antwortet so (er
-  `include!`t `main.rs`). Kosmetisch, aber irreführend; Name aus
-  `env!("CARGO_BIN_NAME")` wie bei `--version`.
 - **Denktext am Gerät ungeprüft**: der Verlauf enthält **0 Einträge mit
   `gedacht`** (geprüft 17.12. 01:00). Die Kette ist per Rust-Test
   (`denktext_geht_mit_einer_antwort_mit`) und JS-Test belegt, aber nie mit
