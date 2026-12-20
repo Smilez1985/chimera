@@ -262,6 +262,7 @@ class Session:
         if self.ablage is None:
             with self._lock:
                 self.agent.history.clear()
+                self.agent.woerterbuch = []
             self.emit("neu", tuer, "Verlauf geleert")
             return ""
         alte = self.ablage.aktiv()
@@ -273,6 +274,7 @@ class Session:
             if titel:
                 self.ablage.titel_setzen(sid, titel)
             self.agent.history.clear()
+            self.agent.woerterbuch = []       # neue Sitzung: kein Wörterbuch
         if alte and alte != sid:
             self.ablage.archivieren(alte)
         self.emit("neu", tuer, "Neuer Chat" + (f": {titel}" if titel else ""))
@@ -291,6 +293,7 @@ class Session:
         with self._lock:
             ok = self.ablage.archivieren(alte)
             self.agent.history.clear()
+            self.agent.woerterbuch = []
         if ok:
             self.emit("neu", tuer, "Chat ins Archiv geschoben")
         return alte if ok else ""
@@ -393,6 +396,7 @@ class Session:
             alt = abl.aktiv()
             neu = abl.wechseln(uebergabe)
             self.agent.history = Verlauf(abl, abl.laden())
+            self.agent.woerterbuch = abl.woerterbuch_lesen()
         self.emit("wechsel", tuer, f"{alt} -> {neu}")
         return neu
 

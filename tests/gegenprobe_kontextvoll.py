@@ -44,6 +44,12 @@ MUTATIONEN = [
         "Systemtext fehlt",
     ),
     (
+        "woerterbuch-nicht-gespeichert",
+        """                abl.woerterbuch_schreiben(tabelle, getattr(self.history, "sid", None))""",
+        """                pass""",
+        "Datei fehlt/leer",
+    ),
+    (
         "schemas-fallen-raus",
         '''        if getattr(self, "_nativ", False):
             try:

@@ -5055,6 +5055,9 @@ data/gedaechtnis/
   (`[1]` ohne Bibliographie) und sind für `o200k`/`bpe` nicht belegt.
   Reihenfolge: erst das Wörterbuch (klein, prüfbar), die Trägerwörter nur
   mit eigener Messung am bedienenden Tokenizer.
+  **Gebaut (20.12.2026):** `agent/woerterbuch.py` (Tabelle bauen, ersetzen,
+  aufloesen, kopf), Befehl `/compact`; die Tabelle liegt neben
+  `verlauf.jsonl` (`woerterbuch.json`) und überlebt so einen Neustart.
 - **Der Wächter ist eingebaut, kein eigener Dienst.** Er misst nach
   jedem Turn das Gewicht: Token des Fensters nach dem Verdichten gegen
   das Fenster des Modells, das gerade bedient (context.py, Regel 5a).

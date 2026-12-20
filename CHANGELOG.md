@@ -33,6 +33,19 @@ Release.
 Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
+### Geändert
+- **Das LTSC-Wörterbuch (Befehl `/compact`) überlebt jetzt einen
+  Neustart** (20.12.2026). Es lag nur im `Agent`-Objekt; nach einem
+  Dienst-Neustart war es weg, bis `/compact` erneut lief. Jetzt schreibt
+  `verdichten_jetzt` die Tabelle atomar nach
+  `sitzungen/<id>/woerterbuch.json` neben `verlauf.jsonl` (Ablage:
+  `woerterbuch_lesen`/`woerterbuch_schreiben`), und beim Start
+  (`app.py`), beim Sitzungswechsel (`Session.wechseln`) wird sie gelesen;
+  eine neue Sitzung beginnt mit leerer Tabelle (`neu`/`archivieren` setzen
+  sie auf `[]`). Eine kaputte Datei gilt als „kein Wörterbuch" — die
+  Kompression ist Beiwerk. Belege: `tests/test_agent.py` 250 ok (neu:
+  Wörterbuch liegt in der Sitzung, überlebt Neustart, danach wieder aktiv),
+  `tests/gegenprobe_kontextvoll.py` **4/4 rot** (Speichern entfernt → rot).
 ### Hinzugefügt
 - **`/verdichten` — die mechanische Verdichtung auf Zuruf** (20.12.2026).
   Bisher lief `Agent._compact` nur an der Kontextschwelle von selbst; jetzt

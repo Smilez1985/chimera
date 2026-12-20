@@ -1119,15 +1119,24 @@ class Agent:
             [{"role": "system", "content": system}] + list(self.history))
         texte = [system] + [woerterbuch.inhalt(m) for m in self.history]
         tabelle = woerterbuch.tabelle_bauen(texte)
+        self.woerterbuch = tabelle
+        # Auf die Platte, neben verlauf.jsonl (20.12.2026): die Tabelle lag
+        # bis dahin nur im Speicher und war nach einem Dienst-Neustart weg.
+        # Eine leere Tabelle wird auch geschrieben — sie sagt „kein
+        # Wörterbuch", und ein altes darf dann nicht wieder auftauchen.
+        abl = getattr(self.history, "ablage", None)
+        if abl is not None:
+            try:
+                abl.woerterbuch_schreiben(tabelle, getattr(self.history, "sid", None))
+            except Exception:                    # noqa: BLE001 — Kompression ist Beiwerk
+                log.warning("Wörterbuch nicht gespeichert", exc_info=True)
         if not tabelle:
-            self.woerterbuch = []
             return {"eintraege": 0, "vorher": vorher, "nachher": vorher}
         neu = woerterbuch.kopf(tabelle)
         system2 = woerterbuch.ersetzen(system, tabelle) + "\n\n" + neu
         hist = woerterbuch.verlauf_ersetzen(list(self.history), tabelle)
         nachher = estimate_tokens(
             [{"role": "system", "content": system2}] + hist)
-        self.woerterbuch = tabelle
         return {"eintraege": len(tabelle), "vorher": vorher, "nachher": nachher}
 
     def _compact(self) -> None:

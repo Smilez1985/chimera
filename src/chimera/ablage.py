@@ -415,6 +415,30 @@ class Ablage:
 
     # --- Schreiben und Lesen ----------------------------------------------
 
+    def woerterbuch_lesen(self, sid: str | None = None) -> list[str]:
+        """Das In-Context-Wörterbuch (LTSC) dieser Sitzung — [] wenn keins.
+
+        Liegt neben ``verlauf.jsonl`` als ``woerterbuch.json`` (Liste von
+        Phrasen in Makro-Reihenfolge, 20.12.2026). Kaputte/fremde Datei gilt
+        als „kein Wörterbuch": die Kompression ist Beiwerk, kein Abbruchgrund.
+        """
+        with self._lock:
+            try:
+                p = self._dir(sid or self.aktiv()) / "woerterbuch.json"
+                roh = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return []
+        if not isinstance(roh, list):
+            return []
+        return [str(x) for x in roh if isinstance(x, str) and x]
+
+    def woerterbuch_schreiben(self, tabelle: list[str],
+                              sid: str | None = None) -> None:
+        """Das LTSC-Wörterbuch dieser Sitzung ablegen (atomar)."""
+        with self._lock:
+            ziel = self._dir(sid or self.aktiv()) / "woerterbuch.json"
+            _atomar(ziel, json.dumps(list(tabelle), ensure_ascii=False))
+
     def anhaengen(self, eintrag: dict, sid: str | None = None) -> None:
         with self._lock:
             sid = sid or self.aktiv()

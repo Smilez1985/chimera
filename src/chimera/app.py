@@ -1013,6 +1013,9 @@ def build(*, probe_network: bool = True, home: Path | None = None,
     agent = Agent(registry, toolbox, skills=skills, memory=memory)
     # Verlauf auf der Platte (Regel 8d): übersteht Neustarts.
     agent.history = Verlauf(ablage, ablage.laden())
+    # Das LTSC-Wörterbuch der Sitzung (Befehl /compact) überlebt den Neustart
+    # (20.12.2026) — lag bis dahin nur im Speicher.
+    agent.woerterbuch = ablage.woerterbuch_lesen()
     session = Session(agent, ablage=ablage)
 
     from .freigabe_erinnerung import Erinnerung

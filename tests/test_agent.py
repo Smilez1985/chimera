@@ -267,6 +267,27 @@ with tempfile.TemporaryDirectory() as td:
         if "[w1]" in _verl[0]["content"] else bad("keine Ersetzung")
     ok("spart geschaetzte Tokens") \
         if _r["nachher"] < _r["vorher"] else bad("keine Ersparnis")
+    # Persistenz (20.12.2026): das Wörterbuch liegt neben verlauf.jsonl und
+    # überlebt einen Neustart — vorher war es mit dem Prozess weg.
+    _abp = Ablage(Path(td) / "sitzungen-ablage")
+    _sidp = _abp.aktiv()
+    _agp = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _agp.history = Verlauf(_abp, start=[
+        {"role": "user", "content": f"{_phrase}Runde {i}"} for i in range(8)],
+        sid=_sidp)
+    _rp = _agp.verdichten_jetzt()
+    ok("Wörterbuch gebaut (Persistenz)") if _rp["eintraege"] > 0 else bad("keine Einträge")
+    ok("Wörterbuch liegt in der Sitzung") \
+        if _agp.woerterbuch and _abp.woerterbuch_lesen(_sidp) == _agp.woerterbuch \
+        else bad("Datei fehlt/leer")
+    _agn = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _agn.history = Verlauf(_abp, _abp.laden())
+    _agn.woerterbuch = _abp.woerterbuch_lesen()
+    ok("Wörterbuch überlebt Neustart") \
+        if _agn.woerterbuch == _agp.woerterbuch else bad("nicht geladen")
+    _sy, _vl = _agn.mit_woerterbuch("SYSTEM", _agn.history)
+    ok("nach Neustart wieder aktiv") if "[w1]" in _sy else bad("nicht aktiv")
+
     _ag2 = Agent(None, Toolbox(Path(td) / "arbeit"))
     _ag2.history = [{"role": "user", "content": "kurz"}]
     check("zu kurz: keine Tabelle", _ag2.verdichten_jetzt()["eintraege"], 0)
