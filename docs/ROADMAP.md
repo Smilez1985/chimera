@@ -168,9 +168,6 @@ In-Context-Wörterbuch (LTSC, verlustfrei, `Agent.verdichten_jetzt`),
 aus — dieselbe wie an der Schwelle, ohne Modell. Offen bleibt aus derselben
 Recherche (Claude Code, Codex CLI, OpenCode, Gemini CLI):
 
-- **`@` Datei-Referenz** (OpenCode/Gemini): `@pfad/datei` mit Fuzzy-Suche,
-  Inhalt wird als Kontext mitgeschickt. Braucht eine Dateiliste vom Gateway
-  und einen zweiten Popup-Schalter im Eingabefeld.
 - **`!` Shell-Durchgriff** (OpenCode): `!befehl` läuft in der Sandbox und
   die Ausgabe wird als Werkzeugergebnis Teil des Gesprächs.
 - **Eigene Befehle als Dateien** (`.claude/commands/`, `~/.codex/prompts/`):

@@ -199,5 +199,14 @@ if (typeof kz === "function") {
   check("kontextZeigen fehlt", false, true);
 }
 
+// --- @-Dateireferenz (20.12.2026) ----------------------------------------
+const aw = klasse.atWort;
+check("atWort: am Anfang", JSON.stringify(aw("@")), JSON.stringify({ start: 0, q: "" }));
+check("atWort: nach Leerzeichen", JSON.stringify(aw("siehe @arbeit/x")), JSON.stringify({ start: 6, q: "arbeit/x" }));
+check("atWort: leeres Wort nach @", JSON.stringify(aw("hi @")), JSON.stringify({ start: 3, q: "" }));
+check("atWort: E-Mail ist keine Referenz", aw("mail@example.com"), null);
+check("atWort: Ende ohne @", aw("kein at"), null);
+check("atWort: nimmt das letzte @", JSON.stringify(aw("@a @b")), JSON.stringify({ start: 3, q: "b" }));
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

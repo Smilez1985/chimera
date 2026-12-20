@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`@`-Dateireferenz in der Prompt-Eingabe** (20.12.2026). Ein `@` am
+  Wortanfang (bis zum Cursor) öffnet die Dateiliste des Dienstes
+  (`GET /api/chat/dateien?q=…` → Op `dateien` → `Session.dateien`: Dateien
+  unter dem Heim des Agenten, relativ, ohne Verstecktes, ohne
+  `sitzungen-ablage`/`logs`). ↑/↓ wählt, Tab/Enter setzt `@pfad` ein; eine
+  Mail-Adresse ist keine Referenz (`atWort`). Beim Senden liest
+  `Session.dateien_lesen` die genannten Dateien (nur innerhalb des Heims;
+  kein `..`, keine absoluten Pfade; gekürzt bei 40 000 Zeichen) und gibt
+  sie als `Dateien=` an `Agent.run` — sie gehen als eigene Systemmeldung
+  `[Datei @pfad]` in den Verlauf, der Text des Nutzers bleibt, wie er
+  getippt wurde. Belege: `tests/test_chat_dateien.py` 18 ok,
+  `tests/gegenprobe_chat_dateien.py` **3/3 rot**, `tests/js/chat_eingabe.mjs`
+  76 ok (`atWort`-Fälle), `tests/gegenprobe_chat_eingabe.py` 5/5 rot.
 - **`/verdichten` — die mechanische Verdichtung auf Zuruf** (20.12.2026).
   Bisher lief `Agent._compact` nur an der Kontextschwelle von selbst; jetzt
   löst der Slash-Befehl sie aus: Op `verdichte` am Sitzungssocket →

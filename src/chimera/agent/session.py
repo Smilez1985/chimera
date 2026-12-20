@@ -26,8 +26,11 @@ sondern angestellt.
 from __future__ import annotations
 
 import logging
+import os
+import re
 import threading
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:                      # nur fuer ty, kein Import zur Laufzeit
@@ -298,6 +301,87 @@ class Session:
             self.emit("neu", tuer, "Chat ins Archiv geschoben")
         return alte if ok else ""
 
+    #: Wie viele Zeichen einer @-Datei höchstens als Kontext mitgehen.
+    DATEI_MAX = 40_000
+    #: Welche Ordner die Dateiliste überspringt (Verlauf, Protokolle, Cache).
+    DATEI_SKIP = ("sitzungen-ablage", "logs", "__pycache__", ".git")
+
+    @staticmethod
+    def at_pfade(text: str) -> list[str]:
+        """Die mit ``@`` genannten Pfade in einer Nachricht (20.12.2026).
+
+        ``@`` am Wortanfang (Anfang oder nach Leerraum), bis zum nächsten
+        Leerraum; ohne führendes ``@``. Mehrfach genannte nur einmal.
+        """
+        out: list[str] = []
+        for m in re.finditer(r"(?:^|\s)@([^\s@]+)", str(text or "")):
+            p = m.group(1).strip()
+            if p and p not in out:
+                out.append(p)
+        return out
+
+    def dateien(self, q: str = "", max: int = 200) -> list[str]:
+        """Datei-Vorschläge für die @-Referenz im Chat (20.12.2026).
+
+        Dateien unter dem Heim des Agenten (``Toolbox.heim``), relativ und
+        sortiert. Ohne Verstecktes, ohne Verlauf/Protokolle (``DATEI_SKIP``),
+        ohne den Papierkorb. ``q`` filtert als Teilstring (ohne Groß/Klein).
+        Höchstens ``max`` Einträge — der Chat filtert weiter.
+        """
+        heim_roh = getattr(getattr(self.agent, "tools", None), "heim", None)
+        if not heim_roh:
+            return []                      # kein Heim (Attrappe, Tür ohne Werkzeuge)
+        heim = Path(heim_roh)
+        muster = (q or "").strip().lower()
+        treffer: list[str] = []
+        for ordner, dirs, dateien in os.walk(heim):
+            dirs[:] = sorted(d for d in dirs
+                             if not d.startswith(".") and d not in self.DATEI_SKIP)
+            for name in sorted(dateien):
+                if name.startswith("."):
+                    continue
+                rel = os.path.relpath(os.path.join(ordner, name), heim)
+                rel = rel.replace(os.sep, "/")
+                if muster and muster not in rel.lower():
+                    continue
+                treffer.append(rel)
+                if len(treffer) >= max:
+                    return treffer
+        return treffer
+
+    def dateien_lesen(self, text: str) -> list[tuple[str, str]]:
+        """Die mit @ genannten Dateien lesen — (relativer Pfad, Inhalt).
+
+        Nur innerhalb des Heims (kein ``..``, keine absoluten Pfade nach
+        außen); Textdateien als UTF-8, bei ``DATEI_MAX`` Zeichen gekürzt mit
+        Hinweis. Was fehlt oder nicht lesbar ist, wird ausgelassen — der
+        Agent sieht dann nur den @-Namen im Text und kann selbst nachsehen.
+        """
+        heim_roh = getattr(getattr(self.agent, "tools", None), "heim", None)
+        if not heim_roh:
+            return []
+        heim = Path(heim_roh).resolve()
+        out: list[tuple[str, str]] = []
+        for p in self.at_pfade(text):
+            if os.path.isabs(p):
+                continue
+            ziel = (heim / p).resolve()
+            try:
+                ziel.relative_to(heim)
+            except ValueError:
+                continue
+            if not ziel.is_file():
+                continue
+            try:
+                inhalt = ziel.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if len(inhalt) > self.DATEI_MAX:
+                inhalt = (inhalt[: self.DATEI_MAX]
+                          + f"\n… (gekürzt: {len(inhalt)} Zeichen insgesamt)")
+            out.append((p, inhalt))
+        return out
+
     def kontext(self) -> dict:
         """Wie voll ist das Kontextfenster? — die Anzeige im Chat (20.12.2026).
 
@@ -465,6 +549,9 @@ class Session:
                 # in den Text (smilez, 16.11.2026). `text` bleibt das, was
                 # der Nutzer geschrieben hat -- die Ablage und die Oberflaeche
                 # zeigen keine Mischung mehr.
+                dateien = self.dateien_lesen(text)
+                if dateien:
+                    kwargs["dateien"] = dateien
                 result = self.agent.run(text, kanal=channel.hint(), **kwargs)
                 turn = Turn(
                     channel=channel.name,

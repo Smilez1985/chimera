@@ -2125,6 +2125,15 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
             }
         }
+        // Datei-Vorschläge für die @-Referenz im Chat (20.12.2026): der
+        // Dienst listet unter seinem Heim, das Gateway reicht nur durch.
+        ("GET", "dateien") => {
+            let q = query_wert(a.query, "q").unwrap_or_default();
+            match sitzung::anfragen(&z.sitzung_socket, &json!({"op": "dateien", "q": q})) {
+                Ok(r) => json_antwort(200, r),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         // Verlauf mechanisch verdichten (Befehl /verdichten, Agent._compact
         // auf Zuruf — mechanisch, mit Verweis auf verlauf.jsonl).
         ("POST", "verdichte") => {

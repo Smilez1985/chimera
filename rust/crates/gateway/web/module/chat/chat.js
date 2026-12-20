@@ -178,6 +178,16 @@ function befehlDeuten(b) {
   return null;
 }
 
+/// Findet ein @-Wort direkt vor dem Cursor: `{ start, q }` oder null.
+/// `@` zählt nur am Anfang oder nach Leerraum (eine Mail-Adresse ist keine
+/// Dateireferenz). 20.12.2026.
+function atWort(vor) {
+  const t = String(vor || "");
+  const m = /(?:^|\s)@([^\s@]*)$/.exec(t);
+  if (!m) return null;
+  return { start: t.length - m[1].length - 1, q: m[1] };
+}
+
 function befehlsHilfe() {
   return CHAT_BEFEHLE.map((b) => "/" + b.name + (b.hilfe ? "  " + b.hilfe : "")).join("\n");
 }
@@ -287,6 +297,8 @@ class ChimeraChat extends HTMLElement {
     this.befehleFeld = this.shadowRoot.getElementById("befehle");
     this.befehlListe = [];
     this.befehlIx = 0;
+    this.dateiListe = [];
+    this.dateiStart = -1;
     this.wahl = this.shadowRoot.getElementById("wahl");
     this.aWahl = this.shadowRoot.getElementById("a-wahl");
     this.mWahl = this.shadowRoot.getElementById("m-wahl");
@@ -315,24 +327,28 @@ class ChimeraChat extends HTMLElement {
     this.historieEntwurf = "";
     this.shadowRoot.getElementById("eingabe").addEventListener("keydown", (e) => {
       const feld = e.target;
-      if (this.befehlListe && this.befehlListe.length) {
+      const istBefehl = this.befehlListe && this.befehlListe.length > 0;
+      const menue = istBefehl ? this.befehlListe : (this.dateiListe || []);
+      if (menue.length) {
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
-          const n = this.befehlListe.length;
+          const n = menue.length;
           this.befehlIx = (this.befehlIx + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
           this.befehleMalen();
           return;
         }
         if (e.key === "Escape") {
           e.preventDefault();
-          this.befehlListe = [];
+          if (istBefehl) this.befehlListe = [];
+          this.dateiListe = [];
           this.befehleMalen();
           return;
         }
         if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-          const b = this.befehlListe[this.befehlIx] || this.befehlListe[0];
+          const b = menue[this.befehlIx] || menue[0];
           if (b) {
             e.preventDefault();
+            if (!istBefehl) { this.dateiEinsetzen(b); return; }
             feld.value = "/" + b.name + (b.arg ? " " : "");
             feld.selectionStart = feld.selectionEnd = feld.value.length;
             this.eingabeNachziehen();
@@ -522,6 +538,52 @@ class ChimeraChat extends HTMLElement {
     const text = this.eingabe ? this.eingabe.value : "";
     this.befehlListe = befehleFiltern(text);
     if (this.befehlIx >= this.befehlListe.length) this.befehlIx = 0;
+    if (!this.befehlListe.length) { this.dateienAktualisieren(); return; }
+    this.dateiListe = [];
+    this.befehleMalen();
+  }
+
+  /// @-Dateireferenz (20.12.2026): ein @ am Wortanfang (bis zum Cursor)
+  /// öffnet die Dateiliste des Dienstes (`/api/chat/dateien?q=`). Der Inhalt
+  /// der genannten Datei geht beim Senden als Systemmeldung mit (`Session.
+  /// dateien_lesen` im Dienst) — der Chat schickt nur den @-Namen.
+  async dateienAktualisieren() {
+    const feld = this.eingabe;
+    this.dateiListe = [];
+    this.dateiStart = -1;
+    if (!feld) { this.befehleMalen(); return; }
+    const vor = feld.value.slice(0, feld.selectionStart || 0);
+    const m = atWort(vor);
+    if (!m) { this.befehleMalen(); return; }
+    let r = null;
+    try {
+      r = await window.chimera.api("/api/chat/dateien?q=" + encodeURIComponent(m.q));
+    } catch (_) { r = null; }
+    if (!r || !r.ok) { this.befehleMalen(); return; }
+    const jetzt = feld.value.slice(0, feld.selectionStart || 0);
+    if (!jetzt.endsWith("@" + m.q)) return;      // inzwischen weitergetippt
+    this.dateiStart = m.start;
+    this.dateiListe = r.dateien || [];
+    this.befehlIx = 0;
+    this.befehleMalen();
+  }
+
+  /// Den gewählten Dateipfad an der @-Stelle einsetzen.
+  dateiEinsetzen(pfad) {
+    const feld = this.eingabe;
+    if (!feld) return;
+    const bis = feld.selectionStart || 0;
+    const anfang = this.dateiStart >= 0 ? this.dateiStart : bis;
+    const vor = feld.value.slice(0, anfang);
+    const nach = feld.value.slice(bis);
+    const einsatz = "@" + pfad + " ";
+    feld.value = vor + einsatz + nach;
+    const pos = (vor + einsatz).length;
+    feld.selectionStart = feld.selectionEnd = pos;
+    feld.focus();
+    this.eingabeNachziehen();
+    this.dateiListe = [];
+    this.dateiStart = -1;
     this.befehleMalen();
   }
 
@@ -529,14 +591,16 @@ class ChimeraChat extends HTMLElement {
     const feld = this.befehleFeld;
     if (!feld) return;
     feld.replaceChildren();
-    if (!this.befehlListe.length) { feld.hidden = true; return; }
+    const istBefehl = this.befehlListe && this.befehlListe.length > 0;
+    const liste = istBefehl ? this.befehlListe : (this.dateiListe || []);
+    if (!liste.length) { feld.hidden = true; return; }
     feld.hidden = false;
-    this.befehlListe.forEach((b, i) => {
+    liste.forEach((b, i) => {
       const knopf = document.createElement("button");
       knopf.type = "button";
       knopf.className = i === this.befehlIx ? "aktiv" : "";
-      knopf.textContent = "/" + b.name;
-      if (b.hilfe) {
+      knopf.textContent = istBefehl ? "/" + b.name : "@" + b;
+      if (istBefehl && b.hilfe) {
         const klein = document.createElement("small");
         klein.textContent = b.hilfe;
         knopf.appendChild(klein);
@@ -544,6 +608,7 @@ class ChimeraChat extends HTMLElement {
       // mousedown statt click: der Klick soll das Feld nicht verlassen.
       knopf.addEventListener("mousedown", (ev) => {
         ev.preventDefault();
+        if (!istBefehl) { this.dateiEinsetzen(b); return; }
         this.eingabe.value = "/" + b.name + (b.arg ? " " : "");
         this.eingabe.selectionStart = this.eingabe.selectionEnd = this.eingabe.value.length;
         this.eingabe.focus();
@@ -1096,6 +1161,7 @@ ChimeraChat.befehlLesen = befehlLesen;
 ChimeraChat.befehleFiltern = befehleFiltern;
 ChimeraChat.befehlDeuten = befehlDeuten;
 ChimeraChat.CHAT_BEFEHLE = CHAT_BEFEHLE;
+ChimeraChat.atWort = atWort;
 ChimeraChat.griffHoehe = griffHoehe;
 ChimeraChat.EINGABE_MIN = EINGABE_MIN;
 

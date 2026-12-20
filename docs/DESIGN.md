@@ -5058,6 +5058,11 @@ data/gedaechtnis/
   **Gebaut (20.12.2026):** `agent/woerterbuch.py` (Tabelle bauen, ersetzen,
   aufloesen, kopf), Befehl `/compact`; die Tabelle liegt neben
   `verlauf.jsonl` (`woerterbuch.json`) und überlebt so einen Neustart.
+- **`@`-Dateireferenz (20.12.2026):** `@pfad` im Chat nennt eine Datei unter
+  dem Heim; `Session.dateien_lesen` liest sie (nur innerhalb des Heims,
+  gekürzt bei 40 000 Zeichen) und der Agent hängt sie als Systemmeldung
+  `[Datei @pfad]` an — der Verlauf zeigt, was der Nutzer getippt hat, nicht
+  den Dateiinhalt im Text. Vorschläge kommen von `Session.dateien`.
 - **Der Wächter ist eingebaut, kein eigener Dienst.** Er misst nach
   jedem Turn das Gewicht: Token des Fensters nach dem Verdichten gegen
   das Fenster des Modells, das gerade bedient (context.py, Regel 5a).

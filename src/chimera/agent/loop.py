@@ -691,7 +691,8 @@ class Agent:
     # --- der Lauf ---------------------------------------------------------
 
     def run(self, prompt: str, *, anbieter: str = "", modell: str = "",
-            denken: str = "", kanal: str = "") -> Result:
+            denken: str = "", kanal: str = "",
+            dateien: list[tuple[str, str]] | None = None) -> Result:
         """Ein Auftrag. Jede Antwort endet mit ``wartet`` (DESIGN: Regel „Sprechgesicht“) -- auch
         bei einem Fehler, sonst bleibt das Gesicht auf dem letzten Ausdruck
         stehen.
@@ -721,7 +722,8 @@ class Agent:
             self._state("wartet")
 
     def _run(self, prompt: str, *, anbieter: str = "", modell: str = "",
-             denken: str = "", kanal: str = "") -> Result:
+             denken: str = "", kanal: str = "",
+             dateien: list[tuple[str, str]] | None = None) -> Result:
         self.guard.reset()
         steps: list[Step] = []
         system = self._system()
@@ -733,6 +735,14 @@ class Agent:
         if kanal:
             self.history.append({"role": "system", "content": kanal,
                                  "_quelle": "kanal"})
+        # Mit @ genannte Dateien (20.12.2026): ihr Inhalt geht als eigene
+        # Systemmeldung mit, nicht in den Text des Nutzers -- der Verlauf
+        # zeigt, was der Nutzer geschrieben hat. Die `_quelle` blendet sie
+        # in der Oberfläche wie den Kanalhinweis behandeln (Systemtext).
+        for pfad, inhalt in (dateien or ()):
+            self.history.append({"role": "system",
+                                 "content": f"[Datei @{pfad}]\n{inhalt}",
+                                 "_quelle": "datei"})
         gesicht = self._gesicht_hinweis()
         if gesicht:
             self.history.append({"role": "system", "content": gesicht,
