@@ -142,15 +142,6 @@ Aus dem Tag, an dem der Anker-Prüfer entstand (`tools/gegenproben_pruefen.py`,
 Aus der Nacht, in der der Web-Chat viermal „Da ging gerade etwas schief"
 meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
 
-- **Verdichtung nach dem Papier fehlt (LTSC / Wörterbuch-Makros).** Papier
-  „Kontext aus Chathistorie" (14.11.2026, `analyse/2026-11-14-kontext-kompression.md`),
-  im DESIGN bewertet: **Stufe 1 (In-Context-Wörterbuch) übernehmbar** —
-  wiederkehrende Phrasen durch Makros `[1]`, `[2]` ersetzen, Wörterbuch vorn
-  im Prompt; größter Hebel: Systemprompt und Werkzeugliste. Stufe 2
-  (Trägerwörter) verworfen. Gebaut ist davon **nichts** — gebaut ist die
-  mechanische Verdichtung (14.11.2026), die den Prompt nicht verkleinert.
-  Reihenfolge: erst das Wörterbuch, klein, prüfbar, Gewinn als Token-Differenz
-  vor/nach gemessen (die 18–27 % des Papiers sind unbelegt).
 - **Denktext am Gerät bestätigen**: Am 19.12. gefunden, warum im Verlauf nie
   `gedacht` stand — der direkte Ollama-Anbieter setzte `letzte_gedacht` nicht
   (nur der Gateway-Weg tat das); behoben, `tests/test_provider.py` 48 ok.
@@ -170,12 +161,11 @@ meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
 
 ## Offen aus dem 20.12.2026 (Prompt-Eingabe)
 
-Die Slash-Befehle (`/hilfe`, `/neu`, `/archiv`, `/suche`, `/compact`) sind
-gebaut (siehe CHANGELOG). `/compact` baut das In-Context-Wörterbuch (LTSC,
-verlustfrei) — die **mechanische** Verdichtung (`_compact`) bleibt wie sie
-ist und läuft an der Schwelle selbst; ein ausdrücklicher Befehl dafür fehlt
-weiter (wäre ein zusätzlicher Eintrag in `CHAT_BEFEHLE` und eine
-Sitzungs-Operation, die `_compact` aufruft). Offen bleibt aus derselben
+Die Slash-Befehle (`/hilfe`, `/neu`, `/archiv`, `/suche`, `/compact`,
+`/verdichten`) sind gebaut (siehe CHANGELOG): `/compact` baut das
+In-Context-Wörterbuch (LTSC, verlustfrei, `Agent.verdichten_jetzt`),
+`/verdichten` löst die mechanische Verdichtung (`Agent._compact`) auf Zuruf
+aus — dieselbe wie an der Schwelle, ohne Modell. Offen bleibt aus derselben
 Recherche (Claude Code, Codex CLI, OpenCode, Gemini CLI):
 
 - **`@` Datei-Referenz** (OpenCode/Gemini): `@pfad/datei` mit Fuzzy-Suche,

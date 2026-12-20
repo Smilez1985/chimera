@@ -29,7 +29,6 @@ import json
 import os
 import time
 import logging
-import os
 import queue
 import socket
 import threading
@@ -371,6 +370,13 @@ class SitzungsServer:
                             antwort({"ok": True, **self.session.kontext()})
                         except Exception as exc:          # noqa: BLE001
                             antwort({"ok": False, "fehler": str(exc)})
+                    elif op == "verdichte":
+                        try:
+                            r = self.session.verdichten_verlauf()
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                            continue
+                        antwort({"ok": True, **r})
                     elif op == "verdichten":
                         try:
                             r = self.session.verdichten()

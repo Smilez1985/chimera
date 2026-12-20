@@ -172,6 +172,8 @@ check("Deutung /hilfe", bd({ name: "hilfe" }).art, "hilfe");
 check("Deutung /neu", bd({ name: "neu" }).art, "neu");
 check("Deutung /archiv", bd({ name: "archiv" }).art, "archiv");
 check("Deutung /compact", bd(bl("/compact")).art, "compact");
+check("Deutung /verdichten", bd(bl("/verdichten")).art, "verdichten");
+check("Filter: '/v' zeigt verdichten", bf("/v").map((b) => b.name).join(","), "verdichten");
 check("Filter: '/c' zeigt compact", bf("/c").map((b) => b.name).join(","), "compact");
 check("Deutung /suche ohne Begriff: fehlt", bd(bl("/suche")).art, "fehlt");
 const sz = bd(bl("/suche wetter"));

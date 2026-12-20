@@ -332,6 +332,21 @@ class Session:
                 "ausgelagert_bei": ausgelagert_bei,
                 "eintraege": len(ag.history)}
 
+    def verdichten_verlauf(self) -> dict:
+        """Den Verlauf **mechanisch** verdichten (Befehl /verdichten).
+
+        Das ist ``Agent._compact`` auf Zuruf: alte Runden werden durch den
+        Bericht mit Verweis auf ``verlauf.jsonl`` ersetzt, die offenen Punkte,
+        Entscheidungen und die letzten Runden bleiben wörtlich (Regel 8d;
+        DESIGN „Verdichten im Lauf"). Kein Modell. Rückgabe: die Zahl der
+        Nachrichten vorher/nachher.
+        """
+        with self._lock:
+            vorher = len(self.agent.history)
+            self.agent._compact()
+            nachher = len(self.agent.history)
+        return {"vorher": vorher, "nachher": nachher}
+
     def verdichten(self) -> dict:
         """Verlauf verdichten (Befehl /compact) — In-Context-Wörterbuch (LTSC).
 

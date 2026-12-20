@@ -34,6 +34,15 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`/verdichten` — die mechanische Verdichtung auf Zuruf** (20.12.2026).
+  Bisher lief `Agent._compact` nur an der Kontextschwelle von selbst; jetzt
+  löst der Slash-Befehl sie aus: Op `verdichte` am Sitzungssocket →
+  `Session.verdichten_verlauf()` (mit Schloss) → `_compact()`, Antwort
+  „Verlauf verdichtet: N → M Nachrichten (Bericht mit Verweis, ohne Modell)".
+  Zu kurz heißt zu kurz: sind es ≤ 6 Nachrichten, meldet der Chat
+  „Nichts zu verdichten". Belege: `tests/test_agent.py` 246 ok (neu:
+  `verdichten_verlauf` kürzt 14 → …, Marke im Bericht), `tests/js/
+  chat_eingabe.mjs` 70 ok (`/verdichten` erkannt und gefiltert).
 - **Kontextfüllstand im Chat sichtbar, Zwangs-Verdichten bei vollem
   Fenster** (20.12.2026, smilez: *„es fehlt noch ein Indikator dafür … bei
   100 % soll das Verdichten auch automatisch vom Harness erzwungen werden"*).

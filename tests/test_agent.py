@@ -323,6 +323,25 @@ with tempfile.TemporaryDirectory() as td:
         if any(st.kind == "error" and "Kontext voll" == st.detail for st in _res.steps) \
         else bad("kein error-Schritt")
 
+# Session.verdichten_verlauf — der Befehl /verdichten (Befehl auf Zuruf:
+# dieselbe mechanische Verdichtung wie an der Schwelle, kein Modell).
+from chimera.agent.session import Session  # noqa: E402
+with tempfile.TemporaryDirectory() as td:
+    _ab = Ablage(Path(td) / "sitzungen-ablage")
+    _sid = _ab.aktiv()
+    _h = Verlauf(_ab, start=[
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"Nachricht {i}"}
+        for i in range(14)], sid=_sid)
+    _sa = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _sa.history = _h
+    _r = Session(_sa).verdichten_verlauf()
+    check("verdichten_verlauf: vorher 14", _r["vorher"], 14)
+    ok("verdichten_verlauf: kürzer") if _r["nachher"] < _r["vorher"] \
+        else bad("nachher %r" % _r["nachher"])
+    ok("verdichten_verlauf: Bericht trägt die Marke") \
+        if str(_sa.history[0].get("content", "")).startswith("[Bisheriges Gespräch") \
+        else bad("keine Marke in history[0]")
+
 print("== Werkzeuge ==")
 # Seit 11.11.2026 führt der Dienst nichts mehr selbst aus: Prüfung und
 # Ausführung liegen beim Ausführer (DESIGN, Regel „Wer prüft, führt aus").

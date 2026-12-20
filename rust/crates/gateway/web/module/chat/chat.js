@@ -139,6 +139,7 @@ const CHAT_BEFEHLE = [
   { name: "neu", arg: false, hilfe: "Neuen Chat anfangen" },
   { name: "archiv", arg: false, hilfe: "Diesen Chat ins Archiv schieben" },
   { name: "compact", arg: false, hilfe: "Verlauf mit Wörterbuch komprimieren (verlustfrei)" },
+  { name: "verdichten", arg: false, hilfe: "Verlauf verdichten (Bericht mit Verweis, ohne Modell)" },
   { name: "suche", arg: true, hilfe: "<begriff> -- Websuche, Antwort mit Quellen" },
 ];
 
@@ -168,6 +169,7 @@ function befehlDeuten(b) {
   if (b.name === "neu") return { art: "neu" };
   if (b.name === "archiv") return { art: "archiv" };
   if (b.name === "compact") return { art: "compact" };
+  if (b.name === "verdichten") return { art: "verdichten" };
   if (b.name === "suche") {
     if (!b.arg) return { art: "fehlt", text: "/suche braucht einen Begriff (z. B. /suche wetter morgen)" };
     return { art: "suche", text: "Suche im Web nach: " + b.arg
@@ -671,6 +673,14 @@ class ChimeraChat extends HTMLElement {
         await this.verdichten();
         return;
       }
+      if (befehl.art === "verdichten") {
+        feld.value = "";
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        await this.verlaufVerdichten();
+        return;
+      }
       if (befehl.art === "fehlt") {
         this.blase("sys", befehl.text);
         return;
@@ -958,6 +968,19 @@ class ChimeraChat extends HTMLElement {
     const r = await window.chimera.api("/api/chat/archivieren", { method: "POST", body: "{}" });
     if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "nicht archiviert"); return; }
     await this.sitzungenLaden();
+  }
+
+  /// Verlauf mechanisch verdichten (Befehl /verdichten): alte Runden werden
+  /// durch den Bericht mit Verweis auf verlauf.jsonl ersetzt — ohne Modell.
+  async verlaufVerdichten() {
+    const r = await window.chimera.api("/api/chat/verdichte", { method: "POST", body: "{}" });
+    if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "Verdichten fehlgeschlagen"); return; }
+    if (r.vorher === r.nachher) {
+      this.blase("sys", "Nichts zu verdichten — der Verlauf ist kurz (letzte Runden bleiben immer wörtlich).");
+    } else {
+      this.blase("sys", `Verlauf verdichtet: ${r.vorher} → ${r.nachher} Nachrichten (Bericht mit Verweis, ohne Modell)`);
+    }
+    this.kontextLaden();
   }
 
   /// Verlauf verdichten (LTSC-Wörterbuch, verlustfrei). Der Originaltext

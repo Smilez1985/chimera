@@ -2125,6 +2125,14 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
             }
         }
+        // Verlauf mechanisch verdichten (Befehl /verdichten, Agent._compact
+        // auf Zuruf — mechanisch, mit Verweis auf verlauf.jsonl).
+        ("POST", "verdichte") => {
+            match sitzung::anfragen(&z.sitzung_socket, &json!({"op": "verdichte"})) {
+                Ok(r) => json_antwort(200, r),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         // Kontextfüllstand für die Anzeige im Chat (Schätzung; die Rechnung
         // steht im Dienst, Session.kontext).
         ("GET", "kontext") => {
