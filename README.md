@@ -67,7 +67,7 @@ The state it shows is real state:
 | CPU hot | drooping eyelids, sweat — an overlay over every expression; at critical temperatures it becomes its own mood | yes as an overlay (`render/avatar.py`, `/sys/class/thermal`); own mood still open |
 | RAM nearly full | hanging lids, sweat, orange; status bar shows RAM and RAM-disk separately | yes as a warning (`app.speicher_takt`); the reacting watchdog is still open |
 | listening | attentive face, blue LED | state and face exist, but nothing can listen yet |
-| context nearly full | tired eyes | no — compaction exists (`agent/context.py`), the face does not show it |
+| context nearly full | tired eyes | partly — the web chat shows a context bar (`GET /api/chat/kontext`, estimated tokens / window; yellow at 75 %, red at 95 %), and compaction runs at the threshold (`agent/context.py`); the face does not show it |
 
 An agent that looks nervous when it gets stuck is the most honest status
 display you can build.
