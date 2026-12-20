@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Slash-Befehle in der Prompt-Eingabe: `/hilfe`, `/neu`, `/archiv`,
+  `/suche <begriff>`** (20.12.2026, smilez: *„fehlt ein / Befehlsmenü … wie
+  es andere Harnesses anbieten"*). `/` am Anfang der Zeile öffnet über dem
+  Feld ein Menü; weiter tippen filtert, ↑/↓ wählt, Tab/Enter übernimmt,
+  Esc schließt. `/hilfe` zeigt die Liste im Verlauf, `/neu` und `/archiv`
+  fragen wie die Knöpfe nach (die Handlung entscheidet der Nutzer),
+  `/suche x` schickt dem Agenten den Auftrag, `web_suche` zu benutzen und
+  mit Quellen zu antworten. Belege: `tests/js/chat_eingabe.mjs` **60 ok**
+  (16 neue Fälle an `befehlLesen`/`befehleFiltern`/`befehlDeuten`),
+  `tests/gegenprobe_chat_eingabe.py` **4/4 rot** (Filter aus, `web_suche`
+  nicht beauftragt → Test rot).
 - **Auslagern bei `Action.OFFLOAD` — große Werkzeugergebnisse gehen in eine
   Datei statt still zu bleiben** (19.12.2026). Die Schwellen liefern bei
   64 K+ zuerst OFFLOAD (128 K: Rest 20 K), vor COMPACT — bis dahin wurde es

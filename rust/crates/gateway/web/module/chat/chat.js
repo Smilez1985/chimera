@@ -131,6 +131,53 @@ function historieSchritt(verlauf, ix, richtung, entwurf) {
   return { ix: ix + 1, text: h[ix + 1] };
 }
 
+/// Slash-Befehle: "/" am Anfang der Zeile oeffnet ein Menue (smilez,
+/// 20.12.2026 -- wie Claude Code / OpenCode: tippen filtert, Enter nimmt).
+/// Nur am ANFANG einer Nachricht und nur solange das erste Wort getippt wird.
+const CHAT_BEFEHLE = [
+  { name: "hilfe", arg: false, hilfe: "Befehle zeigen" },
+  { name: "neu", arg: false, hilfe: "Neuen Chat anfangen" },
+  { name: "archiv", arg: false, hilfe: "Diesen Chat ins Archiv schieben" },
+  { name: "suche", arg: true, hilfe: "<begriff> -- Websuche, Antwort mit Quellen" },
+];
+
+/// Was passt zu dem, was im Feld steht? [] heisst: Menue zu.
+function befehleFiltern(text) {
+  if (typeof text !== "string" || text[0] !== "/") return [];
+  const rest = text.slice(1);
+  if (/\s/.test(rest)) return [];
+  const q = rest.toLowerCase();
+  return CHAT_BEFEHLE.filter((b) => b.name.startsWith(q));
+}
+
+/// Steht in `text` ein Befehl? `{ name, arg }` oder null.
+function befehlLesen(text) {
+  const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(String(text || "").trim());
+  if (!m) return null;
+  const b = CHAT_BEFEHLE.find((x) => x.name === m[1].toLowerCase());
+  if (!b) return null;
+  return { name: b.name, arg: (m[2] || "").trim() };
+}
+
+/// Was soll passieren? `{ art, text? }` -- rein, damit der Node-Test es
+/// ohne DOM pruefen kann. `art`: hilfe | neu | archiv | suche | fehlt.
+function befehlDeuten(b) {
+  if (!b) return null;
+  if (b.name === "hilfe") return { art: "hilfe" };
+  if (b.name === "neu") return { art: "neu" };
+  if (b.name === "archiv") return { art: "archiv" };
+  if (b.name === "suche") {
+    if (!b.arg) return { art: "fehlt", text: "/suche braucht einen Begriff (z. B. /suche wetter morgen)" };
+    return { art: "suche", text: "Suche im Web nach: " + b.arg
+      + ". Nutze das Werkzeug web_suche und antworte mit Quellen." };
+  }
+  return null;
+}
+
+function befehlsHilfe() {
+  return CHAT_BEFEHLE.map((b) => "/" + b.name + (b.hilfe ? "  " + b.hilfe : "")).join("\n");
+}
+
 /// Zuletzt gesendete Prompts (Pfeil hoch/runter). Gemerkt im Browser wie die
 /// Eingabehöhe -- eine Ansichtssache dieses Geräts.
 const HISTORIE_SCHLUESSEL = "chimera.eingabe.historie";
@@ -182,6 +229,15 @@ class ChimeraChat extends HTMLElement {
         #griff::after { content:""; display:block; width:3rem; height:3px; margin:4px auto 0;
                         border-radius:2px; background:#3d4354; }
         #griff:hover::after, #griff:active::after { background:var(--ak); }
+        /* Slash-Befehlsmenue ueber dem Feld (20.12.2026). */
+        #befehle { display:flex; flex-direction:column; margin:0 .5rem; padding:.25rem 0;
+                   border:1px solid var(--rd); border-radius:.5rem; background:var(--fl);
+                   max-height:40vh; overflow:auto; }
+        #befehle[hidden] { display:none; }
+        #befehle button { all:unset; cursor:pointer; padding:.25rem .6rem; font:inherit;
+                          font-size:.9rem; display:block; }
+        #befehle button.aktiv { background:var(--ak); color:#0b0d12; }
+        #befehle small { color:var(--gedimmt); margin-left:.5rem; }
         form { display:flex; gap:.5rem; padding:.5rem; border-top:1px solid var(--rd); }
         textarea { flex:1; resize:none; padding:.5rem; border-radius:.5rem; border:1px solid var(--rd);
                    background:var(--fl); color:var(--tx); font:inherit; min-height:2.6rem;
@@ -208,10 +264,14 @@ class ChimeraChat extends HTMLElement {
       </div>
       <div id="denkt"></div>
       <div id="griff" title="Ziehen: Eingabe höher"></div>
+      <div id="befehle" hidden></div>
       <form><textarea id="eingabe" rows="2" placeholder="Nachricht"></textarea><button type="submit">Senden</button></form>`;
     this.liste = this.shadowRoot.getElementById("liste");
     this.buehne = this.shadowRoot.getElementById("buehne");
     this.denkt = this.shadowRoot.getElementById("denkt");
+    this.befehleFeld = this.shadowRoot.getElementById("befehle");
+    this.befehlListe = [];
+    this.befehlIx = 0;
     this.wahl = this.shadowRoot.getElementById("wahl");
     this.aWahl = this.shadowRoot.getElementById("a-wahl");
     this.mWahl = this.shadowRoot.getElementById("m-wahl");
@@ -240,6 +300,34 @@ class ChimeraChat extends HTMLElement {
     this.historieEntwurf = "";
     this.shadowRoot.getElementById("eingabe").addEventListener("keydown", (e) => {
       const feld = e.target;
+      if (this.befehlListe && this.befehlListe.length) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const n = this.befehlListe.length;
+          this.befehlIx = (this.befehlIx + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+          this.befehleMalen();
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          this.befehlListe = [];
+          this.befehleMalen();
+          return;
+        }
+        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+          const b = this.befehlListe[this.befehlIx] || this.befehlListe[0];
+          if (b) {
+            e.preventDefault();
+            feld.value = "/" + b.name + (b.arg ? " " : "");
+            feld.selectionStart = feld.selectionEnd = feld.value.length;
+            this.eingabeNachziehen();
+            this.befehlListe = [];
+            this.befehleMalen();
+            if (e.key === "Enter" && !b.arg) this.senden();
+            return;
+          }
+        }
+      }
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         // Am oberen/unteren Rand des Textes blaettern die Pfeile durch die
         // zuletzt gesendeten Prompts (smilez, 20.12.2026). Mitten im
@@ -413,6 +501,45 @@ class ChimeraChat extends HTMLElement {
   /// Ziehen, der Text zieht die Höhe bei Bedarf darüber (`eingabeHoehe`). Der
   /// gemerkte Wert liegt im Browser — das ist eine Ansichtssache dieses
   /// Geräts, keine Geräteeinstellung wie Helligkeit oder Lautstärke.
+  /// Slash-Menue nach der Eingabe neu bestimmen und zeichnen.
+  befehleAktualisieren() {
+    const text = this.eingabe ? this.eingabe.value : "";
+    this.befehlListe = befehleFiltern(text);
+    if (this.befehlIx >= this.befehlListe.length) this.befehlIx = 0;
+    this.befehleMalen();
+  }
+
+  befehleMalen() {
+    const feld = this.befehleFeld;
+    if (!feld) return;
+    feld.replaceChildren();
+    if (!this.befehlListe.length) { feld.hidden = true; return; }
+    feld.hidden = false;
+    this.befehlListe.forEach((b, i) => {
+      const knopf = document.createElement("button");
+      knopf.type = "button";
+      knopf.className = i === this.befehlIx ? "aktiv" : "";
+      knopf.textContent = "/" + b.name;
+      if (b.hilfe) {
+        const klein = document.createElement("small");
+        klein.textContent = b.hilfe;
+        knopf.appendChild(klein);
+      }
+      // mousedown statt click: der Klick soll das Feld nicht verlassen.
+      knopf.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+        this.eingabe.value = "/" + b.name + (b.arg ? " " : "");
+        this.eingabe.selectionStart = this.eingabe.selectionEnd = this.eingabe.value.length;
+        this.eingabe.focus();
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        if (!b.arg) this.senden();
+      });
+      feld.appendChild(knopf);
+    });
+  }
+
   eingabeEinrichten() {
     this.eingabe = this.shadowRoot.getElementById("eingabe");
     this.griff = this.shadowRoot.getElementById("griff");
@@ -421,6 +548,7 @@ class ChimeraChat extends HTMLElement {
     this.eingabe.addEventListener("input", () => {
       this.historieIx = -1;       // eigene Eingabe: wieder am Entwurf
       this.eingabeNachziehen();
+      this.befehleAktualisieren();
     });
     this.griff.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -493,8 +621,42 @@ class ChimeraChat extends HTMLElement {
 
   async senden() {
     const feld = this.shadowRoot.getElementById("eingabe");
-    const text = feld.value.trim();
+    let text = feld.value.trim();
     if (!text || this.schreibgeschuetzt) return;
+    const befehl = befehlDeuten(befehlLesen(text));
+    if (befehl) {
+      if (befehl.art === "hilfe") {
+        feld.value = "";
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        this.blase("sys", befehlsHilfe());
+        return;
+      }
+      if (befehl.art === "neu") {
+        feld.value = "";
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        await this.neueSitzung();
+        return;
+      }
+      if (befehl.art === "archiv") {
+        feld.value = "";
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        await this.archivieren();
+        return;
+      }
+      if (befehl.art === "fehlt") {
+        this.blase("sys", befehl.text);
+        return;
+      }
+      if (befehl.art === "suche") text = befehl.text;
+    }
+    this.befehlListe = [];
+    this.befehleMalen();
     feld.value = "";
     this.historieMerken(text);
     this.historieIx = -1;
@@ -839,6 +1001,10 @@ ChimeraChat.blaseSichtbar = blaseSichtbar;
 ChimeraChat.eingabeHoehe = eingabeHoehe;
 ChimeraChat.listenFolge = listenFolge;
 ChimeraChat.historieSchritt = historieSchritt;
+ChimeraChat.befehlLesen = befehlLesen;
+ChimeraChat.befehleFiltern = befehleFiltern;
+ChimeraChat.befehlDeuten = befehlDeuten;
+ChimeraChat.CHAT_BEFEHLE = CHAT_BEFEHLE;
 ChimeraChat.griffHoehe = griffHoehe;
 ChimeraChat.EINGABE_MIN = EINGABE_MIN;
 

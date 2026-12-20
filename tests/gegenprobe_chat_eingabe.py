@@ -38,6 +38,16 @@ VERFAELSCHUNGEN = [
         "  const roh = start - (Number.isFinite(dy) ? dy : 0);",
         "  const roh = start + (Number.isFinite(dy) ? dy : 0);",
     ),
+    (
+        "Slash-Menue filtert nicht (jeder Befehl passt immer)",
+        "  return CHAT_BEFEHLE.filter((b) => b.name.startsWith(q));",
+        "  return CHAT_BEFEHLE;",
+    ),
+    (
+        "/suche beauftragt web_suche nicht",
+        '      + ". Nutze das Werkzeug web_suche und antworte mit Quellen." };',
+        '      + ". Antworte aus dem Gedaechtnis." };',
+    ),
 ]
 
 def lauf(datei: Path) -> int:

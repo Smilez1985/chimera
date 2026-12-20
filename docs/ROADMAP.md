@@ -168,6 +168,27 @@ meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
   oder GitHub Support. Und eine RFC1918-Adresse (`10.0.0.x`) steht noch in Testdaten und
   im Binary `gateway/chimera-tor-aarch64`.
 
+## Offen aus dem 20.12.2026 (Prompt-Eingabe)
+
+Die Slash-Befehle (`/hilfe`, `/neu`, `/archiv`, `/suche`) sind gebaut
+(siehe CHANGELOG). Offen bleibt aus derselben Recherche (Claude Code, Codex
+CLI, OpenCode, Gemini CLI):
+
+- **`/compact` — Verlauf verdichten durch eine Eingabe.** Heute verdichtet
+  der Loop selbst an der Schwelle (`_compact`); ein Befehl würde es auf
+  Zuruf auslösen. Braucht eine neue Sitzungs-Operation (die Sitzung kennt
+  heute kein „verdichte jetzt"), dann einen Eintrag in `CHAT_BEFEHLE`.
+- **`@` Datei-Referenz** (OpenCode/Gemini): `@pfad/datei` mit Fuzzy-Suche,
+  Inhalt wird als Kontext mitgeschickt. Braucht eine Dateiliste vom Gateway
+  und einen zweiten Popup-Schalter im Eingabefeld.
+- **`!` Shell-Durchgriff** (OpenCode): `!befehl` läuft in der Sandbox und
+  die Ausgabe wird als Werkzeugergebnis Teil des Gesprächs.
+- **Eigene Befehle als Dateien** (`.claude/commands/`, `~/.codex/prompts/`):
+  Markdown mit Frontmatter (`description`, `model`), Platzhalter
+  `$ARGUMENTS`, `` !`cmd` `` wird vor dem Senden ersetzt.
+- **Tab wechselt den Modus** (Plan/Bauen, OpenCode) bzw. die Rechte-Stufe
+  (Claude Code) — hängt an einem Rechtemodell, das Chimera noch nicht hat.
+
 ## Phase „Echte Lücken" — Reihenfolge nach Wirkung je Aufwand (14.11.2026)
 
 Aus dem Prüfbericht `docs/../shared` bzw. dem Plan

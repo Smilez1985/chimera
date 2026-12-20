@@ -154,5 +154,27 @@ check("unten angekommen: zurueck zum Entwurf", h4 && `${h4.ix}|${h4.text}`, "-1|
 check("ohne Historie: kein Schritt", hs([], -1, -1, ""), null);
 check("runter ohne Verlauf: kein Schritt", hs(hist, -1, 1, ""), null);
 
+// --- Slash-Befehle (20.12.2026) -------------------------------------------
+const bl = klasse.befehlLesen;
+const bf = klasse.befehleFiltern;
+const bd = klasse.befehlDeuten;
+check("/hilfe wird erkannt", bl("/hilfe") && bl("/hilfe").name, "hilfe");
+check("/suche mit Begriff: Argument bleibt", bl("/suche wetter morgen").arg, "wetter morgen");
+check("/suche ohne Begriff: leeres Argument", bl("/suche").arg, "");
+check("Text mit / in der Mitte ist kein Befehl", bl("bitte /hilfe"), null);
+check("unbekannter Befehl: null", bl("/gibtsnicht"), null);
+check("Filter: '/' zeigt alle", bf("/").length, klasse.CHAT_BEFEHLE.length);
+check("Filter: '/s' zeigt suche", bf("/s").map((b) => b.name).join(","), "suche");
+check("Filter: '/ar' zeigt archiv", bf("/ar").map((b) => b.name).join(","), "archiv");
+check("Filter: mit Leerzeichen zu", bf("/suche wetter").length, 0);
+check("Filter: kein Slash zu", bf("hallo").length, 0);
+check("Deutung /hilfe", bd({ name: "hilfe" }).art, "hilfe");
+check("Deutung /neu", bd({ name: "neu" }).art, "neu");
+check("Deutung /archiv", bd({ name: "archiv" }).art, "archiv");
+check("Deutung /suche ohne Begriff: fehlt", bd(bl("/suche")).art, "fehlt");
+const sz = bd(bl("/suche wetter"));
+check("Deutung /suche mit Begriff: art", sz.art, "suche");
+check("Deutung /suche: web_suche + Begriff im Text", sz.text.includes("web_suche") && sz.text.includes("wetter"), true);
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
