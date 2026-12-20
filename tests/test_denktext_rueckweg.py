@@ -57,7 +57,11 @@ class Conn:
     label = "Attrappe"
     access = Access.LOCAL
     cost = CostClass.FREE
-    context_window = 1000
+    # 1000 war zu klein, seit `_belegte_tokens` (20.12.2026) Systemtext und
+    # Werkzeugschemas mitzählt: der Systemprompt allein sind > 3.000 Token —
+    # der Lauf wäre „Kontext voll" vor dem ersten Aufruf. Echte Anbieter
+    # haben mindestens 8 K, hier zählt nur die Denktext-Kette.
+    context_window = 200_000
     supports_tools = True
     supports_streaming = False
     letzte_gedacht = "ich denke nach"
