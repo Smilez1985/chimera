@@ -550,9 +550,10 @@ class Session:
                 # der Nutzer geschrieben hat -- die Ablage und die Oberflaeche
                 # zeigen keine Mischung mehr.
                 dateien = self.dateien_lesen(text)
-                if dateien:
-                    kwargs["dateien"] = dateien
-                result = self.agent.run(text, kanal=channel.hint(), **kwargs)
+                # Nicht in `kwargs` (dort sind nur str-Wahlfelder — ty sieht
+                # sonst `str | list[...]`): eigener Parameter.
+                result = self.agent.run(text, kanal=channel.hint(),
+                                        dateien=dateien or None, **kwargs)
                 turn = Turn(
                     channel=channel.name,
                     prompt=text,
