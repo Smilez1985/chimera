@@ -273,6 +273,56 @@ with tempfile.TemporaryDirectory() as td:
     _s2, _v2 = _ag2.mit_woerterbuch("SYSTEM", _ag2.history)
     check("ohne Tabelle bleibt der Systemtext", _s2, "SYSTEM")
 
+print("== Kontextfüllstand und erzwungene Verdichtung (20.12.2026) ==")
+from chimera.provider.base import (  # noqa: E402
+    Access as _Access, CostClass as _CostClass, Reply as _Reply)
+# (a) `_belegte_tokens` zählt Systemtext und Werkzeugschemas mit — bis
+#     20.12. zählte `_check_context` nur den Verlauf (am 17.12.: 30.885 echte
+#     Prompt-Token bei Ollama gegen 27.914 für den Verlauf allein).
+with tempfile.TemporaryDirectory() as td:
+    _ag = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _ag.history = [{"role": "user", "content": "hallo"}]
+    _ohne = _ag._belegte_tokens("")
+    _mit_sys = _ag._belegte_tokens("x" * 3000)
+    ok("Systemtext zählt mit") if _mit_sys > _ohne else bad("Systemtext fehlt")
+    _ag._nativ = False
+    _ohne_schemas = _ag._belegte_tokens("")
+    _ag._nativ = True
+    ok("Werkzeugschemas zählen mit") \
+        if _ag._belegte_tokens("") > _ohne_schemas else bad("Schemas fehlen")
+
+    # (b) Bei Überlauf wird verdichtet; hilft das nicht (zu kurzer Verlauf),
+#         wird gesagt statt gesendet — kein Modellaufruf über das Fenster.
+class _KConn:
+    name = "klein"
+    context_window = 32_000
+    access = _Access.LOCAL
+    cost = _CostClass.FREE
+
+class _KReg:
+    def __init__(self):
+        self.calls = 0
+
+    def resolve(self, task):
+        return [(_KConn(), "m")]
+
+    def call(self, *a, **k):
+        self.calls += 1
+        return _Reply("sollte nicht kommen", "klein", "m", _Access.LOCAL,
+                      _CostClass.FREE)
+
+with tempfile.TemporaryDirectory() as td:
+    _kr = _KReg()
+    _ka = Agent(_kr, Toolbox(Path(td) / "arbeit"))
+    _ka.history = [{"role": "user", "content": "x" * 100_000}]
+    _res = _ka.run("noch was")
+    check("erzwungen: kein Modellaufruf bei Überlauf", _kr.calls, 0)
+    ok("Meldung nennt den vollen Kontext") \
+        if "voll" in _res.text and "Token" in _res.text else bad("Meldung: " + _res.text[:120])
+    ok("Protokoll nennt 'Kontext voll'") \
+        if any(st.kind == "error" and "Kontext voll" == st.detail for st in _res.steps) \
+        else bad("kein error-Schritt")
+
 print("== Werkzeuge ==")
 # Seit 11.11.2026 führt der Dienst nichts mehr selbst aus: Prüfung und
 # Ausführung liegen beim Ausführer (DESIGN, Regel „Wer prüft, führt aus").

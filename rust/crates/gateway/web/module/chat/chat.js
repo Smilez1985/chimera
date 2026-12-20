@@ -248,6 +248,13 @@ class ChimeraChat extends HTMLElement {
         #denkt { color:var(--gedimmt); padding:0 .75rem; min-height:1.2em; font-size:.85rem; }
         #alt { padding:.25rem .75rem; font-size:.85rem; display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
         #alt select { max-width:11rem; }
+        /* Kontextfüllstand (20.12.2026): ein Balken mit Prozent, rein CSS. */
+        #kontext { display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; color:var(--gedimmt); }
+        #k-rahmen { display:inline-block; width:4.5rem; height:.5rem; border:1px solid var(--rd);
+                    border-radius:.25rem; overflow:hidden; }
+        #k-balken { display:block; height:100%; width:0; background:var(--ak); transition:width .25s; }
+        #k-balken.gelb { background:#c9a227; }
+        #k-balken.rot { background:#c0392b; }
         select { background:var(--fl); color:var(--tx); border:1px solid var(--rd); border-radius:.4rem; }
       </style>
       <div id="alt">
@@ -257,6 +264,7 @@ class ChimeraChat extends HTMLElement {
         <label>Denken: <select id="d-wahl"></select></label>
         <label title="Gesicht im Chat zeigen (verschiebbar)"><input type="checkbox" id="gesicht"> Gesicht</label>
         <label title="Systemtext im Verlauf zeigen"><input type="checkbox" id="meta"> Systemtext</label>
+        <span id="kontext" title="Kontextfüllstand (Schätzung)"><span id="k-rahmen"><span id="k-balken"></span></span><span id="k-text">Kontext …</span></span>
         <button type="button" id="neu" title="Neuen Chat anfangen (das Thema ist durch)">+ Chat</button>
         <button type="button" id="archiv" title="Diesen Chat ins Archiv schieben">Archiv</button>
       </div>
@@ -271,6 +279,9 @@ class ChimeraChat extends HTMLElement {
     this.liste = this.shadowRoot.getElementById("liste");
     this.buehne = this.shadowRoot.getElementById("buehne");
     this.denkt = this.shadowRoot.getElementById("denkt");
+    this.kontextEl = this.shadowRoot.getElementById("kontext");
+    this.kontextBalken = this.shadowRoot.getElementById("k-balken");
+    this.kontextText = this.shadowRoot.getElementById("k-text");
     this.befehleFeld = this.shadowRoot.getElementById("befehle");
     this.befehlListe = [];
     this.befehlIx = 0;
@@ -388,6 +399,7 @@ class ChimeraChat extends HTMLElement {
     }
     this.sitzungenLaden();
     this.auswahlLaden();
+    this.kontextLaden();
     this.hoeren();
   }
   disconnectedCallback() { this.laeuft = false; }
@@ -688,6 +700,7 @@ class ChimeraChat extends HTMLElement {
     if (this.dWahl.value && this.aWahl.value) auftrag.denken = this.dWahl.value;
     const r = await window.chimera.api("/api/chat/senden", { method: "POST", body: JSON.stringify(auftrag) });
     if (!r.ok) this.blase("sys", r.fehler || "Senden fehlgeschlagen");
+    this.kontextLaden();
   }
 
   async hoeren() {
@@ -747,6 +760,8 @@ class ChimeraChat extends HTMLElement {
     }
     else if (e.art === "zustand") this.denkt.textContent = e.text;
     else if (e.art === "umgeleitet" || e.art === "wechsel" || e.art === "neu") this.blase("sys", e.text);
+    // Der Verlauf ist nach jeder Antwort ein Stück voller: Anzeige nachziehen.
+    if (e.art === "antwort" || e.art === "fehler") this.kontextLaden();
   }
 
   /// Die letzten Eintraege einer Sitzung holen und anzeigen. `vor` ist der
@@ -954,6 +969,37 @@ class ChimeraChat extends HTMLElement {
       this.blase("sys", `Verlauf verdichtet: ${r.eintraege} Phrasen im Wörterbuch, ~${r.vorher} → ~${r.nachher} Token (verlustfrei)`);
     } else {
       this.blase("sys", "Keine wiederkehrende Phrase gefunden — der Verlauf bleibt, wie er ist.");
+    }
+    this.kontextLaden();
+  }
+
+  /// Kontextfüllstand holen und anzeigen (20.12.2026, smilez: „es fehlt
+  /// noch ein Indikator dafür, damit der User weiß wie voll der Kontext
+  /// schon ist"). Geholt wird beim Öffnen, nach jeder Antwort und nach dem
+  /// Verdichten; die Zahl kommt vom Dienst (Session.kontext), nicht geraten.
+  async kontextLaden() {
+    try {
+      const r = await window.chimera.api("/api/chat/kontext");
+      if (r.ok) this.kontextZeigen(r);
+    } catch (_) { /* Anzeige ist Beiwerk — ein Fehler hier stört nichts */ }
+  }
+
+  kontextZeigen(k) {
+    if (!this.kontextText || !this.kontextBalken) return;
+    if (!k || !k.fenster) {
+      this.kontextBalken.style.width = "0";
+      this.kontextText.textContent = "Kontext ?";
+      if (this.kontextEl) this.kontextEl.title = "Kontextfenster unbekannt (kein Anbieter)";
+      return;
+    }
+    const p = Math.max(0, Math.min(100, Number(k.prozent) || 0));
+    this.kontextBalken.style.width = p + "%";
+    this.kontextBalken.className = p >= 95 ? "rot" : (p >= 75 ? "gelb" : "");
+    const ku = (v) => (v >= 1000 ? (v / 1000).toFixed(1).replace(".", ",") + "k" : String(v));
+    this.kontextText.textContent = `Kontext ${p} % (${ku(k.genutzt)} / ${ku(k.fenster)})`;
+    if (this.kontextEl) {
+      const bei = k.verdichtet_bei ? ` — verdichtet bei ~${ku(k.verdichtet_bei)}` : "";
+      this.kontextEl.title = `Geschätzt: ~${k.genutzt} von ${k.fenster} Token${bei}; automatisch verdichtet ab der Schwelle, /compact verdichtet jetzt`;
     }
   }
 

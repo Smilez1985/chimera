@@ -664,9 +664,28 @@ class Agent:
         steps.append(Step("error", "abgebrochen: fehlendes Recht"))
         return True
 
-    def _check_context(self, conn) -> Action:
+    def _belegte_tokens(self, system: str = "") -> int:
+        """Geschätzte Tokens dessen, was beim nächsten Aufruf mitgeht.
+
+        Verlauf **plus** Systemtext und (im nativen Modus) die Werkzeug-
+        schemas — die gehen bei jedem Turn mit und fehlten bis 20.12.2026 in
+        ``_check_context`` (dort stand nur ``estimate_tokens(self.history)``).
+        Am 17.12. am Pi gemessen: 30.885 echte Prompt-Token bei Ollama gegen
+        27.914 für den Verlauf allein.
+        """
+        n = estimate_tokens(self.history)
+        if system:
+            n += estimate_tokens([{"role": "system", "content": system}])
+        if getattr(self, "_nativ", False):
+            try:
+                n += len(json.dumps(self.tools.schemas(), ensure_ascii=False)) // 3
+            except Exception:                    # noqa: BLE001 — Schwelle, kein Abbruch
+                pass
+        return n
+
+    def _check_context(self, conn, system: str = "") -> Action:
         pol = policy_for(conn)
-        used = estimate_tokens(self.history)
+        used = self._belegte_tokens(system)
         return pol.check(used)
 
     # --- der Lauf ---------------------------------------------------------
@@ -735,18 +754,33 @@ class Agent:
 
             targets = self.registry.resolve(self.task)
             if targets:
-                action = self._check_context(targets[0][0])
+                _conn = targets[0][0]
+                _pol = policy_for(_conn)
+                action = self._check_context(_conn, system)
                 if action is Action.COMPACT:
                     self._compact()
                     steps.append(Step("compact", "Verlauf verdichtet"))
+                    # Nach dem Verdichten noch einmal messen (smilez,
+                    # 20.12.2026: „bei 100 % soll das Verdichten erzwungen
+                    # werden, damit es nicht zum Overflow kommt"). Half es
+                    # nichts — Verlauf zu kurz (`_compact` steigt bei <= 6
+                    # Nachrichten aus) oder eine einzelne Nachricht ist
+                    # größer als das Fenster —, wird gesagt und nicht
+                    # gesendet: eine Anfrage über das Fenster ist ein Fehler
+                    # des Modells, kein Auftrag.
+                    action = self._check_context(_conn, system)
+                    if action is Action.COMPACT:
+                        action = Action.EXHAUSTED
                 elif action is Action.OFFLOAD:
-                    n_aus = self._offload(policy_for(targets[0][0]).offload_at)
+                    n_aus = self._offload(_pol.offload_at)
                     if n_aus:
                         steps.append(Step("offload", "%d Ergebnisse ausgelagert" % n_aus))
-                elif action is Action.EXHAUSTED:
+                if action is Action.EXHAUSTED:
                     steps.append(Step("error", "Kontext voll"))
+                    _used = self._belegte_tokens(system)
                     return Result(
-                        "Mein Gedächtnis für dieses Gespräch ist voll. "
+                        "Mein Gedächtnis für dieses Gespräch ist voll "
+                        f"(~{_used} von {_pol.window} Token). "
                         "Fang bitte ein neues an.",
                         steps, provider, model, fell_back, self.guard.calls)
 

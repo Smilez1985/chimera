@@ -34,6 +34,21 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Kontextfüllstand im Chat sichtbar, Zwangs-Verdichten bei vollem
+  Fenster** (20.12.2026, smilez: *„es fehlt noch ein Indikator dafür … bei
+  100 % soll das Verdichten auch automatisch vom Harness erzwungen werden"*).
+  `GET /api/chat/kontext` → `Session.kontext()` liefert `{genutzt, fenster,
+  prozent, verdichtet_bei…}`; das Chat-Modul zeigt in der Statuszeile einen
+  Balken mit „Kontext 42 % (12,3k / 32k)" (gelb ab 75 %, rot ab 95 %). Gezählt
+  wird jetzt das **ganze**, was gesendet würde: `Agent._belegte_tokens` =
+  Verlauf + Systemtext + Werkzeugschemas (vorher nur der Verlauf — am 17.12.
+  waren es 30.885 echte gegen 27.914 Verlauf-Token). Nach dem Verdichten
+  wird nachgemessen; steht die Schätzung weiter über der Schwelle (Verlauf
+  zu kurz, einzelne Nachricht größer als das Fenster), endet der Lauf mit
+  „Mein Gedächtnis … ist voll (~X von Y Token)" und **ohne** Modellaufruf,
+  statt in den Overflow zu laufen. Belege: `tests/test_agent.py` 243 ok,
+  `tests/gegenprobe_kontextvoll.py` 3/3 rot, `tests/js/chat_eingabe.mjs` 68 ok,
+  `tests/gegenprobe_chat_eingabe.py` 5/5 rot.
 - **`/compact` — verlustfreie Textkompression des Verlaufs durch ein
   In-Context-Wörterbuch (LTSC)** (20.12.2026; Papier „Kontext aus
   Chathistorie" vom 14.11.2026, Stufe 1). Wiederkehrende lange Phrasen

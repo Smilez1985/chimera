@@ -4826,6 +4826,35 @@ Alle fünf sind unabhängig voneinander und einzeln testbar.
    seither mit **3 statt 4 Zeichen je Token** (mit 4 schätzte sie 21.327, wo
    Ollama 30.885 Prompt-Token meldete — die 95-%-Schwelle wurde nie erreicht).
 
+   **Anzeige und Zwang (20.12.2026, smilez):** *„es fehlt noch ein Indikator
+   dafür, damit der User weiß wie voll der Kontext schon ist, aber bei 100 %
+   soll das Verdichten auch automatisch vom Harness erzwungen werden."*
+
+   - **Anzeige im Chat:** `GET /api/chat/kontext` → `Session.kontext()`:
+     ein Balken mit Prozent und Zahlen („Kontext 42 % (12,3k / 32k)") in der
+     Statuszeile des Chat-Moduls; gelb ab 75 %, rot ab 95 %. Geholt beim
+     Öffnen, nach jeder Antwort und nach dem Verdichten. Die Zahl kommt vom
+     Dienst und ist eine **Schätzung** — das sagt der Tooltip; ohne Anbieter
+     steht „Kontext ?" statt einer erfundenen Zahl.
+   - **Was gezählt wird:** `Agent._belegte_tokens` = Verlauf **plus**
+     Systemtext **plus** Werkzeugschemas (nativ). Bis 20.12. zählte
+     `_check_context` nur den Verlauf — Systemtext und Schemas gehen bei
+     jedem Turn mit (am 17.12.: 30.885 echte gegen 27.914 Verlauf-Token).
+     Grundsatz aus den Coding-Harnesses (Claude Code: „Context left until
+     auto-compact"): die Anzeige misst, was **gesendet** würde, nicht nur
+     die Nachrichtenliste.
+   - **Automatik (erzwungen):** An der Schwelle (`compact_at`, Rest 10 K /
+     20 K) verdichtet der Loop selbst (`_compact`, mechanisch, mit Verweis).
+     Danach wird **nachgemessen**: steht die Schätzung weiter über der
+     Schwelle — `_compact` steigt bei ≤ 6 Nachrichten aus, oder eine
+     einzelne Nachricht ist größer als das Fenster —, wird **nicht**
+     gesendet: Antwort „Mein Gedächtnis … ist voll (~X von Y Token). Fang
+     bitte ein neues an.", Schritt `error / Kontext voll`, kein
+     Modellaufruf. Eine Anfrage über das Fenster ist ein Fehler des Modells,
+     kein Auftrag.
+   - **Von Hand:** `/compact` (Slash-Befehl) baut das In-Context-Wörterbuch
+     (LTSC, verlustfrei) — siehe „Papier ‚Kontext aus Chathistorie'".
+
 4. **Rangordnung im Gedächtnis.** Dauerhafte Notizen (`GRUNDLAGEN.md`)
    pflegen Nutzer und Agent **gemeinsam** — der Agent hängt an, sortiert
    nicht um (27.11.2026); Tageslogs schreibt allein er.

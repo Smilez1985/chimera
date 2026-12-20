@@ -44,6 +44,11 @@ VERFAELSCHUNGEN = [
         "  return CHAT_BEFEHLE;",
     ),
     (
+        "Kontextbalken bleibt leer",
+        '    this.kontextBalken.style.width = p + "%";',
+        '    this.kontextBalken.style.width = "0";',
+    ),
+    (
         "/suche beauftragt web_suche nicht",
         '      + ". Nutze das Werkzeug web_suche und antworte mit Quellen." };',
         '      + ". Antworte aus dem Gedaechtnis." };',

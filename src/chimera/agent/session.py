@@ -295,6 +295,43 @@ class Session:
             self.emit("neu", tuer, "Chat ins Archiv geschoben")
         return alte if ok else ""
 
+    def kontext(self) -> dict:
+        """Wie voll ist das Kontextfenster? — die Anzeige im Chat (20.12.2026).
+
+        ``genutzt`` ist die Schätzung dessen, was beim nächsten Aufruf
+        mitgeht (Verlauf + Systemtext + Werkzeugschemas; ``Agent.
+        _belegte_tokens``), ``fenster`` das Kontextfenster des Anbieters,
+        der zuerst bedienen würde (``policy_for`` — nicht die Vorgabe aus
+        der Konfiguration; bei Rückfall gilt das andere Fenster).
+        Ohne Anbieter bleibt ``fenster`` 0: die Anzeige sagt dann „unbekannt"
+        statt eine Zahl zu erfinden.
+        """
+        from .context import policy_for
+
+        ag = self.agent
+        try:
+            system = ag._system()
+        except Exception:                      # noqa: BLE001 — Anzeige, kein Abbruch
+            system = ""
+        genutzt = ag._belegte_tokens(system)
+        fenster = 0
+        verdichtet_bei = 0
+        ausgelagert_bei = 0
+        try:
+            targets = ag.registry.resolve(ag.task) if ag.registry else []
+            if targets:
+                pol = policy_for(targets[0][0])
+                fenster = pol.window
+                verdichtet_bei = pol.compact_at
+                ausgelagert_bei = pol.offload_at
+        except Exception:                      # noqa: BLE001
+            pass
+        prozent = round(100 * genutzt / fenster) if fenster else 0
+        return {"genutzt": genutzt, "fenster": fenster, "prozent": prozent,
+                "verdichtet_bei": verdichtet_bei,
+                "ausgelagert_bei": ausgelagert_bei,
+                "eintraege": len(ag.history)}
+
     def verdichten(self) -> dict:
         """Verlauf verdichten (Befehl /compact) — In-Context-Wörterbuch (LTSC).
 

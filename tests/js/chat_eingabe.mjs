@@ -178,5 +178,24 @@ const sz = bd(bl("/suche wetter"));
 check("Deutung /suche mit Begriff: art", sz.art, "suche");
 check("Deutung /suche: web_suche + Begriff im Text", sz.text.includes("web_suche") && sz.text.includes("wetter"), true);
 
+// --- Kontextanzeige (20.12.2026) ------------------------------------------
+const kz = klasse.prototype && klasse.prototype.kontextZeigen;
+if (typeof kz === "function") {
+  const fake = { kontextText: { textContent: "" }, kontextBalken: { style: {}, className: "" },
+                 kontextEl: { title: "" } };
+  kz.call(fake, { genutzt: 8000, fenster: 32000, prozent: 25, verdichtet_bei: 22000 });
+  check("Kontextanzeige: Prozent im Text", fake.kontextText.textContent.includes("25 %"), true);
+  check("Kontextanzeige: Balkenbreite", fake.kontextBalken.style.width, "25%");
+  check("Kontextanzeige: Farbe normal", fake.kontextBalken.className, "");
+  kz.call(fake, { genutzt: 25000, fenster: 32000, prozent: 78 });
+  check("Kontextanzeige: gelb ab 75 %", fake.kontextBalken.className, "gelb");
+  kz.call(fake, { genutzt: 31000, fenster: 32000, prozent: 97 });
+  check("Kontextanzeige: rot ab 95 %", fake.kontextBalken.className, "rot");
+  kz.call(fake, { genutzt: 0, fenster: 0, prozent: 0 });
+  check("Kontextanzeige: ohne Fenster '?'", fake.kontextText.textContent, "Kontext ?");
+} else {
+  check("kontextZeigen fehlt", false, true);
+}
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

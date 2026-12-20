@@ -366,6 +366,11 @@ class SitzungsServer:
                             continue
                         alt = self.session.archivieren(tuer)
                         antwort({"ok": bool(alt), "sitzung": alt})
+                    elif op == "kontext":
+                        try:
+                            antwort({"ok": True, **self.session.kontext()})
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
                     elif op == "verdichten":
                         try:
                             r = self.session.verdichten()
