@@ -138,6 +138,7 @@ const CHAT_BEFEHLE = [
   { name: "hilfe", arg: false, hilfe: "Befehle zeigen" },
   { name: "neu", arg: false, hilfe: "Neuen Chat anfangen" },
   { name: "archiv", arg: false, hilfe: "Diesen Chat ins Archiv schieben" },
+  { name: "compact", arg: false, hilfe: "Verlauf mit Wörterbuch komprimieren (verlustfrei)" },
   { name: "suche", arg: true, hilfe: "<begriff> -- Websuche, Antwort mit Quellen" },
 ];
 
@@ -166,6 +167,7 @@ function befehlDeuten(b) {
   if (b.name === "hilfe") return { art: "hilfe" };
   if (b.name === "neu") return { art: "neu" };
   if (b.name === "archiv") return { art: "archiv" };
+  if (b.name === "compact") return { art: "compact" };
   if (b.name === "suche") {
     if (!b.arg) return { art: "fehlt", text: "/suche braucht einen Begriff (z. B. /suche wetter morgen)" };
     return { art: "suche", text: "Suche im Web nach: " + b.arg
@@ -649,6 +651,14 @@ class ChimeraChat extends HTMLElement {
         await this.archivieren();
         return;
       }
+      if (befehl.art === "compact") {
+        feld.value = "";
+        this.eingabeNachziehen();
+        this.befehlListe = [];
+        this.befehleMalen();
+        await this.verdichten();
+        return;
+      }
       if (befehl.art === "fehlt") {
         this.blase("sys", befehl.text);
         return;
@@ -933,6 +943,18 @@ class ChimeraChat extends HTMLElement {
     const r = await window.chimera.api("/api/chat/archivieren", { method: "POST", body: "{}" });
     if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "nicht archiviert"); return; }
     await this.sitzungenLaden();
+  }
+
+  /// Verlauf verdichten (LTSC-Wörterbuch, verlustfrei). Der Originaltext
+  /// bleibt im Protokoll; ersetzt wird nur, was das Modell liest.
+  async verdichten() {
+    const r = await window.chimera.api("/api/chat/verdichten", { method: "POST", body: "{}" });
+    if (!r.ok) { this.blase("sys", r.fehler?.text || r.fehler || "Verdichten fehlgeschlagen"); return; }
+    if (r.eintraege) {
+      this.blase("sys", `Verlauf verdichtet: ${r.eintraege} Phrasen im Wörterbuch, ~${r.vorher} → ~${r.nachher} Token (verlustfrei)`);
+    } else {
+      this.blase("sys", "Keine wiederkehrende Phrase gefunden — der Verlauf bleibt, wie er ist.");
+    }
   }
 
   async sitzungenLaden() {

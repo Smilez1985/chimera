@@ -170,14 +170,14 @@ meldete (00:34–00:40) und die Ursache im Ollama-Server lag, nicht im Timeout.
 
 ## Offen aus dem 20.12.2026 (Prompt-Eingabe)
 
-Die Slash-Befehle (`/hilfe`, `/neu`, `/archiv`, `/suche`) sind gebaut
-(siehe CHANGELOG). Offen bleibt aus derselben Recherche (Claude Code, Codex
-CLI, OpenCode, Gemini CLI):
+Die Slash-Befehle (`/hilfe`, `/neu`, `/archiv`, `/suche`, `/compact`) sind
+gebaut (siehe CHANGELOG). `/compact` baut das In-Context-Wörterbuch (LTSC,
+verlustfrei) — die **mechanische** Verdichtung (`_compact`) bleibt wie sie
+ist und läuft an der Schwelle selbst; ein ausdrücklicher Befehl dafür fehlt
+weiter (wäre ein zusätzlicher Eintrag in `CHAT_BEFEHLE` und eine
+Sitzungs-Operation, die `_compact` aufruft). Offen bleibt aus derselben
+Recherche (Claude Code, Codex CLI, OpenCode, Gemini CLI):
 
-- **`/compact` — Verlauf verdichten durch eine Eingabe.** Heute verdichtet
-  der Loop selbst an der Schwelle (`_compact`); ein Befehl würde es auf
-  Zuruf auslösen. Braucht eine neue Sitzungs-Operation (die Sitzung kennt
-  heute kein „verdichte jetzt"), dann einen Eintrag in `CHAT_BEFEHLE`.
 - **`@` Datei-Referenz** (OpenCode/Gemini): `@pfad/datei` mit Fuzzy-Suche,
   Inhalt wird als Kontext mitgeschickt. Braucht eine Dateiliste vom Gateway
   und einen zweiten Popup-Schalter im Eingabefeld.

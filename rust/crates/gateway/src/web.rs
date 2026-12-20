@@ -2125,6 +2125,15 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
             }
         }
+        // Verlauf verdichten (Befehl /compact): In-Context-Wörterbuch (LTSC,
+        // verlustfrei). Die Rechnung selbst steht im Dienst (Session.
+        // verdichten) — das Gateway reicht nur durch.
+        ("POST", "verdichten") => {
+            match sitzung::anfragen(&z.sitzung_socket, &json!({"op": "verdichten"})) {
+                Ok(r) => json_antwort(200, r),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         ("GET", "strom") => {
             let seit = query_wert(a.query, "seit").and_then(|s| s.parse().ok()).unwrap_or(0u64);
             let frist = if query_wert(a.query, "warten").as_deref() == Some("0") { Duration::ZERO } else { POLL };

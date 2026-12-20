@@ -295,6 +295,17 @@ class Session:
             self.emit("neu", tuer, "Chat ins Archiv geschoben")
         return alte if ok else ""
 
+    def verdichten(self) -> dict:
+        """Verlauf verdichten (Befehl /compact) — In-Context-Wörterbuch (LTSC).
+
+        Papier „Kontext aus Chathistorie" (14.11.2026), Stufe 1: wiederkehrende
+        Phrasen durch Makros ersetzen, Wörterbuch vorn im Prompt; verlustfrei
+        (der Originaltext bleibt in ``verlauf.jsonl``). Die Tabelle gilt fuer
+        die folgenden Aufrufe. Rueckgabe: Zahlen fuer die Anzeige.
+        """
+        with self._lock:
+            return self.agent.verdichten_jetzt()
+
     def _verbrauch_melden(self, turn: "Turn") -> None:
         """Den Verbrauch des Umlaufs nach draussen geben (Gateway-Ablage).
 

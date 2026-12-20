@@ -366,6 +366,13 @@ class SitzungsServer:
                             continue
                         alt = self.session.archivieren(tuer)
                         antwort({"ok": bool(alt), "sitzung": alt})
+                    elif op == "verdichten":
+                        try:
+                            r = self.session.verdichten()
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                            continue
+                        antwort({"ok": True, **r})
                     elif op == "suchen":
                         abl = self.session.ablage
                         if abl is None:

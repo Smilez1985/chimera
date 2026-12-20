@@ -34,6 +34,22 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`/compact` — verlustfreie Textkompression des Verlaufs durch ein
+  In-Context-Wörterbuch (LTSC)** (20.12.2026; Papier „Kontext aus
+  Chathistorie" vom 14.11.2026, Stufe 1). Wiederkehrende lange Phrasen
+  (Befehlsausgaben, Regeln, Pfade) werden durch Makros `[w1]`, `[w2]` …
+  ersetzt; das Wörterbuch steht vorn im Systemtext, den das Modell im selben
+  Fenster liest. `verlauf.jsonl` und `self.history` bleiben **unverändert** —
+  ersetzt wird nur die Kopie, die ans Modell geht; `woerterbuch.aufloesen`
+  macht die Ersetzung rückgängig (verlustfrei). Steht `[wN]` schon im Text,
+  bleibt das Wörterbuch aus (keine mehrdeutige Rückübersetzung). Gebaut:
+  `agent/woerterbuch.py`, `Agent.verdichten_jetzt`/`mit_woerterbuch`, Op
+  `verdichten` am Sitzungssocket, `POST /api/chat/verdichten`, Befehl
+  `/compact`. Gemessen an einem echten Verlauf (82 k Zeichen, 124
+  Nachrichten): 64 Einträge, **24,1 % geschätzte Tokens** gespart
+  (27.914 → 21.198, Schätzung 3 Zeichen/Token). Belege:
+  `tests/test_woerterbuch.py` 16 ok, `tests/gegenprobe_woerterbuch.py` 4/4
+  rot, `tests/test_agent.py` 238 ok, `tests/js/chat_eingabe.mjs` 62 ok.
 - **Slash-Befehle in der Prompt-Eingabe: `/hilfe`, `/neu`, `/archiv`,
   `/suche <begriff>`** (20.12.2026, smilez: *„fehlt ein / Befehlsmenü … wie
   es andere Harnesses anbieten"*). `/` am Anfang der Zeile öffnet über dem

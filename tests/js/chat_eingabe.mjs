@@ -171,6 +171,8 @@ check("Filter: kein Slash zu", bf("hallo").length, 0);
 check("Deutung /hilfe", bd({ name: "hilfe" }).art, "hilfe");
 check("Deutung /neu", bd({ name: "neu" }).art, "neu");
 check("Deutung /archiv", bd({ name: "archiv" }).art, "archiv");
+check("Deutung /compact", bd(bl("/compact")).art, "compact");
+check("Filter: '/c' zeigt compact", bf("/c").map((b) => b.name).join(","), "compact");
 check("Deutung /suche ohne Begriff: fehlt", bd(bl("/suche")).art, "fehlt");
 const sz = bd(bl("/suche wetter"));
 check("Deutung /suche mit Begriff: art", sz.art, "suche");

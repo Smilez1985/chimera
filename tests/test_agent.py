@@ -248,6 +248,31 @@ with tempfile.TemporaryDirectory() as td:
     check("ohne Ablage (Liste) wird nichts getan",
           Agent(None, Toolbox(Path(td) / "arbeit"))._offload(grenze=1), 0)
 
+print("== In-Context-Wörterbuch (LTSC, 20.12.2026) ==")
+# Papier „Kontext aus Chathistorie" (14.11.2026), Stufe 1: /compact baut aus
+# dem Verlauf ein Wörterbuch (wiederkehrende Phrasen -> [w1], [w2] ...), das
+# den Prompt verkleinert. Verlustfrei: der Verlauf bleibt, wie er ist.
+with tempfile.TemporaryDirectory() as td:
+    _ag = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _phrase = "Der Waechter prueft alle fuenf Minuten die Klingel. "
+    _ag.history = [{"role": "user", "content": f"{_phrase}Runde {i}"} for i in range(8)]
+    _r = _ag.verdichten_jetzt()
+    ok("Wörterbuch gebaut") if _r["eintraege"] > 0 else bad("keine Einträge")
+    check("Verlauf unveraendert (Original)",
+          _ag.history[0]["content"].startswith(_phrase), True)
+    _sys, _verl = _ag.mit_woerterbuch("SYSTEM", _ag.history)
+    ok("Systemtext traegt das Wörterbuch") \
+        if "Wörterbuch" in _sys and "[w1]" in _sys else bad("kein Kopf")
+    ok("Verlauf fuer das Modell ersetzt") \
+        if "[w1]" in _verl[0]["content"] else bad("keine Ersetzung")
+    ok("spart geschaetzte Tokens") \
+        if _r["nachher"] < _r["vorher"] else bad("keine Ersparnis")
+    _ag2 = Agent(None, Toolbox(Path(td) / "arbeit"))
+    _ag2.history = [{"role": "user", "content": "kurz"}]
+    check("zu kurz: keine Tabelle", _ag2.verdichten_jetzt()["eintraege"], 0)
+    _s2, _v2 = _ag2.mit_woerterbuch("SYSTEM", _ag2.history)
+    check("ohne Tabelle bleibt der Systemtext", _s2, "SYSTEM")
+
 print("== Werkzeuge ==")
 # Seit 11.11.2026 führt der Dienst nichts mehr selbst aus: Prüfung und
 # Ausführung liegen beim Ausführer (DESIGN, Regel „Wer prüft, führt aus").

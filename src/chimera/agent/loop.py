@@ -42,6 +42,7 @@ from .loopguard import Level, LoopGuard
 from .preflight import PreflightError, preflight_notiert
 from .tools import Toolbox
 from .verdichten import schnittindex, verdichte
+from . import woerterbuch
 
 #: Wie viele native Aufrufe je Runde ausgeführt werden (DESIGN, Regel „Aufrufe, nicht Text“).
 MAX_WERKZEUGE_JE_RUNDE = 3
@@ -454,6 +455,9 @@ class Agent:
         # Die Union macht das sichtbar -- vorher stand hier nur `list[dict]`,
         # und der Code prueft daneben `hasattr`.
         self.history: "Verlauf | list[dict]" = []
+        #: In-Context-Wörterbuch (LTSC, verlustfrei) — gebaut vom Befehl
+        #: /compact (`verdichten_jetzt`); leer heisst: keine Ersetzung.
+        self.woerterbuch: list[str] = []
         #: Rückruf für den Zustand — damit das Gesicht zeigt, was läuft.
         self.on_state = on_state
         self.skills = skills
@@ -754,8 +758,9 @@ class Agent:
             # nur "Runde 1").
             log.info("Runde %d: Anfrage an %s (%d Nachrichten im Verlauf)",
                      turn + 1, wahl or "die eingetragene Wahl", len(self.history))
+            system_w, verlauf_w = self.mit_woerterbuch(system, self.history)
             reply = self.registry.call(
-                self.task, "", self.history, system,
+                self.task, "", verlauf_w, system_w,
                 bevorzugt=wahl or None,
                 **({"werkzeuge": self.tools.schemas()} if self._nativ else {}),
                 **({"denken": denken} if denken else {}))
@@ -965,8 +970,9 @@ class Agent:
         if denken:
             versuch["denken"] = denken
         try:
-            reply = self.registry.call(self.task, "", self.history,
-                                       self._system(), **versuch)
+            system_w, verlauf_w = self.mit_woerterbuch(self._system(), self.history)
+            reply = self.registry.call(self.task, "", verlauf_w,
+                                       system_w, **versuch)
         except Exception as exc:                 # noqa: BLE001
             log.warning("Wrap-up-Runde fehlgeschlagen: %s", exc)
             steps.append(Step("error", f"Wrap-up fehlgeschlagen: {exc}"))
@@ -1047,6 +1053,48 @@ class Agent:
             out = ("Hinweis zu den Argumenten: " + "; ".join(notizen)
                    + "\n\n" + out)
         return out
+
+    def mit_woerterbuch(self, system: str, verlauf: list[dict]) -> tuple[str, list[dict]]:
+        """Was das Modell liest: Systemtext und Verlauf mit In-Context-Wörterbuch
+        (LTSC, verlustfrei — Papier 14.11.2026, Stufe 1).
+
+        ``self.woerterbuch`` ist die Tabelle aus ``verdichten_jetzt`` (Befehl
+        /compact). Ist sie leer, bleibt alles, wie es ist: ``self.history``
+        und ``verlauf.jsonl`` werden nie ersetzt, nur die Kopie für den Aufruf.
+        """
+        if not self.woerterbuch:
+            return system, verlauf
+        hist = woerterbuch.verlauf_ersetzen(verlauf, self.woerterbuch)
+        return (woerterbuch.ersetzen(system, self.woerterbuch) + "\n\n"
+                + woerterbuch.kopf(self.woerterbuch)), hist
+
+    def verdichten_jetzt(self) -> dict:
+        """In-Context-Wörterbuch für den Verlauf bauen (Befehl /compact).
+
+        Papier „Kontext aus Chathistorie" (14.11.2026,
+        ``analyse/2026-11-14-kontext-kompression.md``), Stufe 1: wiederkehrende
+        Phrasen durch Makros ``[w1]``, ``[w2]`` … ersetzen, Wörterbuch vorn im
+        Prompt. Verlustfrei (``woerterbuch.aufloesen`` macht es rückgängig;
+        der Originaltext bleibt in ``verlauf.jsonl``).
+
+        Rückgabe: ``{eintraege, vorher, nachher}`` — geschätzte Tokens
+        (``estimate_tokens``) vor/nach, Wörterbuch mitgezählt.
+        """
+        system = self._system()
+        vorher = estimate_tokens(
+            [{"role": "system", "content": system}] + list(self.history))
+        texte = [system] + [woerterbuch.inhalt(m) for m in self.history]
+        tabelle = woerterbuch.tabelle_bauen(texte)
+        if not tabelle:
+            self.woerterbuch = []
+            return {"eintraege": 0, "vorher": vorher, "nachher": vorher}
+        neu = woerterbuch.kopf(tabelle)
+        system2 = woerterbuch.ersetzen(system, tabelle) + "\n\n" + neu
+        hist = woerterbuch.verlauf_ersetzen(list(self.history), tabelle)
+        nachher = estimate_tokens(
+            [{"role": "system", "content": system2}] + hist)
+        self.woerterbuch = tabelle
+        return {"eintraege": len(tabelle), "vorher": vorher, "nachher": nachher}
 
     def _compact(self) -> None:
         """Den Verlauf verdichten — **ohne Modell** (DESIGN, Regel 8d).
