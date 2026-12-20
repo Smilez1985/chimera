@@ -79,6 +79,63 @@ function griffHoehe(start, dy, min, max) {
   return Math.round(Math.min(Math.max(roh, unten), oben));
 }
 
+/// Listenfortsetzung in der Eingabe (smilez, 20.12.2026): „1. …“ und „- …“
+/// am Zeilenanfang bekommen mit Enter die naechste Markierung; auf einer
+/// leeren Listenzeile beendet Enter die Liste (Markierung faellt weg, kein
+/// Vorschlag mehr, und die Nachricht geht ab -- Enter ist hier „senden“).
+/// Reine Rechnung, damit `tests/js/chat_bearbeitung.mjs` sie an der ECHTEN
+/// Datei pruefen kann.
+///
+/// Rueckgabe: `{ text, pos, senden }` oder `null`, wenn die Zeile keine
+/// Listenzeile ist (dann bleibt Enter, was es war: senden).
+function listenFolge(text, pos) {
+  const t = String(text == null ? "" : text);
+  const p = Math.max(0, Math.min(Number.isFinite(pos) ? pos : t.length, t.length));
+  const zStart = t.lastIndexOf("\n", p - 1) + 1;
+  let zEnde = t.indexOf("\n", p);
+  if (zEnde === -1) zEnde = t.length;
+  const zeile = t.slice(zStart, zEnde);
+  const nr = /^([ \t]*)(\d+)([.)])([ \t]+)(.*)$/.exec(zeile);
+  const ul = nr ? null : /^([ \t]*)([-*+])([ \t]+)(.*)$/.exec(zeile);
+  if (!nr && !ul) return null;
+  const inhalt = nr ? nr[5] : ul[4];
+  const marke = nr
+    ? `${nr[1]}${Number(nr[2]) + 1}${nr[3]}${nr[4]}`
+    : `${ul[1]}${ul[2]}${ul[3]}`;
+  const markeEnde = zStart + (zeile.length - inhalt.length);
+  // Der Schreibzeiger steht noch IN der Markierung: gewoehnlicher Umbruch,
+  // kein Listenfortsetzen.
+  if (p < markeEnde) return null;
+  if (!inhalt.trim()) {
+    const neu = t.slice(0, zStart) + t.slice(zEnde);
+    return { text: neu, pos: zStart, senden: true };
+  }
+  const neu = t.slice(0, p) + "\n" + marke + t.slice(p);
+  return { text: neu, pos: p + 1 + marke.length, senden: false };
+}
+
+/// Ein Schritt durch die Prompt-Historie (Pfeil hoch/runter), smilez
+/// 20.12.2026. `ix = -1` heisst: der Nutzer ist gerade nicht in der Historie
+/// (im Feld steht sein Entwurf). Richtung -1 = aelter, +1 = neuer.
+/// Rueckgabe `{ ix, text }` oder null, wenn es in dieser Richtung nichts gibt.
+function historieSchritt(verlauf, ix, richtung, entwurf) {
+  const h = Array.isArray(verlauf) ? verlauf : [];
+  if (!h.length) return null;
+  if (richtung < 0) {
+    if (ix < 0) return { ix: h.length - 1, text: h[h.length - 1] };
+    if (ix === 0) return null;
+    return { ix: ix - 1, text: h[ix - 1] };
+  }
+  if (ix < 0) return null;
+  if (ix >= h.length - 1) return { ix: -1, text: String(entwurf || "") };
+  return { ix: ix + 1, text: h[ix + 1] };
+}
+
+/// Zuletzt gesendete Prompts (Pfeil hoch/runter). Gemerkt im Browser wie die
+/// Eingabehöhe -- eine Ansichtssache dieses Geräts.
+const HISTORIE_SCHLUESSEL = "chimera.eingabe.historie";
+const HISTORIE_MAX = 50;
+
 class ChimeraChat extends HTMLElement {
   connectedCallback() {
     this.seit = 0;
@@ -179,8 +236,43 @@ class ChimeraChat extends HTMLElement {
     this.gesichtWahl.addEventListener("change", () => this.gesichtSetzen(this.gesichtWahl.checked));
     if (this.gesichtWahl.checked) this.gesichtSetzen(true);
     this.shadowRoot.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); this.senden(); });
+    this.historieIx = -1;
+    this.historieEntwurf = "";
     this.shadowRoot.getElementById("eingabe").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); this.senden(); }
+      const feld = e.target;
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        // Am oberen/unteren Rand des Textes blaettern die Pfeile durch die
+        // zuletzt gesendeten Prompts (smilez, 20.12.2026). Mitten im
+        // mehrzeiligen Text bleiben sie, was sie sind.
+        const oben = feld.value.lastIndexOf("\n", feld.selectionStart - 1) === -1;
+        const unten = feld.value.indexOf("\n", feld.selectionStart) === -1;
+        if ((e.key === "ArrowUp" && oben) || (e.key === "ArrowDown" && unten)) {
+          const hist = this.historieLesen();
+          if (this.historieIx < 0) this.historieEntwurf = feld.value;
+          const s = historieSchritt(hist, this.historieIx,
+                                    e.key === "ArrowUp" ? -1 : 1, this.historieEntwurf);
+          if (s) {
+            e.preventDefault();
+            this.historieIx = s.ix;
+            feld.value = s.text;
+            feld.selectionStart = feld.selectionEnd = s.text.length;
+            this.eingabeNachziehen();
+            return;
+          }
+        }
+      }
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        const folge = listenFolge(feld.value, feld.selectionStart);
+        if (folge) {
+          feld.value = folge.text;
+          feld.selectionStart = feld.selectionEnd = folge.pos;
+          this.eingabeNachziehen();
+          if (folge.senden) this.senden();
+          return;
+        }
+        this.senden();
+      }
     });
     this.wahl.addEventListener("change", () => this.sitzungWechseln());
     // Neuer Chat und Archivieren (Regel „Sitzungen sind Themen", 09.12.2026):
@@ -326,7 +418,10 @@ class ChimeraChat extends HTMLElement {
     this.griff = this.shadowRoot.getElementById("griff");
     this.eingabeFest = this.hoeheLesen();
     this.eingabeNachziehen();
-    this.eingabe.addEventListener("input", () => this.eingabeNachziehen());
+    this.eingabe.addEventListener("input", () => {
+      this.historieIx = -1;       // eigene Eingabe: wieder am Entwurf
+      this.eingabeNachziehen();
+    });
     this.griff.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       const start = e.clientY;
@@ -377,11 +472,33 @@ class ChimeraChat extends HTMLElement {
     try { localStorage.setItem(EINGABE_SCHLUESSEL, String(this.eingabeFest)); } catch (_) { /* egal */ }
   }
 
+  /// Zuletzt gesendete Prompts lesen (JSON im Browser, Fehler = leer).
+  historieLesen() {
+    try {
+      const roh = JSON.parse(localStorage.getItem(HISTORIE_SCHLUESSEL) || "[]");
+      return Array.isArray(roh) ? roh.filter((x) => typeof x === "string") : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Einen gesendeten Prompt merken (vorn weg, wenn es zu viele werden).
+  historieMerken(text) {
+    if (!text || !String(text).trim()) return;
+    const h = this.historieLesen().filter((x) => x !== text);
+    h.push(text);
+    while (h.length > HISTORIE_MAX) h.shift();
+    try { localStorage.setItem(HISTORIE_SCHLUESSEL, JSON.stringify(h)); } catch (_) { /* egal */ }
+  }
+
   async senden() {
     const feld = this.shadowRoot.getElementById("eingabe");
     const text = feld.value.trim();
     if (!text || this.schreibgeschuetzt) return;
     feld.value = "";
+    this.historieMerken(text);
+    this.historieIx = -1;
+    this.historieEntwurf = "";
     // Auf die eingestellte Höhe zurück: Ein geleerter Kasten, der 12 Zeilen
     // hoch bleibt, nimmt dem Verlauf den Platz weg (smilez, 15.11.).
     this.eingabeNachziehen();
@@ -720,6 +837,8 @@ ChimeraChat.weichtAus = weichtAus;
 ChimeraChat.zerlegen = zerlegen;
 ChimeraChat.blaseSichtbar = blaseSichtbar;
 ChimeraChat.eingabeHoehe = eingabeHoehe;
+ChimeraChat.listenFolge = listenFolge;
+ChimeraChat.historieSchritt = historieSchritt;
 ChimeraChat.griffHoehe = griffHoehe;
 ChimeraChat.EINGABE_MIN = EINGABE_MIN;
 

@@ -1181,6 +1181,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Die Prompt-Eingabe im Web-Chat hat jetzt Listenfortsetzung und eine
+  Prompt-Historie** (20.12.2026, smilez: *„das prompt Eingabefeld … soll
+  funktionieren wie Obsidian / Claude"*). `1. …`/`1) …` und `- …` am
+  Zeilenanfang bekommen mit Enter die nächste Markierung (`2. …`), auf einer
+  leeren Listenzeile beendet Enter die Liste (Markierung fällt weg, Nachricht
+  geht ab). Pfeil hoch/runter am Rand des Textes blättert durch die letzten
+  50 gesendeten Prompts (im Browser gemerkt); mitten im Text bleiben die
+  Pfeile, was sie sind. Belege: `tests/js/chat_eingabe.mjs` **44 ok**
+  (17 neue Fälle an `listenFolge`/`historieSchritt`), `chat_eingabe`-Rahmen
+  grün, Gegenprobe 2/2 rot.
 - **Auf Ollamas Antwort wird ohne Zeitgrenze gewartet** (19.12.2026, smilez:
   *„Die Antwort die von ollama kommt, sowie die Zeit die es bis zur Antwort
   dauert braucht keine Grenze."*). Die 300-s-Grenze (`AUFRUF`) hat eine

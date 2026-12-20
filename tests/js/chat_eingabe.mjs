@@ -100,5 +100,59 @@ check("Verdichtungsmarke immer sichtbar", b("verdichtet", false), true);
 check("unbekannte Art bleibt weg", b("quatsch", true), false);
 check("leerer Eintrag bleibt weg", b(undefined, true), false);
 
+// --- Listenfortsetzung und Prompt-Historie (smilez, 20.12.2026) ---------
+// „1. …"/„- …" am Zeilenanfang bekommen mit Enter die naechste Markierung;
+// auf der leeren Listenzeile beendet Enter die Liste. Pfeil hoch/runter
+// blaettert durch die zuletzt gesendeten Prompts.
+const lf = klasse.listenFolge;
+if (typeof lf !== "function") {
+  console.log("  FAIL  listenFolge fehlt (umbenannt?) -- nicht pruefbar");
+  process.exit(1);
+}
+let r = lf("1. eins", 7);
+check("Nummerierung: naechste Nummer", r && `${r.text}|${r.pos}|${r.senden}`,
+      "1. eins\n2. |11|false");
+r = lf("1. eins\n2. zwei", 15);
+check("Nummerierung: zweite Zeile", r && r.text, "1. eins\n2. zwei\n3. ");
+r = lf("  1. eins", 9);
+check("Einrueckung bleibt", r && r.text, "  1. eins\n  2. ");
+r = lf("1) eins", 7);
+check("Klammer-Form 1) wird mitgefuehrt", r && r.text, "1) eins\n2) ");
+r = lf("- eins", 6);
+check("Bindestrich: naechster Punkt", r && r.text, "- eins\n- ");
+r = lf("1. eins\n2. ", 11);
+check("leere Nummernzeile beendet die Liste und sendet", r && `${r.text}|${r.pos}|${r.senden}`,
+      "1. eins\n|8|true");
+r = lf("- eins\n- ", 9);
+check("leerer Punkt beendet die Liste und sendet", r && `${r.text}|${r.senden}`,
+      "- eins\n|true");
+r = lf("hallo", 5);
+check("keine Listenzeile: kein Eingriff", r, null);
+r = lf("Text 1. mittendrin", 18);
+check("Nummer mitten in der Zeile zaehlt nicht", r, null);
+r = lf("1. eins", 2);
+check("Schreibzeiger in der Markierung: kein Eingriff", r, null);
+r = lf("1. eins", 5);
+check("Teilen mitten im Text: Rest nach unten", r && `${r.text}|${r.pos}`,
+      "1. ei\n2. ns|9");
+
+const hs = klasse.historieSchritt;
+if (typeof hs !== "function") {
+  console.log("  FAIL  historieSchritt fehlt (umbenannt?) -- nicht pruefbar");
+  process.exit(1);
+}
+const hist = ["erster", "zweiter"];
+let h1 = hs(hist, -1, -1, "entwurf");
+check("Pfeil hoch: der letzte Prompt", h1 && `${h1.ix}|${h1.text}`, "1|zweiter");
+let h2 = hs(hist, 1, -1, "entwurf");
+check("nochmal hoch: der vorige", h2 && `${h2.ix}|${h2.text}`, "0|erster");
+check("am aeltesten angekommen: kein Schritt", hs(hist, 0, -1, "entwurf"), null);
+let h3 = hs(hist, 0, 1, "entwurf");
+check("Pfeil runter: naechster", h3 && `${h3.ix}|${h3.text}`, "1|zweiter");
+let h4 = hs(hist, 1, 1, "entwurf");
+check("unten angekommen: zurueck zum Entwurf", h4 && `${h4.ix}|${h4.text}`, "-1|entwurf");
+check("ohne Historie: kein Schritt", hs([], -1, -1, ""), null);
+check("runter ohne Verlauf: kein Schritt", hs(hist, -1, 1, ""), null);
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
