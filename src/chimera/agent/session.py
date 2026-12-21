@@ -116,6 +116,24 @@ TURN_FRIST_S = 300.0
 
 DIRECT = Channel("direkt", mode="text")
 
+def _werkzeugschritte(steps) -> list[dict]:
+    """Die Werkzeugschritte eines Umlaufs, schlank fuer den Chat-Strom.
+
+    Aus ``Result.steps`` (``Step(kind="tool", tool=…, detail=…, dauer_ms=…,
+    weg=…)``) wird ``[{werkzeug, text, dauer_ms, weg}]`` (21.12.2026) —
+    nur ``tool``-Schritte, nur die vier Felder. Andere Schritte (warn, error,
+    blocked) sind nichts für die Anzeige.
+    """
+    out: list[dict] = []
+    for s in steps or ():
+        if getattr(s, "kind", "") != "tool":
+            continue
+        out.append({"werkzeug": str(getattr(s, "tool", "") or ""),
+                    "text": str(getattr(s, "detail", "") or ""),
+                    "dauer_ms": int(getattr(s, "dauer_ms", 0) or 0),
+                    "weg": str(getattr(s, "weg", "") or "")})
+    return out
+
 @dataclass
 class Turn:
     """Was ein Umlauf gekostet und gebracht hat — fürs Protokoll."""
@@ -131,6 +149,9 @@ class Turn:
     #: Was dieser Umlauf laut Anbieter gekostet hat (DESIGN „Verbrauch"
     #: 15.11.2026). Leer heisst: der Anbieter hat nichts gemeldet.
     verbrauch: dict = field(default_factory=dict)
+    #: Werkzeugaufrufe des Umlaufs für die ausklappbare Zeile im Chat
+    #: (21.12.2026): [{"werkzeug", "text", "dauer_ms", "weg"}].
+    schritte: list[dict] = field(default_factory=list)
 
 @dataclass
 class Session:
@@ -198,7 +219,8 @@ class Session:
     # --- Ereignisstrom (Regel 5s) -----------------------------------------
 
     def emit(self, art: str, tuer: str, text: str = "", ref: str = "",
-             gedacht: str = "") -> dict:
+             gedacht: str = "",
+             schritte: list[dict] | None = None) -> dict:
         """Ein Ereignis mit laufender Nummer an alle Abonnenten verteilen.
 
         Ein Abonnent ist eine Funktion ``f(ereignis) -> bool``; gibt sie
@@ -214,6 +236,10 @@ class Session:
             # sonst so schlank wie bisher (Strom, Spiegel, Tests).
             if gedacht:
                 ev["gedacht"] = gedacht
+            # Werkzeugaufrufe nur mitschicken, wenn es welche gab — der Strom
+            # bleibt sonst so schlank wie bisher (wie beim Denktext).
+            if schritte:
+                ev["schritte"] = schritte
             self._strom.append(ev)
             if len(self._strom) > self.strom_size:
                 del self._strom[: len(self._strom) - self.strom_size]
@@ -632,6 +658,7 @@ class Session:
                     tool_calls=getattr(result, "tool_calls", 0),
                     fell_back=getattr(result, "fell_back", False),
                     verbrauch=dict(getattr(result, "verbrauch", {}) or {}),
+                    schritte=_werkzeugschritte(getattr(result, "steps", None)),
                 )
             except Exception as exc:                  # noqa: BLE001
                 log.exception("Umlauf auf Kanal %s gescheitert", channel.name)
@@ -648,7 +675,8 @@ class Session:
             self._verbrauch_melden(turn)
             self.emit("fehler" if turn.error else "antwort",
                       channel.name, turn.text, ref,
-                      gedacht=getattr(turn, "gedacht", ""))
+                      gedacht=getattr(turn, "gedacht", ""),
+                      schritte=turn.schritte)
             self.letzter_kennwert = (turn.provider or "", turn.model or "")
             self._turns.append(turn)
             if len(self._turns) > self.log_size:

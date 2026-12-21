@@ -33,6 +33,10 @@ pub struct Ereignis {
     /// Denktext des Modells, wenn der Anbieter ihn liefert (smilez, 12.12.2026).
     /// Leer heisst: kein Denktext -- das Feld wird dann nicht mitgeschickt.
     pub gedacht: String,
+    /// Werkzeugaufrufe des Umlaufs (21.12.2026): Liste von
+    /// {werkzeug, text, dauer_ms, weg}. `Value::Null` heisst: keine --
+    /// das Feld wird dann nicht mitgeschickt.
+    pub schritte: Value,
 }
 
 /// Aus einer Zeile `{"ereignis":{..}}` das Ereignis lesen, sonst `None`.
@@ -45,6 +49,7 @@ pub fn ereignis_aus(zeile: &Value) -> Option<Ereignis> {
         text: e.get("text").and_then(Value::as_str).unwrap_or("").to_string(),
         bezug: e.get("ref").and_then(Value::as_str).unwrap_or("").to_string(),
         gedacht: e.get("gedacht").and_then(Value::as_str).unwrap_or("").to_string(),
+        schritte: e.get("schritte").cloned().unwrap_or(Value::Null),
     })
 }
 
@@ -126,7 +131,7 @@ mod tests {
         let z = json!({"ereignis": {"nr": 3, "art": "antwort", "tuer": "web", "text": "hi", "ref": "r"}});
         assert_eq!(
             ereignis_aus(&z),
-            Some(Ereignis { nr: 3, art: "antwort".into(), tuer: "web".into(), text: "hi".into(), bezug: "r".into(), gedacht: String::new() })
+            Some(Ereignis { nr: 3, art: "antwort".into(), tuer: "web".into(), text: "hi".into(), bezug: "r".into(), gedacht: String::new(), schritte: Value::Null })
         );
     }
 

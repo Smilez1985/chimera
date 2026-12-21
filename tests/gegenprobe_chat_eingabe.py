@@ -54,6 +54,16 @@ VERFAELSCHUNGEN = [
         '.replace(/\\$ARGUMENTS/g, "")',
     ),
     (
+        "Werkzeugzeile ohne Dauer (Zeit verloren)",
+        '    if (d) teile.push(d);',
+        '    if (false) teile.push(d);',
+    ),
+    (
+        "Werkzeugzeile ohne Titel",
+        "  const titel = zeilen.length === 1",
+        "  const titel = false && zeilen.length === 1",
+    ),
+    (
         "/suche beauftragt web_suche nicht",
         '      + ". Nutze das Werkzeug web_suche und antworte mit Quellen." };',
         '      + ". Antworte aus dem Gedaechtnis." };',

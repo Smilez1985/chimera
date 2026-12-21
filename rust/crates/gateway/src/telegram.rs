@@ -1560,7 +1560,7 @@ mod tests {
     }
 
     fn ev(art: &str, tuer: &str, text: &str) -> Ereignis {
-        Ereignis { nr: 1, art: art.into(), tuer: tuer.into(), text: text.into(), bezug: String::new(), gedacht: String::new() }
+        Ereignis { nr: 1, art: art.into(), tuer: tuer.into(), text: text.into(), bezug: String::new(), gedacht: String::new(), schritte: serde_json::Value::Null }
     }
 
     #[test]

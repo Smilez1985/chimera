@@ -34,6 +34,20 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Werkzeugaufrufe im Web-Chat als eigene, ausklappbare Zeile** (21.12.2026,
+  Auftrag smilez 15.11.). Zugeklappt `⚙ read_file` (bei mehreren `⚙ n
+  Werkzeugaufrufe`), aufgeklappt je Aufruf Name, Kurzfassung des Ergebnisses,
+  Dauer und ob er **nativ** (`tool_calls`) oder als **Rückfall** (Aufruf im
+  Text) lief. Dazu misst der Loop an der Ausführungsstelle Dauer und Weg
+  (`Step.dauer_ms`, `Step.weg`, 0/"" = nicht gemessen), `Session.ask` gibt
+  `schritte` (nur `tool`-Schritte, vier Felder) im Ereignis `antwort` mit
+  — nur wenn es welche gab, wie `gedacht` —, das Gateway reicht sie durch
+  (`sitzung::Ereignis.schritte`, `ereignis_json`). Belege:
+  `tests/test_chat_werkzeug.py` 21 ok, `tests/gegenprobe_chat_werkzeug.py`
+  **2/2 rot** (Schritte leer, Turn ohne Schritte), `tests/test_agent.py`
+  255 ok (Weg nativ, Dauer > 0), `tests/js/chat_eingabe.mjs` 100 ok
+  (`werkzeugListe`, `dauerText`), `tests/gegenprobe_chat_eingabe.py` 8/8 rot,
+  `cargo test -p chimera-gateway` 663 + 6 ok.
 - **Eigene Slash-Befehle als Dateien: `<heim>/befehle/*.md`** (21.12.2026,
   Claude-Code/Codex-Muster). Dateiname = Befehlsname; oben optional ein
   Frontmatter (`description:` oder `beschreibung:`), darunter der Prompt-

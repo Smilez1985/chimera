@@ -1010,6 +1010,10 @@ fn login(z: &Zustand, a: &Anfrage) -> Antwort {
 
 fn ereignis_json(e: &sitzung::Ereignis) -> Value {
     let mut o = json!({"nr": e.nr, "art": e.art, "tuer": e.tuer, "text": e.text, "ref": e.bezug});
+    // Werkzeugaufrufe (21.12.2026): nur mitschicken, wenn es welche gab.
+    if !e.schritte.is_null() {
+        o["schritte"] = e.schritte.clone();
+    }
     // Denktext nur mitschicken, wenn es einen gibt (Strom bleibt schlank).
     if !e.gedacht.is_empty() {
         o["gedacht"] = json!(e.gedacht);

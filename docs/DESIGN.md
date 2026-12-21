@@ -2278,6 +2278,20 @@ Zwei Dinge folgen daraus, das eine ist gebaut, das andere bestellt:
   heute nur die fertige Antwort (Grund: die Sitzung ist ein Textstrom,
   Regel 5s).
 
+  **Gebaut (21.12.2026).** `Step` trägt `dauer_ms` (an der Ausführungsstelle
+  mit `time.monotonic()` gemessen; 0 = nicht gemessen) und `weg` (`"nativ"`
+  oder `"text"`); `Session.ask` macht daraus `schritte = [{werkzeug, text,
+  dauer_ms, weg}]` (nur `tool`-Schritte) und legt sie ins Ereignis `antwort`
+  — nur wenn nicht leer, wie `gedacht`. Das Gateway reicht das Feld durch
+  (`sitzung::Ereignis.schritte`, `ereignis_json`), `chat.js` rendert ein
+  `<details class="werkzeuge">` unter der Blase (`werkzeugListe`,
+  `dauerText`; zugeklappt `⚙ name` bzw. `⚙ n Werkzeugaufrufe`).
+  **Abweichung:** Zu den Argumenten stehen dort **Name, Ergebnis-Kurzfassung,
+  Dauer, Weg** — die Argumente selbst nicht: `Step.detail` ist heute das
+  Ergebnis (`out[:80]`), nicht die Argumente; die stehen im Protokoll
+  (`log.info("Werkzeug … %s -> …")`). Wenn sie in der Zeile stehen sollen,
+  braucht `Step` ein eigenes Feld (klein, offen notiert).
+
 ### Architekturregel 5m — Die Web-Oberfläche ist eine Plattform aus Modulen
 
 Fassung 2 (smilez, 30.10.): Die Oberfläche ist kein Konfigurationsformular,

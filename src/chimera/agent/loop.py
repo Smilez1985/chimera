@@ -418,6 +418,12 @@ class Step:
     kind: str                  # "text", "tool", "blocked", "error"
     detail: str = ""
     tool: str | None = None
+    #: Wie lange ein Werkzeugaufruf dauerte, in Millisekunden (21.12.2026).
+    #: 0 heißt: nicht gemessen. Für die ausklappbare Zeile im Web-Chat.
+    dauer_ms: int = 0
+    #: Welcher Weg: "nativ" (tool_calls des Modells) oder "text" (Rückfall:
+    #: das Modell schrieb den Aufruf als JSON). "" heißt unbekannt.
+    weg: str = ""
 
 
 @dataclass
@@ -891,7 +897,7 @@ class Agent:
                     for aufruf in aufrufe[:MAX_WERKZEUGE_JE_RUNDE]:
                         out = self._fuehre_aus(aufruf["name"],
                                                aufruf.get("argumente") or {},
-                                               steps)
+                                               steps, weg="text")
                         self.history.append({"role": "tool", "content": out,
                                              "tool_name": aufruf["name"]})
                         if self._recht_stopp(steps):
@@ -968,9 +974,11 @@ class Agent:
             # ist "arbeitet" (Tastatur), alles nach draussen "werkzeug"
             # (Presslufthammer). Vorher meldete jeder Aufruf "arbeitet".
             self._state(zustand_fuer(name))
+            _start = _t.monotonic()
             out = self.tools.call(name, args)
             self.guard.record(name, args, out)
-            steps.append(Step("tool", out[:80], name))
+            steps.append(Step("tool", out[:80], name,
+                              int((_t.monotonic() - _start) * 1000), "text"))
             # Rechte-Schleife zaehlen (smilez, 12.12.2026)
             self._recht_buchen(name, out, steps)
             # Was preflight repariert hat, MUSS beim Modell ankommen (Befund
@@ -1028,7 +1036,8 @@ class Agent:
             self._state("spricht")
         return text
 
-    def _fuehre_aus(self, name: str, args: dict, steps: list[Step]) -> str:
+    def _fuehre_aus(self, name: str, args: dict, steps: list[Step],
+                    weg: str = "nativ") -> str:
         """Ein Werkzeug ausführen, das das Modell selbst benannt hat (Regel „Aufrufe, nicht Text“).
 
         Dieselben Schranken wie im Textweg: unbekanntes Werkzeug, Schleife,
@@ -1079,7 +1088,8 @@ class Agent:
         start = _t.monotonic()
         out = self.tools.call(name, args)
         self.guard.record(name, args, out)
-        steps.append(Step("tool", out[:80], name))
+        steps.append(Step("tool", out[:80], name,
+                          int((_t.monotonic() - start) * 1000), weg))
         # Rechte-Schleife zaehlen (smilez, 12.12.2026) -- DIES ist die Stelle,
         # die im Betrieb laeuft; die zweite in `_run` ist der Text-Weg.
         self._recht_buchen(name, out, steps)

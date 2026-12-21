@@ -144,6 +144,36 @@ const CHAT_BEFEHLE = [
 ];
 
 /// Was passt zu dem, was im Feld steht? [] heisst: Menue zu.
+/// Dauer eines Werkzeugaufrufs, kurz und deutsch (21.12.2026).
+/// 0 heisst "nicht gemessen" -- dann bleibt der Text leer, keine erfundene Zahl.
+function dauerText(ms) {
+  if (!ms || ms < 0) return "";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  return `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+}
+
+/// Aus den `schritte` des Antwort-Ereignisses die Anzeige machen:
+/// Titel („⚙ name" oder „⚙ n Werkzeugaufrufe") und je Aufruf eine Zeile.
+/// Reine Funktion, damit man sie ohne Browser pruefen kann.
+function werkzeugListe(schritte) {
+  const roh = Array.isArray(schritte) ? schritte : [];
+  const zeilen = [];
+  for (const w of roh) {
+    if (!w || !w.werkzeug) continue;
+    const teile = [w.text || ""];
+    const d = dauerText(w.dauer_ms);
+    if (d) teile.push(d);
+    if (w.weg === "nativ") teile.push("nativ");
+    else if (w.weg === "text") teile.push("Rückfall");
+    zeilen.push({ werkzeug: String(w.werkzeug), text: teile.filter(Boolean).join(" · ") });
+  }
+  if (!zeilen.length) return null;
+  const titel = zeilen.length === 1
+    ? `⚙ ${zeilen[0].werkzeug}`
+    : `⚙ ${zeilen.length} Werkzeugaufrufe`;
+  return { titel, zeilen };
+}
+
 function befehleFiltern(text, eigene) {
   if (typeof text !== "string" || text[0] !== "/") return [];
   const rest = text.slice(1);
@@ -247,6 +277,16 @@ class ChimeraChat extends HTMLElement {
         .m details.denken pre { margin: .3rem 0 0; padding: .4rem .5rem; max-height: 14rem;
           overflow: auto; white-space: pre-wrap; font-size: .78rem;
           background: rgba(0,0,0,.12); border-radius: .35rem; }
+        /* Werkzeugaufrufe: eigene, ausklappbare Zeile unter der Antwort
+           (21.12.2026). Zugeklappt dezent, aufgeklappt Name + Kurzfassung. */
+        .m details.werkzeuge { margin-top: .4rem; }
+        .m details.werkzeuge summary { cursor: pointer; font-size: .8rem; color: var(--gedimmt, #888); }
+        .m details.werkzeuge ul { margin: .3rem 0 0; padding: .4rem .5rem .4rem 1.4rem;
+          max-height: 14rem; overflow: auto; font-size: .78rem;
+          background: rgba(0,0,0,.12); border-radius: .35rem; }
+        .m details.werkzeuge li { margin: .15rem 0; }
+        .m details.werkzeuge .w { font-weight: 600; }
+        .m details.werkzeuge .t { color: var(--gedimmt, #999); }
         .m.weicht-links { margin-left: var(--frei, 126px); }
         .ich { margin-left:auto; background:#2f4a8a; }
         .sie { margin-right:auto; background:var(--rd); }
@@ -881,6 +921,33 @@ class ChimeraChat extends HTMLElement {
         det.appendChild(pre);
         d.appendChild(det);
       }
+      // Werkzeugaufrufe (21.12.2026): eigene, ausklappbare Zeile -- wie der
+      // Denktext zugeklappt, kein Zustand im Server.
+      const wl = werkzeugListe(e.schritte);
+      if (wl) {
+        const dw = document.createElement("details");
+        dw.className = "werkzeuge";
+        const sw = document.createElement("summary");
+        sw.textContent = wl.titel;
+        dw.appendChild(sw);
+        const ul = document.createElement("ul");
+        for (const z of wl.zeilen) {
+          const li = document.createElement("li");
+          const b = document.createElement("span");
+          b.className = "w";
+          b.textContent = z.werkzeug;
+          li.appendChild(b);
+          if (z.text) {
+            const t = document.createElement("span");
+            t.className = "t";
+            t.textContent = " " + z.text;
+            li.appendChild(t);
+          }
+          ul.appendChild(li);
+        }
+        dw.appendChild(ul);
+        d.appendChild(dw);
+      }
     }
     else if (e.art === "zustand") this.denkt.textContent = e.text;
     else if (e.art === "umgeleitet" || e.art === "wechsel" || e.art === "neu") this.blase("sys", e.text);
@@ -1227,6 +1294,8 @@ ChimeraChat.befehleFiltern = befehleFiltern;
 ChimeraChat.befehlDeuten = befehlDeuten;
 ChimeraChat.CHAT_BEFEHLE = CHAT_BEFEHLE;
 ChimeraChat.atWort = atWort;
+ChimeraChat.werkzeugListe = werkzeugListe;
+ChimeraChat.dauerText = dauerText;
 ChimeraChat.befehlFuellen = befehlFuellen;
 ChimeraChat.griffHoehe = griffHoehe;
 ChimeraChat.EINGABE_MIN = EINGABE_MIN;

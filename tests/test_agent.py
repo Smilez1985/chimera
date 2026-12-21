@@ -846,6 +846,16 @@ with tempfile.TemporaryDirectory() as td:
     check("unbekanntes Werkzeug als Fehlertext",
           "gibt es nicht" in werkzeuge[1]["content"], True)
     check("Werkzeugaufrufe mitgezaehlt", res.tool_calls, 2)
+    # Werkzeugaufrufe als ausklappbare Zeile (21.12.2026): Step traegt Dauer
+    # und Weg, gemessen an der Ausfuehrungsstelle -- nicht erfunden.
+    # Der unbekannte zweite Aufruf wird ein error-Schritt, kein tool-Schritt.
+    _toolsteps = [x for x in res.steps if x.kind == "tool"]
+    _errorsteps = [x for x in res.steps if x.kind == "error"]
+    check("ein Werkzeugschritt (der zweite war unbekannt)", len(_toolsteps), 1)
+    check("unbekanntes Werkzeug als error-Schritt", len(_errorsteps), 1)
+    check("nativ: Weg benannt", _toolsteps[0].weg, "nativ")
+    check("nativ: Dauer gemessen", _toolsteps[0].dauer_ms > 0, True)
+    check("nativ: Ergebnis kurz im Schritt", bool(_toolsteps[0].detail), True)
 
 print()
 # --- moods: welche Ausdruecke gibt es? (15.11., aus dem Web-Chat) ---

@@ -615,7 +615,7 @@ fn lesen_prueft_die_sitzungs_id() {
 }
 
 fn ev(nr: u64) -> sitzung::Ereignis {
-    sitzung::Ereignis { nr, art: "antwort".into(), tuer: "web".into(), text: format!("t{nr}"), bezug: String::new(), gedacht: String::new() }
+    sitzung::Ereignis { nr, art: "antwort".into(), tuer: "web".into(), text: format!("t{nr}"), bezug: String::new(), gedacht: String::new(), schritte: serde_json::Value::Null }
 }
 
 #[test]
@@ -1882,4 +1882,19 @@ fn kennwortwechsel_schreibt_und_meldet_andere_ab() {
     // Mit dem neuen Kennwort kommt man wieder herein, mit dem alten nicht.
     assert_eq!(behandle(&z, &a("POST", "/api/login", "", br#"{"passwort":"neues-pw-1"}"#)).status, 200);
     assert_eq!(behandle(&z, &a("POST", "/api/login", "", br#"{"passwort":"geheim-pw-1"}"#)).status, 401);
+}
+
+#[test]
+fn ereignis_json_reicht_werkzeugschritte_durch() {
+    // 21.12.2026: Werkzeugaufrufe als ausklappbare Zeile im Web-Chat.
+    let mut e = ev(1);
+    let ohne = ereignis_json(&e);
+    assert!(ohne.get("schritte").is_none(), "ohne Schritte kein Feld: {ohne}");
+    e.schritte = serde_json::json!([
+        {"werkzeug": "read_file", "text": "3 Zeilen", "dauer_ms": 5, "weg": "nativ"}
+    ]);
+    let mit = ereignis_json(&e);
+    assert_eq!(mit["schritte"][0]["werkzeug"], "read_file");
+    assert_eq!(mit["schritte"][0]["dauer_ms"], 5);
+    assert_eq!(mit["schritte"][0]["weg"], "nativ");
 }

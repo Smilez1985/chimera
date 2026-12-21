@@ -232,5 +232,36 @@ check("befehlDeuten: eigener Befehl Text gefüllt", del && del.text,
 check("Filter: eigener Befehl erscheint", bf("/zus", eig).map((x) => x.name).join(","),
       "zusammenfassen");
 
+// --- Werkzeugaufrufe als ausklappbare Zeile (21.12.2026) -----------------
+const wlFn = klasse.werkzeugListe;
+if (typeof wlFn === "function") {
+  check("werkzeugListe: leer -> null", wlFn([]), null);
+  check("werkzeugListe: kein Array -> null", wlFn(undefined), null);
+  check("werkzeugListe: Eintrag ohne Name zaehlt nicht",
+        wlFn([{ text: "x" }]), null);
+  const einer = wlFn([{ werkzeug: "web_suche", text: "3 Treffer", dauer_ms: 420, weg: "nativ" }]);
+  check("werkzeugListe: einer -> Name im Titel", einer && einer.titel, "⚙ web_suche");
+  check("werkzeugListe: einer -> eine Zeile", einer && einer.zeilen.length, 1);
+  check("werkzeugListe: Zeile nennt Dauer und Weg", einer && einer.zeilen[0].text,
+        "3 Treffer · 420 ms · nativ");
+  const zwei = wlFn([
+    { werkzeug: "run_command", text: "ok", dauer_ms: 1500, weg: "text" },
+    { werkzeug: "read_file", text: "", dauer_ms: 0, weg: "" },
+  ]);
+  check("werkzeugListe: mehrere -> Anzahl im Titel", zwei && zwei.titel,
+        "⚙ 2 Werkzeugaufrufe");
+  check("werkzeugListe: Rueckfall benannt", zwei && zwei.zeilen[0].text,
+        "ok · 1,5 s · Rückfall");
+  check("werkzeugListe: ohne Dauer keine Zahl", zwei && zwei.zeilen[1].text, "");
+  check("werkzeugListe: Schritte ohne Namen ignoriert",
+        wlFn([{ werkzeug: "", text: "x" }, { werkzeug: "a", text: "", dauer_ms: 0, weg: "" }]).titel,
+        "⚙ a");
+  check("dauerText: 0 heisst ungemessen", klasse.dauerText(0), "");
+  check("dauerText: unter einer Sekunde in ms", klasse.dauerText(80), "80 ms");
+  check("dauerText: Sekunden mit Komma", klasse.dauerText(2340), "2,3 s");
+} else {
+  check("werkzeugListe fehlt", false, true);
+}
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
