@@ -34,6 +34,16 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Entscheidungsprotokoll nur bei Wechsel — `Gesicht: Entscheidung
+  <zustand>|<mood>|<quelle>`** (21.12.2026, Noisy-Recon). `signatur()` und
+  `Face._protokoll()` in `agent/face.py`: eine INFO-Zeile, nur wenn sich
+  Zustand, Ausdruck oder Auslöser (`zustand`, `agent`, `filler`,
+  `filler-ablauf`, `ablauf`) ändern — kein Takt, kein neuer Faden. Vorher
+  stand nur `log.debug` (im Dienst aus; gemessen 21.12.: 0 face-Zeilen in
+  24 h Journal, 1033 Journalzeilen in 1 h insgesamt). Belege:
+  `tests/test_entscheidungsprotokoll.py` 17 ok (Signatur; Zeile je Wechsel;
+  100 Takte ohne Wechsel = 0 neue Zeilen), `tests/gegenprobe_entscheidungs-
+  protokoll.py` **2/2 rot** (Vergleich entfernt; Quelle fehlt in der Signatur).
 - **Zustands-Frist: ein hängender Zustand fällt nach 10 Minuten auf `wartet`
   zurück** (21.12.2026, Auftrag smilez aus dem Noisy-Recon: „Ein hängender
   Zustand hat keine Frist"). `Agent._state` schreibt bei jedem

@@ -587,6 +587,21 @@ nie gemeldet, das Gesicht blieb nach der ersten Antwort stehen.
     in dieser Zeit `wartet`; sobald die Antwort da ist, meldet die Schleife
     ihren Zustand neu.
 
+12. **Entscheidungsprotokoll nur bei Wechsel** (21.12.2026, Noisy-Recon:
+    *„Entscheidungsprotokoll nur bei Wechsel"*). `signatur(zustand, mood,
+    quelle)` in `agent/face.py` bildet die Signatur (`denkt|THINKING|zustand`
+    …), `Face._protokoll(quelle)` schreibt **eine Zeile auf INFO**
+    („Gesicht: Entscheidung …") — nur wenn sich die Signatur ändert. Die
+    verstreuten `log.debug`-Zeilen im Modul sieht der Dienst nicht (DEBUG
+    ist aus; gemessen 21.12.: **0** face-Zeilen in 24 h Journal); gemessen
+    für die Größenordnung: 1033 Journalzeilen in 1 h gesamt. Aufgerufen an
+    den Stellen, an denen ein Wechsel tatsächlich festgestellt wird:
+    `show_state` (`zustand`), `set_by_name` (`agent`), `set_filler` und
+    `_filler_ablauf` (`filler`, `filler-ablauf`), `_ablauf` (`ablauf`). Kein
+    Takt, kein neuer Faden. **Grenze:** die Signatur führt die „Kandidaten"
+    der Auswahl (Zufall/Filler-Auswahl) nicht mit — sie beschreibt das, was
+    **gezeigt** wird, und wer es gesetzt hat.
+
 #### Regel „Ambiente“ — das Gerät tut auch ohne Ansprache etwas (smilez, 15.11.2026)
 
 *„ab und zu Bing rauchen oder Joint rauchen, morgens Kaffee trinken etc.

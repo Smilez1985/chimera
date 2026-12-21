@@ -119,6 +119,18 @@ AGENT_MIN_S = 10.0     # kuerzer sieht niemand -- und laenger braucht ein
 AGENT_MAX_S = 60.0     # laenger gehoert das Gesicht dem System
 
 
+def signatur(zustand: str | None, mood: str | None, quelle: str = "") -> str:
+    """Die Signatur fuer das Entscheidungsprotokoll (21.12.2026).
+
+    Noisy-Recon: eine Zeile je **Wechsel**, nicht je Takt. Die Signatur
+    besteht aus dem, was den sichtbaren Zustand ausmacht: dem
+    Agentenzustand (``None`` = wartet), dem Ausdruck, der jetzt steht, und
+    wer ihn gesetzt hat (``zustand``, ``agent``, ``filler``, ``ablauf``).
+    Bleibt die Signatur gleich, gibt es keine neue Zeile.
+    """
+    return "%s|%s|%s" % (zustand or "wartet", mood or "-", quelle or "-")
+
+
 class Face:
     """Setzt Ausdrücke auf dem Renderer-Zustand."""
 
@@ -166,6 +178,24 @@ class Face:
 
     # --- eigene Ausdrücke -----------------------------------------------
 
+    #: Letzte protokollierte Signatur (`_protokoll`, 21.12.2026)
+    _letzte_signatur: str = ""
+
+    def _protokoll(self, quelle: str) -> None:
+        """Eine Zeile ins Journal -- nur wenn sich die Signatur aendert.
+
+        Die verstreuten ``log.debug``-Zeilen in diesem Modul sieht niemand
+        (DEBUG ist im Dienst aus; gemessen 21.12.: 0 face-Zeilen in 24 h
+        Journal). Diese Zeile steht auf INFO und nennt in einem Satz, was
+        jetzt gilt und wer es entschieden hat (Noisy-Recon: „Entscheidungs-
+        protokoll nur bei Wechsel"). Kein Takt, kein Faden.
+        """
+        sig = signatur(self._zustand, self.state.mood_name, quelle)
+        if sig == self._letzte_signatur:
+            return
+        self._letzte_signatur = sig
+        log.info("Gesicht: Entscheidung %s", sig)
+
     def anlegen(self, name: str, *, von: str = "", felder: dict | None = None):
         """Einen Ausdruck erfinden und behalten (DESIGN 3.3b)."""
         if self.ablage is None:
@@ -204,6 +234,7 @@ class Face:
         if sekunden <= 0:
             sekunden = self.filler_sekunden
         self.state.set_mood(mood, hard=False)
+        self._protokoll("filler")
         self._filler = True
         self._last_state = ""
         self._haelt_bis = self._uhr() + sekunden
@@ -233,6 +264,7 @@ class Face:
         ruhe = self._ruhemood()
         if ruhe is not None and not zustand_zeigt:
             self.state.set_mood(ruhe)
+        self._protokoll("filler-ablauf")
 
     def _filler_beenden(self) -> None:
         """Einen laufenden Filler abbrechen (ein Zustand kommt herein)."""
@@ -307,6 +339,7 @@ class Face:
                 log.debug("Zustand %r laeuft -- Ausdruck %r ueberdeckt ihn",
                           self._zustand, eigenname)
         self.state.set_mood(mood, hard=hard)
+        self._protokoll("agent")
         # Der Agent hat hier bewusst gewählt — das ist der Ausdruck, zu dem
         # `wartet` zurückkehrt (Regel „Sprechgesicht" 6).
         self._agent_mood = eigenname
@@ -459,6 +492,7 @@ class Face:
             return
         if zurueck_mood is not None:
             self.state.set_mood(zurueck_mood)
+        self._protokoll("ablauf")
 
     def _ruhemood(self) -> dict | None:
         """Der Ausdruck des Ruhezustands (``IDLE``), oder ``None``."""
@@ -544,6 +578,7 @@ class Face:
         self._last_state = what
 
         if what == "wartet" and self._ruhegesicht():
+            self._protokoll("zustand")
             return
 
         for candidate in STATE_MOODS.get(what, ()):
@@ -552,11 +587,14 @@ class Face:
                 if (self.state.mood is not None
                         and self.state.mood_name == candidate
                         and not self._haelt()):
+                    self._protokoll("zustand")
                     return                      # steht schon — nichts zu tun
                 self.state.set_mood(self.moods.get(candidate),
                                     hard=(what in HARD_STATES))
+                self._protokoll("zustand")
                 return
         log.debug("Kein Ausdruck für Zustand %r", what)
+        self._protokoll("zustand")
 
     @property
     def zustand_aktiv(self) -> bool:

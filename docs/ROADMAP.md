@@ -416,14 +416,6 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
       `technischer_grund_wird_benannt_statt_belegt`). **Offen:** falls es
       wieder auftritt, sagt die Meldung den Grund — dann Ursache beheben.
 
-### Aus dem Noisy-Recon (15.11.2026) — zwei Lücken, die dort offen sind
-
-- [ ] **Entscheidungsprotokoll nur bei Wechsel.** Noisy schreibt eine Zeile
-      nur, wenn sich die Signatur (Zustand, Mood, Kandidat, Szene) ändert —
-      das hielt 11 241 Zeilen in 4,5 h klein (`noisy_orchestrator.py:458-511`).
-      Für Chimera billig und beim Debuggen des Mood-Wechsels sofort nützlich
-      (heute steht je Wechsel nichts Zusammenhängendes im Journal).
-
 ## Phase Web-Einstellungen — Gesicht und Avatar im Browser (smilez, 15.11.2026)
 
 Auftrag: *„schau dir die Logik sowie die webui Module zum Einstellen von
