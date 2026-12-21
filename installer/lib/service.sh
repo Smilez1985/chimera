@@ -60,19 +60,24 @@ service_unit_pfad()  { rootpath "/etc/systemd/system/$CHIMERA_DIENST"; }
 service_stand_pfad() { rootpath "$CHIMERA_STATE/dienst-stand"; }
 
 # Ein Dienst je Anzeigeart (DESIGN 6e, Ergaenzung 11.10.2026).
-# Die Unit ist ein systemd-Template chimera@<typ>.service; %i ist der Typ
-# (whisplay, gamepi13, <e-paper-modell>, keine). Der alte Name
-# chimera.service bleibt als ALIAS-SYMLINK auf die erkannte Instanz
-# bestehen -- Socket (Service=), Gateway-Neustart und Rueckbau nennen ihn
-# weiter und treffen immer die aktuelle Anzeige.
-service_template_pfad() { rootpath "/etc/systemd/system/chimera@.service"; }
+# Fuer JEDEN bekannten Typ steht eine Unit-Datei chimera-<typ>.service da
+# (whisplay, gamepi13, <e-paper-modell>, keine) -- enabled und gestartet
+# ist nur die der erkannten Anzeige. Der alte Name chimera.service bleibt
+# als ALIAS-SYMLINK auf die erkannte Unit bestehen -- Socket (Service=),
+# Gateway-Neustart und Rueckbau nennen ihn weiter.
+#
+# Kein systemd-Template chimera@<typ>.service: systemd 257 loest einen
+# Alias-Symlink auf eine TEMPLATE-INSTANZ nicht auf ("Unit chimera.service
+# not found", am Pi 21.12.2026 gemessen); auf eine regulaere Unit wie
+# chimera-whisplay.service schon.
+service_typen_pfad()    { rootpath "/etc/systemd/system/chimera-$1.service"; }
 service_alias_pfad()    { rootpath "/etc/systemd/system/$CHIMERA_DIENST"; }
-service_instanz_name()  { printf 'chimera@%s.service' "$1"; }
+service_instanz_name()  { printf 'chimera-%s.service' "$1"; }
 
 # Die bekannten Typen kommen aus display.json -- derselben Quelle, die
 # display_list auch nennt. Keine zweite Liste im Installer.
 service_typen() {
-	for _st_d in "$CHIMERA_SOURCE"/src/chimera/displays/*/display.json; do
+	for _st_d in "$(rootpath "$CHIMERA_SOURCE")"/src/chimera/displays/*/display.json; do
 		[ -f "$_st_d" ] || continue
 		_st_t="$(sed -n 's/.*"typ"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_st_d" | head -1)"
 		[ -n "$_st_t" ] && printf '%s\n' "$_st_t"
@@ -140,6 +145,7 @@ service_unit_text() {
 	_su_py="$1"
 	# Pfade aus common.sh (Zielpfade).
 	_su_gr="$2"
+	_su_typ="${3:-keine}"
 	cat <<EOF
 # Von chimera-install angelegt (Schritt 98). Aenderungen gehen beim
 # naechsten Installerlauf verloren -- eigene Werte in ein Drop-in:
@@ -195,11 +201,11 @@ EnvironmentFile=-$CHIMERA_CONFIG/dienst.env
 # Unix-Socket zum Gateway bleibt (Regel 5n). Am Pi gemessen: mit diesem
 # Profil antwortet der Socket, 127.0.0.1:8080 und 1.1.1.1 sind zu.
 IPAddressDeny=any
-# Welche Anzeige steckt: der Instanzname der Unit (chimera@<typ>.service,
-# %i). Die Unit-Datei ist ein Template; welche Instanz laeuft und
-# enabled ist, entscheidet der Boot-Abgleich (Schritt 40) nach der
-# Erkennung (DESIGN 6e). Der Alias chimera.service zeigt dorthin.
-Environment=CHIMERA_ANZEIGE=%i
+# Welche Anzeige steckt: steht in der Unit dieser Anzeigeart
+# (chimera-<typ>.service, $3). Welche enabled ist, entscheidet der
+# Boot-Abgleich (Schritt 40) nach der Erkennung (DESIGN 6e). Der Alias
+# chimera.service zeigt dorthin.
+Environment=CHIMERA_ANZEIGE=$_su_typ
 Environment=CHIMERA_HOME=$CHIMERA_DATA
 Environment=HOME=$CHIMERA_HOME_DIR
 Environment=LANG=C.UTF-8
@@ -769,11 +775,19 @@ service_einrichten() {
 
 	log "Unit"
 	_sd_neu=0
-	# Template chimera@.service + Instanz der erkannten Anzeige; der Alias
-	# chimera.service zeigt auf die Instanz (ein Dienst je Anzeigeart).
-	service_datei "$(service_template_pfad)" "$(service_unit_text "$_se_py" "$(service_gruppen)")" || return 2
+	# Ein Dienst je Anzeigeart: fuer jeden Typ eine eigene Unit-Datei, nur
+	# die der erkannten Anzeige ist enabled; der Alias chimera.service zeigt
+	# auf sie.
+	for _se_t in $(service_typen); do
+		service_datei "$(service_typen_pfad "$_se_t")" \
+			"$(service_unit_text "$_se_py" "$(service_gruppen)" "$_se_t")" || return 2
+	done
 	_se_typ="$(service_anzeige_typ)"
 	_se_inst="$(service_instanz_name "$_se_typ")"
+	if [ ! -f "$(service_typen_pfad "$_se_typ")" ]; then
+		err "Unbekannter Anzeigetyp: $_se_typ (bekannt: $(service_typen | tr '\n' ' '))"
+		return 2
+	fi
 	service_alias_setzen "$_se_typ" || return 2
 	_se_neu=$_sd_neu
 	_sd_neu=0

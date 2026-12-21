@@ -112,8 +112,8 @@ mutation dienst-ohne-abgleich \
 
 # M12: Der Dienst liest die Anzeige nicht -- liefe blind, obwohl erkannt.
 mutation dienst-ohne-anzeige \
-	's|^Environment=CHIMERA_ANZEIGE=%i$|# ohne|' \
-	"Dienst-Unit ist ein Template: Anzeige = Instanzname (%i)"
+	's|^Environment=CHIMERA_ANZEIGE=\$_su_typ$|# ohne|' \
+	"Unit je Anzeigeart: Anzeige steht in der Unit"
 
 # M11: Boot-Abgleich ruft nicht --hardware, sondern den ganzen Installer
 # (Schritt 00 geht beim Boot ins Netz, Schritt 98 startet den Dienst neu).
