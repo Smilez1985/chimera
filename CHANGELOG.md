@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Die Anzeige wird bei Hitze gedrosselt — drei Stufen, am Pi Zero 2 W
+  gemessen** (21.12.2026, Roadmap Phase 3). Gemessen (vier Busy-Schleifen):
+  Leerlauf 39,2 °C, 60 °C nach ~2,5 min, 68,8 °C nach ~4,7 min, Frequenz
+  noch 1 GHz; Firmware `temp_limit=75`. Stufen (`temperatur_stufe`,
+  `render/avatar.py`): `ok` (<60 °C) unverändert · `warn` (60–70 °C)
+  Bildabstand ≥ 0,25 s (4 Bilder/s, `temperatur_bremse`) · `critical`
+  (ab 70 °C) ≥ 1 s **und kein neues Gesicht** — `_show_intern` zeichnet nur
+  die Statuszeile über die Kopie des letzten Gesichts, die Temperatur wird
+  weiter gelesen. Still: der Agent erfährt nichts. `thermal_droopy`
+  (Lider/Schweiß) bleibt. Belege: `tests/test_temperaturstufe.py` 23 ok,
+  `tests/gegenprobe_temperaturstufe.py` **3/3 rot** (Stufe immer ok;
+  keine Bremse; critical zeichnet doch); `test_render` 16, `test_bildrate`
+  35, `test_statuszeile_inhalt` 33, `test_display_wiring` 34 ok.
 - **Entscheidungsprotokoll nur bei Wechsel — `Gesicht: Entscheidung
   <zustand>|<mood>|<quelle>`** (21.12.2026, Noisy-Recon). `signatur()` und
   `Face._protokoll()` in `agent/face.py`: eine INFO-Zeile, nur wenn sich

@@ -462,24 +462,6 @@ Hardware ist vorhanden, also nicht blockiert.
 > Das Modell dahinter steht in `DESIGN.md` als Architekturregel 7c/7d,
 > die Herleitung in `../VERGLEICH-HATFACES.md`. Übernommen wurde das
 > Modell, nicht der Code — dort gibt es keinen.
-- [ ] **Anzeige an die Temperatur koppeln**, begründet mit der SPI-Messung
-
-      HATFaces' Begründung trifft Chimeras eigene Zahl: *jede
-      Pixeländerung ist eine SPI-Übertragung*. Wir haben gemessen, dass
-      SPI 70 % kostet, aber keine Folge gezogen.
-
-      - [ ] Drei Stufen (`ok`, `warn`, `critical`), Schwellen **für den
-            Pi Zero 2 W selbst messen** — HATFaces' 62/67/75 °C gelten
-            für den RK3566
-      - [ ] Bei `warn` weniger Fläche neu zeichnen, bei `critical` nur
-            noch die Statuszeile
-      - [ ] Stille Degradation: Der Agent erfährt es nicht. **Das ist eine
-            Entscheidung, keine Selbstverständlichkeit** — sie steht hier,
-            damit sie nicht stillschweigend anders ausfällt
-      - [ ] Schließt Befund B6 ab (`docs/PRUEFUNG-H4.md`): Die
-            Temperaturkopplung hat nie funktioniert, die Schwellen sind
-            also nie erprobt worden
-
 ## Phase 3b — Gesichter als Pakete, die das Modell selbst anlegen darf
 
 **Ein Gesicht reicht nicht.** Das Sprachmodell soll ein eigenes Gesicht

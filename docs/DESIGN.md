@@ -4835,6 +4835,21 @@ Noisys Thermal-Hack (Müdigkeit an CPU-Temperatur) wird übernommen, aber
 sonst permanent müde. In Chimera ist das ein bewusster Kanal, kein
 Nebeneffekt.
 
+**Temperaturkopplung der Zeichenlast (gebaut 21.12.2026).** *Jede
+Pixeländerung ist eine SPI-Übertragung* (28,1 von 39,3 ms je vollem Bild).
+Am Pi Zero 2 W selbst gemessen (21.12., vier Busy-Schleifen): Leerlauf
+39,2 °C, 60 °C nach ~2,5 min, 68,8 °C nach ~4,7 min (Frequenz noch 1 GHz);
+die Firmware drosselt ab `temp_limit=75` (`/boot/firmware/config.txt`).
+Daraus drei Stufen (`temperatur_stufe` in `render/avatar.py`): `ok`
+(< 60 °C) — alles wie bisher; `warn` (60–70 °C) — Bildabstand mindestens
+0,25 s, also höchstens 4 Bilder/s (`temperatur_bremse`); `critical`
+(ab 70 °C) — höchstens 1 Bild/s und **kein neues Gesicht**: `_show_intern`
+zeichnet nur die Statuszeile über die Kopie des letzten Gesichts
+(`_letztes_gesicht`), die Temperatur wird dabei weiter gelesen. Die
+Degradation ist **still** — der Agent erfährt nichts davon (Entscheidung,
+keine Selbstverständlichkeit). Die Müdigkeit (`thermal_droopy`, Lider/
+Schweiß ab 60/70 °C) bleibt unverändert.
+
 ---
 
 ## 8. Übernommene Muster aus OpenMinis (nachgebaut, nicht kopiert)

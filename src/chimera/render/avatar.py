@@ -54,6 +54,46 @@ DEFAULT_BODY = {"color": (30, 180, 220), "glow": (15, 90, 110)}
 #: bleibt die Temperaturkopplung einfach aus.
 THERMAL_PATH_DEFAULT = "/sys/class/thermal/thermal_zone0/temp"
 
+# --- Temperaturkopplung: Zeichenlast (21.12.2026, Roadmap Phase 3) ---------
+# Gemessen am Pi Zero 2 W (chimera, 21.12.): Leerlauf 39,2 °C; vier
+# Busy-Schleifen fuehren nach ~2,5 min auf 60 °C, nach ~4,7 min auf 68,8 °C
+# (Frequenz noch 1 GHz). Die Firmware drosselt ab `temp_limit=75`
+# (/boot/firmware/config.txt) -- deshalb `warn` ab 60 °C und `critical` ab
+# 70 °C (5 °C Luft zur Firmware-Grenze).
+TEMP_WARN_C = 60.0
+TEMP_CRIT_C = 70.0
+#: Bildabstand in den Stufen: warn hoechstens 4 Bilder/s, critical 1/s
+#: (critical zeichnet ausserdem kein neues Gesicht, nur die Statuszeile).
+TEMP_WARN_S = 0.25
+TEMP_CRIT_S = 1.0
+
+
+def temperatur_stufe(celsius: float) -> str:
+    """Die Zeichenstufe zur CPU-Temperatur: ok / warn / critical.
+
+    Rein und ohne Zustand -- dieselbe Form wie `hitze_stufe` in `app.py`.
+    Die Stufen sind am Pi Zero 2 W gemessen (siehe oben), nicht geraten.
+    """
+    if celsius >= TEMP_CRIT_C:
+        return "critical"
+    if celsius >= TEMP_WARN_C:
+        return "warn"
+    return "ok"
+
+
+def temperatur_bremse(frame_time: float, stufe: str) -> float:
+    """Der Bildabstand bei Hitze: nie kuerzer als die Stufe erlaubt.
+
+    `ok` laesst alles, wie es war. Kein Risiko: `frame_time <= 0` heisst
+    „auf Anstoss warten" und bleibt hier unberuehrt (der Aufrufer prueft
+    das vorher).
+    """
+    if stufe == "critical":
+        return max(frame_time, TEMP_CRIT_S)
+    if stufe == "warn":
+        return max(frame_time, TEMP_WARN_S)
+    return frame_time
+
 # Noisy kennt Moods ueber Nummern und vergleicht damit (mood_id == ROCK).
 # Chimera vergibt Nummern zur Laufzeit, also wird ueber den NAMEN
 # verglichen. Diese beiden Sonderfaelle bleiben, weil der Renderer fuer
@@ -635,6 +675,10 @@ class NoisyRenderer:
         # des Zustands zurueckfallen sollen.
         self.cpu_temp = 45.0
         self.temp_read_counter = 0
+        #: Das zuletzt gezeichnete Gesicht OHNE Statuszeile (Kopie, 21.12.2026).
+        #: Bei `critical` wird nur die Statuszeile darueber gezeichnet --
+        #: kein neues Gesicht, keine neuen Pixel (SPI).
+        self._letztes_gesicht = None
 
         # SAD Traene
         self.tear_y = 0
@@ -2727,7 +2771,17 @@ class NoisyRenderer:
 
     def _show_intern(self, img=None):
         if img is None:
-            img = self.render()
+            if (temperatur_stufe(self.cpu_temp) == "critical"
+                    and self._letztes_gesicht is not None):
+                # Kritisch (ab TEMP_CRIT_C, 21.12.2026): das Gesicht wird
+                # nicht neu gezeichnet -- nur die Statuszeile wechselt.
+                # Die Temperatur muss TROTZDEM gelesen werden, sonst bliebe
+                # die Stufe stehen (render() liest sie sonst alle 30 Bilder).
+                self.read_temperature()
+                img = self._letztes_gesicht.copy()
+            else:
+                img = self.render()
+                self._letztes_gesicht = img.copy()
         if img is not None:
             # Die Zeit kommt von hier, nicht aus Zeile oder LED (Regel 7d).
             # Der Renderer hält die Uhr, beide bekommen sie gesagt -- dieselbe.
@@ -2866,6 +2920,13 @@ class NoisyRenderer:
 
                 frame_time = self.FRAME_TIME if self._volle_rate() \
                     else self.RUHE_FRAME_TIME
+                # Temperaturkopplung (21.12.2026): bei Hitze seltener zeichnen.
+                # `ok` aendert nichts; `warn` deckelt auf 4 Bilder/s,
+                # `critical` auf 1 Bild/s (und `_show_intern` laesst dort
+                # das Gesicht stehen -- nur die Statuszeile wechselt).
+                if frame_time > 0:
+                    frame_time = temperatur_bremse(
+                        frame_time, temperatur_stufe(self.cpu_temp))
 
                 if frame_time <= 0:
                     # Ruhe ohne Bildrate (``RUHE_FPS=0``): nicht zeichnen,
