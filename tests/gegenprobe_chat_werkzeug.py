@@ -37,6 +37,12 @@ MUTATIONEN = [
         '''                    schritte=[],  # verfaelscht''',
         "ask: schritte im Turn",
     ),
+    (
+        "dauer-schneidet-auf-null",
+        '''    return max(1, int(round((ende - seit) * 1000)))''',
+        '''    return int((ende - seit) * 1000)  # verfaelscht: 0,4 ms -> 0''',
+        "gemessene Dauer ist nie 0",
+    ),
 ]
 
 
@@ -60,7 +66,8 @@ def main() -> int:
 
         gut = schlecht = 0
         for name, alt, neu, punkt in MUTATIONEN:
-            p = kopie / SESSION
+            datei = "chimera/agent/loop.py" if name.startswith("dauer") else SESSION
+            p = kopie / datei
             s = p.read_text(encoding="utf-8")
             if s.count(alt) != 1:
                 print("ROT  %s: Anker nicht eindeutig (%d)" % (name, s.count(alt)))

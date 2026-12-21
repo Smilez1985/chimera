@@ -2046,6 +2046,13 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Dauer eines Werkzeugaufrufs ist nie 0 ms, wenn sie gemessen wurde**
+  (21.12.2026). `int((jetzt-start)*1000)` schnitt einen sehr schnellen
+  Aufruf (z. B. `list_dir` in der CI: unter 0,5 ms) auf 0 ab -- und 0 heisst
+  in `Step.dauer_ms` „nicht gemessen". Jetzt `dauer_ms()` mit `max(1, …)`;
+  der Test `test_agent` („nativ: Dauer gemessen") war daran in der CI rot
+  geworden. Belege: `tests/test_chat_werkzeug.py` 25 ok („gemessene Dauer
+  ist nie 0"), `tests/gegenprobe_chat_werkzeug.py` 3/3 rot.
 - **Mojo-Reparatur-Sperre: ein technischer Fehler heißt jetzt „nicht prüfbar",
   nicht „belegt"** (21.12.2026). `ReparaturSperre::versuchen` machte mit
   `.ok()?` aus jedem Ordner-/Dateifehler ein `Belegt` — ein vorübergehender

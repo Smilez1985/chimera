@@ -106,6 +106,19 @@ RECHT_HINWEIS = (
 
 #: Zustand je Werkzeug — eine Stelle, damit Loop und Test nicht zwei
 #: Wahrheiten haben.
+def dauer_ms(seit: float, jetzt: float | None = None) -> int:
+    """Gemessene Dauer in Millisekunden, mindestens 1 (21.12.2026).
+
+    ``Step.dauer_ms == 0`` heisst "nicht gemessen". Ein sehr schneller
+    Aufruf (z. B. ``list_dir`` in der CI: unter 0,5 ms) darf deshalb nicht
+    als "nicht gemessen" durchgehen -- die erste Fassung schnitt mit
+    ``int(... * 1000)`` auf 0 ab, und ein Test unter CI-Tempo wurde rot
+    ("nativ: Dauer gemessen").
+    """
+    ende = _t.monotonic() if jetzt is None else jetzt
+    return max(1, int(round((ende - seit) * 1000)))
+
+
 def zustand_fuer(werkzeug: str) -> str:
     """``arbeitet`` für Dateiarbeit, ``werkzeug`` für alles andere."""
     return "arbeitet" if werkzeug in DATEI_WERKZEUGE else "werkzeug"
@@ -987,7 +1000,7 @@ class Agent:
             out = self.tools.call(name, args)
             self.guard.record(name, args, out)
             steps.append(Step("tool", out[:80], name,
-                              int((_t.monotonic() - _start) * 1000), "text"))
+                              dauer_ms(_start), "text"))
             # Rechte-Schleife zaehlen (smilez, 12.12.2026)
             self._recht_buchen(name, out, steps)
             # Was preflight repariert hat, MUSS beim Modell ankommen (Befund
@@ -1098,7 +1111,7 @@ class Agent:
         out = self.tools.call(name, args)
         self.guard.record(name, args, out)
         steps.append(Step("tool", out[:80], name,
-                          int((_t.monotonic() - start) * 1000), weg))
+                          dauer_ms(start), weg))
         # Rechte-Schleife zaehlen (smilez, 12.12.2026) -- DIES ist die Stelle,
         # die im Betrieb laeuft; die zweite in `_run` ist der Text-Weg.
         self._recht_buchen(name, out, steps)

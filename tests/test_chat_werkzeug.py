@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(os.environ.get("CHIMERA_SRC") or (ROOT / "src"))))
 
-from chimera.agent.loop import Result, Step  # noqa: E402
+from chimera.agent.loop import Result, Step, dauer_ms  # noqa: E402
 from chimera.agent.session import Channel, Session, Turn, _werkzeugschritte  # noqa: E402
 
 PASS = FAIL = 0
@@ -40,6 +40,12 @@ check("Step.weg", s.weg, "nativ")
 leer = Step("text", "hallo")
 check("ohne Dauer: 0 (nicht gemessen)", leer.dauer_ms, 0)
 check("ohne Weg: leer", leer.weg, "")
+
+print("== dauer_ms: gemessen heisst mindestens 1 ==")
+check("gemessene Dauer ist nie 0", dauer_ms(100.0, 100.0), 1)
+check("0,4 ms runden auf 1", dauer_ms(100.0, 100.0004), 1)
+check("12 ms bleiben 12", dauer_ms(100.0, 100.012), 12)
+check("1,5 s runden auf 1500", dauer_ms(0.0, 1.5), 1500)
 
 print("== _werkzeugschritte ==")
 schritte = _werkzeugschritte([
