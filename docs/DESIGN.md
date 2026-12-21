@@ -5063,6 +5063,10 @@ data/gedaechtnis/
   gekürzt bei 40 000 Zeichen) und der Agent hängt sie als Systemmeldung
   `[Datei @pfad]` an — der Verlauf zeigt, was der Nutzer getippt hat, nicht
   den Dateiinhalt im Text. Vorschläge kommen von `Session.dateien`.
+- **`!`-Shell-Durchgriff (21.12.2026):** `!befehl` im Chat läuft über das
+  Werkzeug `run_command` (dieselbe Prüfung, derselbe Ausführer; keine
+  eigene Shell) und die Ausgabe geht als Nachricht `[Shell] $ …` in den
+  Verlauf.
 - **Der Wächter ist eingebaut, kein eigener Dienst.** Er misst nach
   jedem Turn das Gewicht: Token des Fensters nach dem Verdichten gegen
   das Fenster des Modells, das gerade bedient (context.py, Regel 5a).

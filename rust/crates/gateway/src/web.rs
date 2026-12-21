@@ -2125,6 +2125,23 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
             }
         }
+        // !-Shell-Durchgriff (OpenCode-Muster, 21.12.2026): ein Befehl aus
+        // der Eingabe läuft über das Werkzeug run_command des Dienstes.
+        ("POST", "shell") => {
+            let v: Value = match serde_json::from_slice(a.body) {
+                Ok(v) => v,
+                Err(_) => return fehler(400, "kein JSON"),
+            };
+            let befehl = v["command"].as_str().unwrap_or("").trim();
+            if befehl.is_empty() {
+                return fehler(400, "command fehlt");
+            }
+            match sitzung::anfragen(&z.sitzung_socket,
+                                    &json!({"op": "shell", "befehl": befehl})) {
+                Ok(r) => json_antwort(200, r),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         // Datei-Vorschläge für die @-Referenz im Chat (20.12.2026): der
         // Dienst listet unter seinem Heim, das Gateway reicht nur durch.
         ("GET", "dateien") => {

@@ -189,7 +189,9 @@ function atWort(vor) {
 }
 
 function befehlsHilfe() {
-  return CHAT_BEFEHLE.map((b) => "/" + b.name + (b.hilfe ? "  " + b.hilfe : "")).join("\n");
+  return CHAT_BEFEHLE.map((b) => "/" + b.name + (b.hilfe ? "  " + b.hilfe : "")).join("\n")
+    + "\n!befehl  Shell-Befehl über run_command (Ausgabe geht in den Verlauf)"
+    + "\n@datei   Datei als Kontext anhängen";
 }
 
 /// Zuletzt gesendete Prompts (Pfeil hoch/runter). Gemerkt im Browser wie die
@@ -704,6 +706,18 @@ class ChimeraChat extends HTMLElement {
     const feld = this.shadowRoot.getElementById("eingabe");
     let text = feld.value.trim();
     if (!text || this.schreibgeschuetzt) return;
+    // !-Shell-Durchgriff (OpenCode-Muster, 21.12.2026): !befehl läuft über
+    // das Werkzeug run_command des Dienstes — nicht über eine eigene Shell.
+    if (text.startsWith("!") && text.length > 1) {
+      const cmd = text.slice(1).trim();
+      feld.value = "";
+      this.eingabeNachziehen();
+      this.historieMerken(text);
+      this.historieIx = -1;
+      this.historieEntwurf = "";
+      await this.shellBefehl(cmd);
+      return;
+    }
     const befehl = befehlDeuten(befehlLesen(text));
     if (befehl) {
       if (befehl.art === "hilfe") {
@@ -1045,6 +1059,22 @@ class ChimeraChat extends HTMLElement {
     } else {
       this.blase("sys", `Verlauf verdichtet: ${r.vorher} → ${r.nachher} Nachrichten (Bericht mit Verweis, ohne Modell)`);
     }
+    this.kontextLaden();
+  }
+
+  /// !-Shell-Durchgriff: `!befehl` über das Werkzeug run_command des Dienstes.
+  /// Die Ausgabe steht danach im Verlauf und ist Kontext der nächsten Runde.
+  async shellBefehl(befehl) {
+    if (!befehl) return;
+    this.blase("ich", "! " + befehl);
+    const r = await window.chimera.api("/api/chat/shell", {
+      method: "POST", body: JSON.stringify({ command: befehl }),
+    });
+    if (!r.ok) {
+      this.blase("sys", (r.fehler && (r.fehler.text || r.fehler)) || "Shell fehlgeschlagen");
+      return;
+    }
+    this.blase("sie", r.ausgabe || "(keine Ausgabe)");
     this.kontextLaden();
   }
 

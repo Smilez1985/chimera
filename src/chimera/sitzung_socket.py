@@ -365,6 +365,13 @@ class SitzungsServer:
                             continue
                         alt = self.session.archivieren(tuer)
                         antwort({"ok": bool(alt), "sitzung": alt})
+                    elif op == "shell":
+                        try:
+                            r = self.session.shell(str(q.get("befehl") or ""))
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
+                            continue
+                        antwort({"ok": "fehler" not in r, **r})
                     elif op == "dateien":
                         try:
                             antwort({"ok": True,

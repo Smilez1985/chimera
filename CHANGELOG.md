@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **`!`-Shell-Durchgriff in der Prompt-Eingabe** (21.12.2026,
+  OpenCode-Muster): `!befehl` schickt den Befehl an `POST /api/chat/shell` →
+  Op `shell` → `Session.shell` → Werkzeug **`run_command`** — dieselbe
+  Prüfung (keine Pipes/Umlenkung) und derselbe Ausführer wie beim Agenten,
+  keine eigene Shell. Die Ausgabe geht als Nachricht `[Shell] $ …` in den
+  Verlauf (der Agent sieht sie im nächsten Turn), der Chat zeigt Befehl und
+  Ausgabe sofort; ein leerer Befehl tut nichts und sagt es. Belege:
+  `tests/test_chat_shell.py` 8 ok, `tests/gegenprobe_chat_shell.py` **2/2
+  rot** (falsches Werkzeug, Ausgabe nicht im Verlauf),
+  `tests/js/chat_eingabe.mjs` um `shellBefehl`-Prüfung ergänzt; `/hilfe`
+  nennt jetzt auch `!befehl` und `@datei`.
 - **`@`-Dateireferenz in der Prompt-Eingabe** (20.12.2026). Ein `@` am
   Wortanfang (bis zum Cursor) öffnet die Dateiliste des Dienstes
   (`GET /api/chat/dateien?q=…` → Op `dateien` → `Session.dateien`: Dateien

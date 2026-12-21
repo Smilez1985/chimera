@@ -208,5 +208,8 @@ check("atWort: E-Mail ist keine Referenz", aw("mail@example.com"), null);
 check("atWort: Ende ohne @", aw("kein at"), null);
 check("atWort: nimmt das letzte @", JSON.stringify(aw("@a @b")), JSON.stringify({ start: 3, q: "b" }));
 
+// --- !-Shell-Durchgriff (21.12.2026) ---------------------------------------
+check("shellBefehl ist da", typeof (klasse.prototype || {}).shellBefehl, "function");
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

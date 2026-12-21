@@ -382,6 +382,27 @@ class Session:
             out.append((p, inhalt))
         return out
 
+    def shell(self, befehl: str) -> dict:
+        """Ein Shell-Befehl aus der Eingabe (OpenCode-Muster: ``!cmd``, 21.12.2026).
+
+        Läuft über das Werkzeug ``run_command`` — dieselbe Prüfung (keine
+        Pipes, keine Umlenkung) und derselbe Ausführer wie beim Agenten;
+        keine eigene Shell. Die Ausgabe geht als eigene Nachricht in den
+        Verlauf (``[Shell] $ …``), damit das Modell sie im nächsten Turn
+        sieht; der Chat zeigt sie sofort.
+
+        Rückgabe: ``{ausgabe}`` oder ``{fehler}``.
+        """
+        befehl = str(befehl or "").strip()
+        if not befehl:
+            return {"ausgabe": "", "fehler": "leerer Befehl"}
+        with self._lock:
+            aus = self.agent.tools.call("run_command", {"command": befehl})
+            self.agent.history.append(
+                {"role": "user",
+                 "content": f"[Shell] $ {befehl}\n{str(aus).strip()}"})
+        return {"ausgabe": str(aus)}
+
     def kontext(self) -> dict:
         """Wie voll ist das Kontextfenster? — die Anzeige im Chat (20.12.2026).
 
