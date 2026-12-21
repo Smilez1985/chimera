@@ -466,6 +466,12 @@ class Agent:
         self.woerterbuch: list[str] = []
         #: Rückruf für den Zustand — damit das Gesicht zeigt, was läuft.
         self.on_state = on_state
+        #: Letzter Fortschritt der Schleife (monotone Uhr, 21.12.2026):
+        #: jeder Zustandswechsel (Runde, Werkzeug, Text) setzt ihn. Die
+        #: Zustands-Frist in `app.zustand_takt` prueft daran, ob ein Zustand
+        #: haengengeblieben ist (Auftrag smilez, Noisy-Recon: „Ein haengender
+        #: Zustand hat keine Frist"). `None` heisst: noch nichts gemeldet.
+        self._fortschritt: float | None = None
         self.skills = skills
         self.memory = memory
 
@@ -631,6 +637,9 @@ class Agent:
         return f"[Gesicht: active=mood_{kurz or 'unbekannt'}]"
 
     def _state(self, what: str) -> None:
+        # Ein Zustandswechsel IST Fortschritt (21.12.2026): die Frist in
+        # `app.zustand_takt` misst daran, wann die Schleife zuletzt gelebt hat.
+        self._fortschritt = _t.monotonic()
         if self.on_state:
             try:
                 self.on_state(what)

@@ -248,6 +248,10 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
     speicher = getattr(chi, "speicher_takt", None)
     # Hitzewacht (DESIGN, Regel „Sprechgesicht"): derselbe Takt, nur melden.
     hitze = getattr(chi, "hitze_takt", None)
+    # Zustands-Frist (21.12.2026, Noisy-Recon): derselbe Takt. Ein Zustand,
+    # den die Schleife seit ueber der Frist nicht fortgeschrieben hat, wird
+    # zu `wartet` -- statt fuer immer den letzten Ausdruck zu zeigen.
+    zustand_frist = getattr(chi, "zustand_takt", None)
     try:
         if melden is not None:
             melden()
@@ -281,6 +285,11 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
                     hitze()
                 except Exception as exc:      # noqa: BLE001
                     log.warning("Hitzewacht fehlgeschlagen: %s", exc)
+            if zustand_frist is not None:
+                try:
+                    zustand_frist()
+                except Exception as exc:      # noqa: BLE001
+                    log.warning("Zustands-Frist fehlgeschlagen: %s", exc)
     finally:
         setze_melder(None)
         waechter.stop()

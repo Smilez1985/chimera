@@ -572,6 +572,21 @@ nie gemeldet, das Gesicht blieb nach der ersten Antwort stehen.
     `COFFEE`, eigene) bleiben davon unberührt — sie berichten nichts über
     Arbeit, sondern über Befinden.
 
+11. **Ein hängender Zustand hat eine Frist** (21.12.2026, Auftrag smilez
+    aus dem Noisy-Recon: *„Ein hängender Zustand hat keine Frist."*).
+    `_state` setzt bei jedem Zustandswechsel `Agent._fortschritt` (monotone
+    Uhr). Der Dienst-Takt (derselbe 30-s-Takt wie Anbieter-, Speicher- und
+    Hitzewacht) ruft `Chimera.zustand_takt`: steht am Gesicht noch ein
+    Zustand (`denkt`, `arbeitet`, `werkzeug`, `spricht` …), obwohl die
+    Schleife seit über `ZUSTAND_FRIST_S` = **600 s** keinen Fortschritt
+    gemeldet hat, wird `wartet` gemeldet und der Fall als Warnung
+    protokolliert — statt den letzten Ausdruck für immer zu zeigen. Die
+    Entscheidung ist eine reine Stufe (`zustand_stufe`), die Uhr kommt als
+    Parameter (kein `sleep` im Test). **Grenze:** Ein Modell, das länger als
+    10 Minuten an einer Antwort rechnet (seit 19.12. ohne Zeitgrenze), zeigt
+    in dieser Zeit `wartet`; sobald die Antwort da ist, meldet die Schleife
+    ihren Zustand neu.
+
 #### Regel „Ambiente“ — das Gerät tut auch ohne Ansprache etwas (smilez, 15.11.2026)
 
 *„ab und zu Bing rauchen oder Joint rauchen, morgens Kaffee trinken etc.

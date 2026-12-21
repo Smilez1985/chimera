@@ -101,6 +101,35 @@ def speicher_stufe(mb: int | None, war: bool) -> tuple[str | None, bool]:
     return (None, False)
 
 
+#: Frist fuer einen Agentenzustand ohne Fortschritt (21.12.2026, Auftrag
+#: smilez aus dem Noisy-Recon: „Ein haengender Zustand hat keine Frist").
+#: Gemessen wird der Abstand seit dem letzten Zustandswechsel der Schleife
+#: (`Agent._fortschritt`); danach wird `wartet` gemeldet, statt den letzten
+#: Ausdruck stehen zu lassen. 10 Minuten: laenger braucht kein regulaerer
+#: Werkzeugaufruf, und ein wartendes Modell (die Antwort hat seit 19.12.
+#: keine Zeitgrenze mehr) meldet beim Eintreffen der Antwort ohnehin neu.
+ZUSTAND_FRIST_S = 600.0
+
+
+def zustand_stufe(zustand: str | None, letzter_fortschritt: float | None,
+                  jetzt: float) -> str | None:
+    """Ist ein Zustand ueber der Frist? Rein, testbar.
+
+    Rueckgabe: ``"wartet"``, wenn ein Agentenzustand steht und seit dem
+    letzten Fortschritt mehr als `ZUSTAND_FRIST_S` vergangen ist -- sonst
+    ``None`` (nichts zu tun). Ohne Zustand, ohne ``wartet`` oder ohne
+    Zeitstempel: nichts. Die Uhr kommt als Parameter (kein ``sleep`` im
+    Test).
+    """
+    if not zustand or zustand == "wartet":
+        return None
+    if letzter_fortschritt is None:
+        return None
+    if jetzt - letzter_fortschritt <= ZUSTAND_FRIST_S:
+        return None
+    return "wartet"
+
+
 def hitze_stufe(celsius: float | None, war: bool) -> tuple[str | None, bool]:
     """Was aus der CPU-Temperatur folgt. Rein, testbar.
 
@@ -781,6 +810,37 @@ class Chimera:
             self._on_state(zustand)
         self._speicher_war = war
         return zustand
+
+    # --- Zustands-Frist (smilez, 21.12.2026, Noisy-Recon) ------------------
+
+    def zustand_takt(self, jetzt: float | None = None) -> str | None:
+        """Einen haengengebliebenen Zustand nach der Frist zuruecknehmen.
+
+        Dieselbe Frage wie bei Speicher und Hitze (ein Takt, kein zweiter
+        Faden): steht am Gesicht noch ein Agentenzustand (``denkt``,
+        ``arbeitet``, ``werkzeug``, ``spricht``), obwohl die Schleife seit
+        ueber `ZUSTAND_FRIST_S` keinen Fortschritt gemeldet hat? Dann wird
+        ``wartet`` gemeldet -- statt den letzten Ausdruck fuer immer zu
+        zeigen (Roadmap, Noisy-Recon). Rueckgabe: ``"wartet"`` oder ``None``.
+        """
+        import time as _zeit
+
+        if self.face is None:
+            return None
+        zustand = getattr(self.face, "_zustand", None)
+        agent = getattr(self.session, "agent", None) if self.session is not None else None
+        fortschritt = getattr(agent, "_fortschritt", None)
+        if jetzt is None:
+            jetzt = _zeit.monotonic()
+        stufe = zustand_stufe(zustand, fortschritt, jetzt)
+        if stufe is None:
+            return None
+        log.warning(
+            "Zustand %r haengt: kein Fortschritt seit %.0f s (Frist %.0f s) "
+            "-- melde wartet", zustand,
+            jetzt - (fortschritt or 0.0), ZUSTAND_FRIST_S)
+        self._on_state(stufe)
+        return stufe
 
     def _warnung_zeile(self, quelle: str, text: str, an: bool) -> None:
         """Eine Warnung auf die Statuszeile legen -- und wieder wegnehmen.

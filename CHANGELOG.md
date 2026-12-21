@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Zustands-Frist: ein hängender Zustand fällt nach 10 Minuten auf `wartet`
+  zurück** (21.12.2026, Auftrag smilez aus dem Noisy-Recon: „Ein hängender
+  Zustand hat keine Frist"). `Agent._state` schreibt bei jedem
+  Zustandswechsel `Agent._fortschritt` fort; `Chimera.zustand_takt` (derselbe
+  30-s-Takt wie Hitze-/Speicherwacht in `__main__.py`) meldet `wartet` und
+  protokolliert eine Warnung, wenn am Gesicht ein Zustand steht, die Schleife
+  aber länger als `ZUSTAND_FRIST_S` = 600 s keinen Fortschritt gemeldet hat.
+  Reine Stufe `zustand_stufe(zustand, letzter_fortschritt, jetzt)` (Uhr als
+  Parameter). Belege: `tests/test_zustand_frist.py` 20 ok (Stufe, Takt mit
+  Doppel, `_state` schreibt fort), `tests/gegenprobe_zustand_frist.py` **2/2
+  rot** (Frist wirkt nie; Fortschritt bleibt stehen).
 - **Werkzeugaufrufe im Web-Chat als eigene, ausklappbare Zeile** (21.12.2026,
   Auftrag smilez 15.11.). Zugeklappt `⚙ read_file` (bei mehreren `⚙ n
   Werkzeugaufrufe`), aufgeklappt je Aufruf Name, Kurzfassung des Ergebnisses,
