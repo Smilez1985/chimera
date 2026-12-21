@@ -211,5 +211,26 @@ check("atWort: nimmt das letzte @", JSON.stringify(aw("@a @b")), JSON.stringify(
 // --- !-Shell-Durchgriff (21.12.2026) ---------------------------------------
 check("shellBefehl ist da", typeof (klasse.prototype || {}).shellBefehl, "function");
 
+// --- Eigene Befehle (21.12.2026) -----------------------------------------
+const bfu = klasse.befehlFuellen;
+check("befehlFuellen: $ARGUMENTS", bfu("fasse zusammen: $ARGUMENTS", "dies und das"),
+      "fasse zusammen: dies und das");
+check("befehlFuellen: $1/$2", bfu("$1 und $2", "alpha beta"), "alpha und beta");
+check("befehlFuellen: fehlendes $3 leer", bfu("x $3", "nur eins"), "x ");
+check("befehlFuellen: leerer Text", bfu("", "x"), "");
+
+const eig = [{ name: "zusammenfassen", arg: true, hilfe: "Fasst zusammen",
+               text: "Fasse zusammen: $ARGUMENTS" }];
+const lel = bl("/zusammenfassen kurz und knapp", eig);
+check("befehlLesen: eigener Befehl", lel && lel.name, "zusammenfassen");
+check("befehlLesen: eigener Befehl Argument", lel && lel.arg, "kurz und knapp");
+check("befehlLesen: als eigen markiert", !!(lel && lel.eigen), true);
+const del = bd(lel);
+check("befehlDeuten: eigener Befehl -> art eigen", del && del.art, "eigen");
+check("befehlDeuten: eigener Befehl Text gefüllt", del && del.text,
+      "Fasse zusammen: kurz und knapp");
+check("Filter: eigener Befehl erscheint", bf("/zus", eig).map((x) => x.name).join(","),
+      "zusammenfassen");
+
 console.log(`\nErgebnis: ${pass} ok, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

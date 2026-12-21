@@ -40,13 +40,18 @@ VERFAELSCHUNGEN = [
     ),
     (
         "Slash-Menue filtert nicht (jeder Befehl passt immer)",
-        "  return CHAT_BEFEHLE.filter((b) => b.name.startsWith(q));",
-        "  return CHAT_BEFEHLE;",
+        "    .filter((b) => b.name.toLowerCase().startsWith(q));",
+        "    .filter(() => true);",
     ),
     (
         "Kontextbalken bleibt leer",
         '    this.kontextBalken.style.width = p + "%";',
         '    this.kontextBalken.style.width = "0";',
+    ),
+    (
+        "befehlFuellen setzt $ARGUMENTS nicht ein",
+        '.replace(/\\$ARGUMENTS/g, a)',
+        '.replace(/\\$ARGUMENTS/g, "")',
     ),
     (
         "/suche beauftragt web_suche nicht",

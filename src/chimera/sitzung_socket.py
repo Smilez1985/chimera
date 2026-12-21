@@ -365,6 +365,11 @@ class SitzungsServer:
                             continue
                         alt = self.session.archivieren(tuer)
                         antwort({"ok": bool(alt), "sitzung": alt})
+                    elif op == "befehle":
+                        try:
+                            antwort({"ok": True, "befehle": self.session.befehle()})
+                        except Exception as exc:          # noqa: BLE001
+                            antwort({"ok": False, "fehler": str(exc)})
                     elif op == "shell":
                         try:
                             r = self.session.shell(str(q.get("befehl") or ""))

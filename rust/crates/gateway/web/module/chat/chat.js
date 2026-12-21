@@ -144,27 +144,36 @@ const CHAT_BEFEHLE = [
 ];
 
 /// Was passt zu dem, was im Feld steht? [] heisst: Menue zu.
-function befehleFiltern(text) {
+function befehleFiltern(text, eigene) {
   if (typeof text !== "string" || text[0] !== "/") return [];
   const rest = text.slice(1);
   if (/\s/.test(rest)) return [];
   const q = rest.toLowerCase();
-  return CHAT_BEFEHLE.filter((b) => b.name.startsWith(q));
+  return CHAT_BEFEHLE.concat(eigene || [])
+    .filter((b) => b.name.toLowerCase().startsWith(q));
 }
 
 /// Steht in `text` ein Befehl? `{ name, arg }` oder null.
-function befehlLesen(text) {
-  const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(String(text || "").trim());
+function befehlLesen(text, eigene) {
+  const m = /^\/([A-Za-z0-9_-]+)(?:\s+([\s\S]*))?$/.exec(String(text || "").trim());
   if (!m) return null;
-  const b = CHAT_BEFEHLE.find((x) => x.name === m[1].toLowerCase());
-  if (!b) return null;
-  return { name: b.name, arg: (m[2] || "").trim() };
+  const n = m[1].toLowerCase();
+  const b = CHAT_BEFEHLE.find((x) => x.name === n);
+  if (b) return { name: b.name, arg: (m[2] || "").trim() };
+  const e = (eigene || []).find((x) => x.name.toLowerCase() === n);
+  if (e) return { name: e.name, arg: (m[2] || "").trim(), eigen: e };
+  return null;
 }
 
 /// Was soll passieren? `{ art, text? }` -- rein, damit der Node-Test es
 /// ohne DOM pruefen kann. `art`: hilfe | neu | archiv | suche | fehlt.
 function befehlDeuten(b) {
   if (!b) return null;
+  if (b.eigen) {
+    const t = befehlFuellen(b.eigen.text, b.arg);
+    if (!String(t).trim()) return { art: "fehlt", text: "Der Befehl /" + b.name + " ist leer." };
+    return { art: "eigen", text: t };
+  }
   if (b.name === "hilfe") return { art: "hilfe" };
   if (b.name === "neu") return { art: "neu" };
   if (b.name === "archiv") return { art: "archiv" };
@@ -176,6 +185,16 @@ function befehlDeuten(b) {
       + ". Nutze das Werkzeug web_suche und antworte mit Quellen." };
   }
   return null;
+}
+
+/// Setzt die Platzhalter eines eigenen Befehls (21.12.2026):
+/// `$ARGUMENTS` = alles nach dem Namen, `$1`..`$9` = die einzelnen Wörter.
+function befehlFuellen(text, args) {
+  const a = String(args || "");
+  const w = a.trim() ? a.trim().split(/\s+/) : [];
+  return String(text || "")
+    .replace(/\$ARGUMENTS/g, a)
+    .replace(/\$(\d)/g, (_, n) => w[Number(n) - 1] || "");
 }
 
 /// Findet ein @-Wort direkt vor dem Cursor: `{ start, q }` oder null.
@@ -301,6 +320,7 @@ class ChimeraChat extends HTMLElement {
     this.befehlIx = 0;
     this.dateiListe = [];
     this.dateiStart = -1;
+    this.eigeneBefehle = [];
     this.wahl = this.shadowRoot.getElementById("wahl");
     this.aWahl = this.shadowRoot.getElementById("a-wahl");
     this.mWahl = this.shadowRoot.getElementById("m-wahl");
@@ -420,6 +440,7 @@ class ChimeraChat extends HTMLElement {
     this.sitzungenLaden();
     this.auswahlLaden();
     this.kontextLaden();
+    this.eigeneBefehleLaden();
     this.hoeren();
   }
   disconnectedCallback() { this.laeuft = false; }
@@ -538,11 +559,24 @@ class ChimeraChat extends HTMLElement {
   /// Slash-Menue nach der Eingabe neu bestimmen und zeichnen.
   befehleAktualisieren() {
     const text = this.eingabe ? this.eingabe.value : "";
-    this.befehlListe = befehleFiltern(text);
+    this.befehlListe = befehleFiltern(text, this.eigeneBefehle);
     if (this.befehlIx >= this.befehlListe.length) this.befehlIx = 0;
     if (!this.befehlListe.length) { this.dateienAktualisieren(); return; }
     this.dateiListe = [];
     this.befehleMalen();
+  }
+
+  /// Eigene Befehle aus Dateien holen (<heim>/befehle/*.md, 21.12.2026).
+  /// Sie erscheinen im /-Menü neben den eingebauten; beim Absenden wird
+  /// ihr Text mit $ARGUMENTS/$1.. gefüllt und als Nachricht geschickt.
+  async eigeneBefehleLaden() {
+    try {
+      const r = await window.chimera.api("/api/chat/befehle");
+      if (!r.ok) return;
+      this.eigeneBefehle = (r.befehle || []).map((b) => ({
+        name: b.name, arg: true, hilfe: b.beschreibung || "", text: b.text || "",
+      }));
+    } catch (_) { /* ohne eigene Befehle geht das Menü auch */ }
   }
 
   /// @-Dateireferenz (20.12.2026): ein @ am Wortanfang (bis zum Cursor)
@@ -718,7 +752,7 @@ class ChimeraChat extends HTMLElement {
       await this.shellBefehl(cmd);
       return;
     }
-    const befehl = befehlDeuten(befehlLesen(text));
+    const befehl = befehlDeuten(befehlLesen(text, this.eigeneBefehle));
     if (befehl) {
       if (befehl.art === "hilfe") {
         feld.value = "";
@@ -764,6 +798,7 @@ class ChimeraChat extends HTMLElement {
         this.blase("sys", befehl.text);
         return;
       }
+      if (befehl.art === "eigen") text = befehl.text;
       if (befehl.art === "suche") text = befehl.text;
     }
     this.befehlListe = [];
@@ -1192,6 +1227,7 @@ ChimeraChat.befehleFiltern = befehleFiltern;
 ChimeraChat.befehlDeuten = befehlDeuten;
 ChimeraChat.CHAT_BEFEHLE = CHAT_BEFEHLE;
 ChimeraChat.atWort = atWort;
+ChimeraChat.befehlFuellen = befehlFuellen;
 ChimeraChat.griffHoehe = griffHoehe;
 ChimeraChat.EINGABE_MIN = EINGABE_MIN;
 

@@ -382,6 +382,54 @@ class Session:
             out.append((p, inhalt))
         return out
 
+    BEFEHL_ORDNER = "befehle"
+
+    def _befehl_lesen(self, pfad: Path) -> tuple[str, str]:
+        """(beschreibung, text) aus einer Befehlsdatei (Markdown, 21.12.2026).
+
+        Optional ein Frontmatter-Block oben: ``---``, ``description: ...``
+        (auch ``beschreibung:``), ``---``. Der Rest ist der Prompt-Text.
+        """
+        roh = pfad.read_text(encoding="utf-8", errors="replace")
+        beschreibung = ""
+        text = roh
+        if roh.startswith("---"):
+            teile = roh.split("---", 2)
+            if len(teile) == 3:
+                for zeile in teile[1].splitlines():
+                    k, _, v = zeile.partition(":")
+                    if k.strip().lower() in ("description", "beschreibung"):
+                        beschreibung = v.strip().strip('"').strip("'")
+                text = teile[2].lstrip("\n")
+        return beschreibung, text
+
+    def befehle(self) -> list[dict]:
+        """Eigene Befehle als Dateien: ``<heim>/befehle/*.md`` (21.12.2026).
+
+        Muster wie bei Claude Code/Codex: Dateiname = Befehlsname, oben
+        optional ``description:``, darunter der Prompt-Text. Platzhalter
+        (``$ARGUMENTS``, ``$1`` …) setzt der Chat beim Ausführen ein.
+        Rückgabe: ``[{name, beschreibung, text}]``, nach Namen sortiert.
+        """
+        heim_roh = getattr(getattr(self.agent, "tools", None), "heim", None)
+        if not heim_roh:
+            return []
+        ordner = Path(heim_roh) / self.BEFEHL_ORDNER
+        out: list[dict] = []
+        if not ordner.is_dir():
+            return out
+        for pfad in sorted(ordner.glob("*.md")):
+            if not pfad.is_file() or pfad.name.startswith("."):
+                continue
+            try:
+                beschreibung, text = self._befehl_lesen(pfad)
+            except OSError:
+                continue
+            out.append({"name": pfad.stem[:40],
+                        "beschreibung": beschreibung[:120],
+                        "text": text})
+        return out
+
     def shell(self, befehl: str) -> dict:
         """Ein Shell-Befehl aus der Eingabe (OpenCode-Muster: ``!cmd``, 21.12.2026).
 

@@ -168,9 +168,6 @@ In-Context-Wörterbuch (LTSC, verlustfrei, `Agent.verdichten_jetzt`),
 aus — dieselbe wie an der Schwelle, ohne Modell. Offen bleibt aus derselben
 Recherche (Claude Code, Codex CLI, OpenCode, Gemini CLI):
 
-- **Eigene Befehle als Dateien** (`.claude/commands/`, `~/.codex/prompts/`):
-  Markdown mit Frontmatter (`description`, `model`), Platzhalter
-  `$ARGUMENTS`, `` !`cmd` `` wird vor dem Senden ersetzt.
 - **Tab wechselt den Modus** (Plan/Bauen, OpenCode) bzw. die Rechte-Stufe
   (Claude Code) — hängt an einem Rechtemodell, das Chimera noch nicht hat.
 

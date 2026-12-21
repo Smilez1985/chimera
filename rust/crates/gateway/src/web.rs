@@ -2125,6 +2125,13 @@ fn chat_api(z: &Zustand, a: &Anfrage, was: &str) -> Antwort {    // Das Recht st
                 Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
             }
         }
+        // Eigene Befehle als Dateien (<heim>/befehle/*.md, 21.12.2026).
+        ("GET", "befehle") => {
+            match sitzung::anfragen(&z.sitzung_socket, &json!({"op": "befehle"})) {
+                Ok(r) => json_antwort(200, r),
+                Err(e) => fehler(502, &format!("Sitzung nicht erreichbar: {e}")),
+            }
+        }
         // !-Shell-Durchgriff (OpenCode-Muster, 21.12.2026): ein Befehl aus
         // der Eingabe läuft über das Werkzeug run_command des Dienstes.
         ("POST", "shell") => {

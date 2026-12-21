@@ -34,6 +34,19 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Eigene Slash-Befehle als Dateien: `<heim>/befehle/*.md`** (21.12.2026,
+  Claude-Code/Codex-Muster). Dateiname = Befehlsname; oben optional ein
+  Frontmatter (`description:` oder `beschreibung:`), darunter der Prompt-
+  Text mit Platzhaltern `$ARGUMENTS` (alles nach dem Namen) und `$1`…`$9`
+  (die einzelnen Wörter). `Session.befehle()` liest sie, `GET
+  /api/chat/befehle` liefert die Liste, der Chat hängt sie an das
+  `/-Menü` (mit Beschreibung) und schickt beim Absenden den gefüllten Text
+  als Nachricht (`befehlFuellen`). Neue Datei = neuer Befehl, kein Neustart.
+  Belege: `tests/test_chat_befehle.py` 8 ok,
+  `tests/gegenprobe_chat_befehle.py` **2/2 rot** (Frontmatter ignoriert,
+  alle Dateien statt `*.md`), `tests/js/chat_eingabe.mjs` 87 ok
+  (`befehlFuellen`, eigener Befehl erkannt/gedeutet/gefiltert),
+  `tests/gegenprobe_chat_eingabe.py` 6/6 rot.
 - **`!`-Shell-Durchgriff in der Prompt-Eingabe** (21.12.2026,
   OpenCode-Muster): `!befehl` schickt den Befehl an `POST /api/chat/shell` →
   Op `shell` → `Session.shell` → Werkzeug **`run_command`** — dieselbe

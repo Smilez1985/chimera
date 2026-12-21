@@ -5067,6 +5067,10 @@ data/gedaechtnis/
   Werkzeug `run_command` (dieselbe Prüfung, derselbe Ausführer; keine
   eigene Shell) und die Ausgabe geht als Nachricht `[Shell] $ …` in den
   Verlauf.
+- **Eigene Befehle als Dateien (21.12.2026):** `<heim>/befehle/<name>.md`,
+  optional mit Frontmatter `description:`; Platzhalter `$ARGUMENTS`,
+  `$1`…`$9` füllt der Chat beim Absenden (`befehlFuellen`). Der Dateiname
+  ist der Befehlsname — kein Register, keine zweite Liste.
 - **Der Wächter ist eingebaut, kein eigener Dienst.** Er misst nach
   jedem Turn das Gewicht: Token des Fensters nach dem Verdichten gegen
   das Fenster des Modells, das gerade bedient (context.py, Regel 5a).
