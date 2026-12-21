@@ -234,8 +234,8 @@ class Face:
         if sekunden <= 0:
             sekunden = self.filler_sekunden
         self.state.set_mood(mood, hard=False)
-        self._protokoll("filler")
         self._filler = True
+        self._protokoll("filler")
         self._last_state = ""
         self._haelt_bis = self._uhr() + sekunden
         self.state.mood_bis = self._uhr() + sekunden
