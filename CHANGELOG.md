@@ -1429,8 +1429,9 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   im echten Lauf (Dateiwerkzeug → „arbeitet", anderes → „werkzeug") und
   `test_agent` 215 ok. Gegenprobe von Hand: `zustand_fuer` auf „arbeitet"
   festgenagelt → 5 Zusagen rot, Quelle danach per `cmp` zurückgelegt.
-  **Noch offen** (steht in der ROADMAP): die Mindeststandzeit — im Protokoll
-  lebte `arbeitet` nur 27–66 ms, bei 0,45 s Überblendung unsichtbar.
+  Die Mindeststandzeit kam am selben Tag dazu (`MOOD_MIN_S` 1,5 s; für
+  `WORK`/`TOOLS` 3 s — Eintrag oben), damit `arbeitet` nicht nach 27–66 ms
+  wieder verschwindet.
 - **Der Prompt verlangt eine Messung, bevor der Agent einen Mangel behauptet**
   (12.12.2026, Faden aus der Übergabe; Freigabe smilez). `SELBST_TEMPLATE` hat
   dafür zwei Zeilen bekommen: „Einen Mangel behauptest du nur, was du selbst
