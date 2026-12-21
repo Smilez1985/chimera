@@ -412,10 +412,6 @@ Auftrag: *„schau dir die Logik sowie die webui Module zum Einstellen von
 Gesichts Optionen und Avatar Optionen Haare etc. bei noisy an und passe sie für
 chimera an und verbessere sie"*.
 
-- [ ] **Ambiente-Fenster und -Abstände einstellbar** machen, sobald es die
-      Einstellungsseite gibt (`agent/ambiente.py`: `FENSTER`,
-      `MIN_ABSTAND_S`, `SPERRE_JE_AUSDRUCK_S`, `CHANCE` stehen als
-      Konstanten).
 
 ## Phase Regelnamen — Nummern werden zu sprechenden Namen (DESIGN: Regel „Sprechende Namen“)
 

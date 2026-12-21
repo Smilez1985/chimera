@@ -1313,7 +1313,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   gemessen (`thermal_path`, `cpu_temp`, `hitze_takt`), nur die Drosselung
   der Zeichenlast fehlt. ROADMAP-Bullet „Teilübertragung des unteren
   Rands" entfernt; der Docstring von `statusline.zeichnen` sagt jetzt
-  dasselbe.
+  dasselbe. Ebenso entfernt: „Ambiente-Fenster und -Abstände einstellbar"
+  — `FENSTER`, `FILLER_SEKUNDEN` und `SPERRE_JE_AUSDRUCK_S` sind seit
+  03./04.12.2026 Ablage-Felder mit Eingabe im Reiter Einstellungen
+  (`filler_fenster`, `filler_sekunden`, `filler_sperre_minuten`), und
+  `MIN_ABSTAND_S`/`CHANCE` gibt es im Code nicht mehr.
 - **Das LTSC-Wörterbuch (Befehl `/compact`) überlebt jetzt einen
   Neustart** (20.12.2026). Es lag nur im `Agent`-Objekt; nach einem
   Dienst-Neustart war es weg, bis `/compact` erneut lief. Jetzt schreibt
