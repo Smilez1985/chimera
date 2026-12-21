@@ -252,6 +252,13 @@ fn mojo_befehl(a: &[String]) -> ExitCode {
                 );
                 Some(s)
             }
+            mojo::Sperre::Fehler(grund) => {
+                melden(
+                    Stufe::Warnung,
+                    &format!("Reparatur-Sperre nicht pruefbar: {grund} -- dieser Lauf tut nichts. Exitcode 75: spaeter noch einmal."),
+                );
+                return ExitCode::from(75);
+            }
             mojo::Sperre::Belegt => {
                 melden(
                     Stufe::Warnung,

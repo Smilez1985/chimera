@@ -1602,6 +1602,11 @@ pub enum Sperre {
     NachWarten(ReparaturSperre),
     /// Auch nach der Frist belegt.
     Belegt,
+    /// Die Sperre liess sich nicht pruefen (Ordner nicht anlegbar, Datei
+    /// nicht zu oeffnen, Rechte ...) -- der Grund im Klartext (21.12.2026).
+    /// Bis dahin machte `.ok()?` aus jedem I/O-Fehler ein "Belegt": ein
+    /// technischer Fehler sah aus wie "ein anderer repariert gerade".
+    Fehler(String),
 }
 
 impl ReparaturSperre {
@@ -1628,30 +1633,41 @@ impl ReparaturSperre {
         let mut gewartet = false;
         loop {
             match Self::versuchen(dir) {
-                Some(s) if gewartet => return Sperre::NachWarten(s),
-                Some(s) => return Sperre::Sofort(s),
-                None if std::time::Instant::now() >= ende => return Sperre::Belegt,
-                None => {
+                Ok(Some(s)) if gewartet => return Sperre::NachWarten(s),
+                Ok(Some(s)) => return Sperre::Sofort(s),
+                Ok(None) if std::time::Instant::now() >= ende => return Sperre::Belegt,
+                Ok(None) => {
                     gewartet = true;
                     std::thread::sleep(std::time::Duration::from_millis(250));
                 }
+                // Ein technischer Grund ist kein "belegt" -- sofort benennen.
+                Err(grund) => return Sperre::Fehler(grund),
             }
         }
     }
 
     /// Einmal versuchen, ohne zu warten.
-    fn versuchen(dir: &std::path::Path) -> Option<ReparaturSperre> {
-        let _ = std::fs::create_dir_all(dir);
+    ///
+    /// `Ok(None)` heisst: **belegt** (ein anderer haelt die Sperre).
+    /// `Err(grund)` heisst: die Sperre war nicht **pruefbar** -- ein
+    /// technischer Grund, der benannt werden muss (21.12.2026).
+    fn versuchen(dir: &std::path::Path) -> Result<Option<ReparaturSperre>, String> {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("Sperrordner {} nicht anlegbar: {e}", dir.display()))?;
+        let datei_pfad = dir.join("mojo.lock");
         let datei = std::fs::OpenOptions::new()
             .create(true)
             .read(true)
             .write(true)
             .truncate(false)
-            .open(dir.join("mojo.lock"))
-            .ok()?;
+            .open(&datei_pfad)
+            .map_err(|e| format!("Sperrdatei {} nicht oeffnen: {e}", datei_pfad.display()))?;
         match datei.try_lock() {
-            Ok(()) => Some(ReparaturSperre { _datei: datei }),
-            Err(_) => None,
+            Ok(()) => Ok(Some(ReparaturSperre { _datei: datei })),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(e)) => {
+                Err(format!("Sperre {} nicht pruefbar: {e}", datei_pfad.display()))
+            }
         }
     }
 }
@@ -1709,9 +1725,18 @@ mod tests {
     fn nur_eine_reparatur_gleichzeitig() {
         let d = std::env::temp_dir().join(format!("mojo-lock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
+        // Der Fall beim Scheitern wird benannt (21.12.2026): "erste Sperre
+        // muss sofort kommen" allein liess am 21.12. (Volllauf, einmal von
+        // neun) offen, ob sie belegt war oder gar nicht pruefbar.
         let erste = match super::ReparaturSperre::nehmen_mit(&d, 0) {
             super::Sperre::Sofort(s) => s,
-            _ => panic!("erste Sperre muss sofort kommen"),
+            super::Sperre::Belegt => {
+                panic!("erste Sperre muss sofort kommen -- bekam Belegt ({})", d.display())
+            }
+            super::Sperre::NachWarten(_) => {
+                panic!("erste Sperre muss sofort kommen -- bekam NachWarten")
+            }
+            super::Sperre::Fehler(g) => panic!("erste Sperre nicht pruefbar: {g}"),
         };
         assert!(
             matches!(super::ReparaturSperre::nehmen_mit(&d, 0), super::Sperre::Belegt),
@@ -1723,6 +1748,21 @@ mod tests {
             "nach dem Freigeben muss sie wieder zu haben sein"
         );
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // 21.12.2026: Ein I/O-Fehler war bis heute mit `.ok()?` verschluckt und
+    // kam als "Belegt" heraus -- ein technischer Grund sah aus wie "ein
+    // anderer repariert gerade". Jetzt wird er benannt.
+    #[test]
+    fn technischer_grund_wird_benannt_statt_belegt() {
+        // /dev/null ist kein Ordner: create_dir_all scheitert sicher.
+        let d = std::path::Path::new("/dev/null/mojo-lock-unmoeglich");
+        match super::ReparaturSperre::nehmen_mit(d, 0) {
+            super::Sperre::Fehler(grund) => {
+                assert!(grund.contains("nicht"), "Grund im Klartext: {grund}");
+            }
+            _ => panic!("technischer Grund muss als Fehler kommen, nicht als Belegt"),
+        }
     }
 
     // smilez (11.11.): nicht abbrechen, sondern warten und dann drankommen --

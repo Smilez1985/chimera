@@ -404,12 +404,17 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
       niemand zeigt. Offene Entscheidungen (Anzahl, Kanalname, Wiederholung
       nach Fehlschlag) stehen im DESIGN und werden **vor** dem Bau von
       smilez abgenommen.
-- [ ] **Ein Test der Rust-Suite ist flaky** (15.11.2026):
-      `dienst::tests::verwaister_socket_wird_ersetzt` fällt im Gesamtlauf
-      gelegentlich, einzeln grün — Race auf einem Socket-Pfad in `/tmp`.
-      Nicht durch die Änderungen vom 15.11. verursacht, aber ein Test, der
-      manchmal rot ist, erzieht dazu, Rot zu ignorieren. Zu tun: Ursache
-      benennen (Reihenfolge von Binden/Aufräumen), nicht die Frist erhöhen.
+- [ ] **Ein Rust-Test der Gateway-Suite war einmal rot** (21.12.2026,
+      Volllauf): `mojo::tests::nur_eine_reparatur_gleichzeitig` fiel in
+      1 von 9 Läufen, die Panikmeldung wurde nicht festgehalten, einzeln und
+      in 8 weiteren Vollläufen grün. Der benannte Fall
+      `verwaister_socket_wird_ersetzt` ist seit 15.11. erledigt (`tmp_eigen`
+      mit Zähler, 24d00db; 21.12. 10× einzeln grün) — die Zeile war veraltet.
+      **Gemacht:** der Test nennt jetzt beim Scheitern, welche Sperre er bekam
+      (Belegt/NachWarten/Fehler), und `versuchen` verschluckt I/O-Fehler nicht
+      mehr als „belegt" (`Sperre::Fehler(grund)`, Test
+      `technischer_grund_wird_benannt_statt_belegt`). **Offen:** falls es
+      wieder auftritt, sagt die Meldung den Grund — dann Ursache beheben.
 
 ### Aus dem Noisy-Recon (15.11.2026) — zwei Lücken, die dort offen sind
 

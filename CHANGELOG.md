@@ -2035,6 +2035,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **Mojo-Reparatur-Sperre: ein technischer Fehler heißt jetzt „nicht prüfbar",
+  nicht „belegt"** (21.12.2026). `ReparaturSperre::versuchen` machte mit
+  `.ok()?` aus jedem Ordner-/Dateifehler ein `Belegt` — ein vorübergehender
+  I/O-Fehler (oder ein falscher Pfad) sah aus wie „ein anderer repariert
+  gerade". Jetzt gibt es `Sperre::Fehler(grund)` mit Klartext (Gateway meldet
+  ihn und endet mit 75 wie bei `Belegt`), und der Test
+  `nur_eine_reparatur_gleichzeitig` nennt beim Scheitern die Sperre, die er
+  bekam. Belege: `cargo test -p chimera-gateway mojo::tests` 65 ok; Gegenprobe
+  — Fehlerpfad wieder auf `Belegt` gelegt → `technischer_grund_wird_benannt_
+  statt_belegt` rot. Anlass: der Test fiel am 21.12. einmal in einem Volllauf
+  (Meldung nicht festgehalten, seither 9 Läufe grün).
 - **Eine Zeitgrenze im Ollama-Strom heißt jetzt „Zeitgrenze", nicht „leere
   Antwort"** (19.12.2026). Im Gateway las `strom_sammeln` die Zeilen über
   `leser.lines().map_while(Result::ok)` — der erste Lesefehler beendete den
