@@ -323,10 +323,16 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       Fähigkeiten, `session/new` liefert eine ID, `session/prompt` gibt
       `stopReason` und schickt `session/update` als Meldung, `session/cancel`
       ist eine Meldung ohne Antwort, unbekannte Methoden und kaputte Zeilen
-      werden zu Fehlerantworten mit dem richtigen Code. **Offen:** Anbindung
-      an die Hauptsitzung (heute Trait `Agent` mit Attrappe), der Test gegen
-      die Prüfwerkzeuge der Spezifikation (Seite „Testing") und das
-      Einreihen eines zweiten Prompts während eines Zuges.
+      werden zu Fehlerantworten mit dem richtigen Code. **Erledigt
+      (01.12.2026): Anbindung an die Hauptsitzung** — `TorAgent`
+      (`rust/crates/gateway/src/acp_tor.rs`) schickt den Zug als Op
+      `acp_prompt` an `sitzung.sock` und reicht die Zwischenzeilen als
+      `session/update` durch (`tests/test_acp_weg.py`). **Offen:**
+      `session/cancel` ist am Tor noch leer (`fn abbrechen` ohne Wirkung) —
+      ein Abbruch müsste den blockierenden Zug erreichen (Transport liest
+      zeilenweise nacheinander); das Einreihen eines zweiten Prompts während
+      eines Zuges; und der Test gegen die Prüfwerkzeuge der Spezifikation
+      (Seite „Testing").
 - [ ] **Transportschicht** — **Strom-Merkmal und stdio gebaut**
       (`Strom`, `Stdio`, `bedienen`; fünf Tests mit In-Memory-Strömen, unter
       anderem: eine kaputte Zeile beendet die Sitzung nicht). **Offen:** der
