@@ -506,6 +506,10 @@ service_agent_basis() {
 		# im Auftrag des Agenten (write_file). Er erreicht den Ordner ueber
 		# seine Zusatzgruppe (SupplementaryGroups=$CHIMERA_DIENSTNUTZER) und
 		# einen BindPaths in seinen Namensraum -- siehe lib/sohelper.sh.
+		# chmod auf ein Verzeichnis loescht das setgid-Bit nicht (Linux);
+		# stand einmal 2770 da, blieb der Installer am Vergleich haengen
+		# (21.12.2026 am Pi). g-s ausdruecklich davor.
+		chmod g-s "$_sab_p" 2>/dev/null || true
 		chmod 770 "$_sab_p"
 		if [ "$(stat -c '%U %a' "$_sab_p" 2>/dev/null)" != "$_sab_u 770" ]; then
 			err "Rechte nicht gesetzt: $CHIMERA_DATA/$_sab_d (ist: $(stat -c '%U %a' "$_sab_p" 2>/dev/null))"
