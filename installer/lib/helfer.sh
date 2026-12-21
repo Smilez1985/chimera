@@ -25,6 +25,9 @@
 : "${KLAMMER_SOCKETS:=chimera-gateway.socket chimera-sitzung.socket}"
 # Reihenfolge zaehlt: erst der Dienst des Agenten, dann das Gateway.
 : "${KLAMMER_DIENSTE:=chimera.service}"
+# klammer_aus nennt den Dienst beim Namen; ohne Vorgabe brach der Helfer
+# mit "CHIMERA_DIENST: parameter not set" ab (21.12.2026 am Pi gesehen).
+: "${CHIMERA_DIENST:=chimera.service}"
 # Das Gateway ist socket-aktiviert: Es nimmt den Socket von systemd
 # (LISTEN_FDS) und beendet sich mit Code 2, wenn es keinen bekommt. Ein
 # direkter Start ist deshalb falsch; gestartet wird der Socket, geweckt wird
