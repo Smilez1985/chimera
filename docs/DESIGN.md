@@ -4861,13 +4861,16 @@ Alle fünf sind unabhängig voneinander und einzeln testbar.
    sonst gegen das falsche Fenster.
    **Für 32–64 K gilt seit 17.12.2026 ebenfalls eine Verdichtungsgrenze**
    (Rest 10 K, wie beim Auslagern): Die Vorlage aus OpenMinis (HERKUNFT 2.3)
-   hat dort nur Auslagern — und `Action.OFFLOAD` ist in Chimera nicht gebaut
-   (ROADMAP), der Loop ließ es fallen. Folge am 17.12.: der Verlauf wuchs auf
-   dem 32-K-Fenster (Ollama) bis 30.885 von 32.768 Token, nichts griff, das
+   hat dort nur Auslagern — und `Action.OFFLOAD` war in Chimera nicht gebaut
+   (seit 19.12.2026 ist es gebaut, s. u. „Auslagern bei `Action.OFFLOAD`"),
+   der Loop ließ es fallen. Folge am 17.12.: der Verlauf wuchs auf dem
+   32-K-Fenster (Ollama) bis 30.885 von 32.768 Token, nichts griff, das
    Modell antwortete leer. Die Verdichtung ist mechanisch (kein Modell; aus
-   190 Nachrichten wurden 1.777 Zeichen) und kostet hier fast nichts. „Nur
-   Auslagern" gilt wieder, sobald OFFLOAD gebaut ist. Die Schätzung rechnet
-   seither mit **3 statt 4 Zeichen je Token** (mit 4 schätzte sie 21.327, wo
+   190 Nachrichten wurden 1.777 Zeichen) und kostet hier fast nichts. Die
+   Verdichtungsgrenze für 32–64 K bleibt auch mit OFFLOAD bestehen — ob für
+   diese Fenster wieder „nur Auslagern" gelten soll, ist offen (Stand
+   21.12.2026). Die Schätzung rechnet seither mit **3 statt 4 Zeichen je
+   Token** (mit 4 schätzte sie 21.327, wo
    Ollama 30.885 Prompt-Token meldete — die 95-%-Schwelle wurde nie erreicht).
 
    **Anzeige und Zwang (20.12.2026, smilez):** *„es fehlt noch ein Indikator

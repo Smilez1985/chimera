@@ -460,11 +460,6 @@ Hardware ist vorhanden, also nicht blockiert.
       (PiSugar / UPS HAT C) gebaut ist.
 - [ ] **Audio-Prozess nutzt `chimera_mikro`** (DESIGN 5g), sobald er gebaut
       ist; bis dahin nimmt noch niemand darüber auf.
-- [ ] **Teilübertragung des unteren Rands.** `panel.py` schreibt immer
-      das ganze Bild. Wer nur die unteren 40 von 280 Zeilen überträgt,
-      spart rund 14 % der teuersten Größe — SPI kostet 28,1 von 39,3 ms.
-      Der Schalter `nur_zeile` ist vorgesehen, aber ohne Wirkung; das ist
-      als bekannte Einschränkung vermerkt (Regel 10h).
 - [ ] **Platz für gesichtsabhängige Einstellungen.** HATFaces' Format hat
       `[text_overlay]` je Charakter (an/aus, Stil). Solange es keine
       Gesichter gibt, ist der Haken leer — er wird in Phase 3b gefüllt.

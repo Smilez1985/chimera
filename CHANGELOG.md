@@ -1304,6 +1304,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **Doku-Abgleich: vier „Bekannte Einschränkungen" waren durch den Code
+  überholt** (21.12.2026). Gestrichen bzw. berichtigt (jeweils mit
+  Fundstelle): `Action.OFFLOAD` ist seit 19.12. gebaut (`loop._offload`);
+  Werkzeugaufrufe laufen seit 15.11. nativ (`tool_calls`), der Textweg ist
+  Rückfall mit Rüge; „überträgt immer das ganze Bild" stimmt seit 03.11.
+  (`3b4f824`, `aenderungsrechtecke`) nicht mehr; die Temperatur wird
+  gemessen (`thermal_path`, `cpu_temp`, `hitze_takt`), nur die Drosselung
+  der Zeichenlast fehlt. ROADMAP-Bullet „Teilübertragung des unteren
+  Rands" entfernt; der Docstring von `statusline.zeichnen` sagt jetzt
+  dasselbe.
 - **Das LTSC-Wörterbuch (Befehl `/compact`) überlebt jetzt einen
   Neustart** (20.12.2026). Es lag nur im `Agent`-Objekt; nach einem
   Dienst-Neustart war es weg, bis `/compact` erneut lief. Jetzt schreibt
@@ -3581,17 +3591,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   Umgebungshören sind entworfen, aber nicht gebaut.
 - **Die Abo-Marke wird nicht aufgefrischt.** Läuft sie ab, greift der
   Rückfall auf das nächste Ziel. Koordinator fehlt.
-- **Werkzeugaufrufe werden aus dem Text gelesen** (`TOOL: name {...}`),
-  nicht über die Werkzeug-Schnittstelle der Anbieter. Funktioniert mit
-  jedem Modell, ist aber nicht die saubere Lösung.
-- **`Action.OFFLOAD` wird erkannt, aber nicht ausgeführt** — verdichtet
-  wird erst an der nächsten Schwelle.
+- **Modelle ohne Werkzeug-Schnittstelle** fallen auf Werkzeugaufrufe im
+  Text zurück (`TOOL: name {...}` oder JSON) — der wird ausgeführt und
+  einmal gerügt. Standard sind native `tool_calls` (`_nativ = True`,
+  Werkzeugschemata gehen mit) seit 15.11.2026.
 - **Nur ein Panel ist gebaut** (Whisplay). E-Paper und ST7789 sind
   entworfen (`docs/DISPLAYS.md`), nicht umgesetzt.
-- **Die Statuszeile überträgt immer das ganze Bild.** Der Schalter
-  `nur_zeile` ist vorgesehen, hat aber keine Wirkung — `panel.py` kennt
-  keine Teilübertragung. Wer nur die unteren 40 von 280 Zeilen schickt,
-  spart am teuersten Posten: SPI kostet 28,1 von 39,3 ms je Bild.
+- **Einen eigenen Weg „nur den unteren Rand schicken" gibt es nicht.**
+  Der Schalter `nur_zeile` ist vorgesehen, hat aber keine Wirkung; nötig
+  ist er auch nicht mehr: seit 03.11.2026 (`3b4f824`) schreibt das
+  Whisplay-Panel nur die **geänderten Rechtecke**
+  (`aenderungsrechtecke`/`ausschnitt` in `displays/base.py`) — ein
+  unverändertes Bild kostet keinen Schreibaufruf. Die SPI-Zahl (28,1 von
+  39,3 ms) gilt nur noch für ein volles Bild.
 - **Die Statuszeile kennt keine gesichtsabhängigen Einstellungen.** Der
   Platz dafür ist vorgesehen (die Vorlage hat `[text_overlay]` je
   Charakter), bleibt aber leer, solange es keine Gesichter als Pakete
@@ -3599,10 +3611,11 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 - **Die Statuszeile nutzt die Standardschrift von Pillow.** Sie ist klein
   und nicht auf 240 Pixel Breite abgestimmt; eine eigene Schrift ist
   nicht ausgesucht.
-- **Die Temperaturkopplung ist nicht gebaut.** Der Verwalter könnte sie
-  tragen (Quelle `hitze` mit Erneuerungsbedingung ist vorhanden), aber
-  niemand misst die Temperatur und niemand degradiert die Anzeige.
-  Befund B6 bleibt damit offen.
+- **Bei Hitze wird die Anzeige nicht gedrosselt.** Gemessen und gezeigt
+  wird sie: der Renderer liest `cpu_temp` aus `thermal_path`, `hitze_takt`
+  setzt ab `HITZE_KRITISCH_C` den Zustand `heiss`, das Gesicht zeigt Lider
+  und Schweiß (`thermal_droopy`). Was fehlt: weniger Fläche neu zeichnen
+  bzw. nur die Statuszeile (Roadmap „Anzeige an die Temperatur koppeln").
 - **Auf der Zielhardware gemessen wurde bisher nur die Bildrate**
   (39,3 ms je Bild, SPI 28,1 davon) sowie Display, Ton, Mikrofon und LED.
   Statuszeile und Verwalter liefen dort noch nicht.

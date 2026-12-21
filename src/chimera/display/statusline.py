@@ -249,10 +249,13 @@ class StatusLine:
         gezeichnet hat (Sparmodus im Hitzefall). Für das Zeichnen selbst
         ändert das nichts.
 
-        Die SPI-Übertragung ist der Engpass: 28,1 von 39,3 ms je Bild,
-        gemessen auf dem Zero 2 W. Wer nur die unteren Zeilen überträgt,
-        spart den größten Posten. **Das ist noch nicht gebaut** -- `panel.py`
-        schreibt immer das ganze Bild (ROADMAP, Regel 10h).
+        Die SPI-Übertragung ist der Engpass: 28,1 von 39,3 ms je vollem
+        Bild, gemessen auf dem Zero 2 W. Seit 03.11.2026 (`3b4f824`) muss
+        dafür nichts eigenes gebaut werden: das Whisplay-Panel vergleicht
+        zwei Bilder und schreibt nur die **geänderten Rechtecke**
+        (`aenderungsrechtecke` in `displays/base.py`) — ein unverändertes
+        Bild kostet keinen Schreibaufruf, und ändert sich nur die Zeile,
+        geht auch nur deren Bereich über den Bus.
         """
         if self.ladeprobleme:
             for grund in self.ladeprobleme:
