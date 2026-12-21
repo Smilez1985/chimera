@@ -3614,6 +3614,19 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Der Neustart-Knopf ist am gebauten Binary belegt (Subprozess-Test)**
+  (21.12.2026, ROADMAP „Der Neustart-Thread ist unbewacht"). `web::
+  neustart_anfordern` beendet das Gateway nach 1,5 s mit Exitcode 3
+  (systemd `Restart=on-failure`) — in-process ist das nicht prüfbar, weil der
+  Test-Runner stürbe: eine Mutation, die den Thread weglässt, blieb grün.
+  Neu: `rust/crates/gateway/tests/neustart_subprozess.rs` startet das Binary
+  mit eigenem Socket/Zustand in einem Temp-Ordner (`--dienst --socket`,
+  `CHIMERA_WEB_*`), meldet sich mit `POST /api/login` an, ruft
+  `POST /api/status/neustart` mit `{"dienst":"chimera-gateway"}` (Marke
+  `X-Chimera: 1`) und misst: Antwort 200, Prozess endet mit Code **3**.
+  Was danach kommt (systemd startet neu), belegt der Test nicht — systemd
+  gibt es dort nicht. Gegenprobe: `tests/gegenprobe_neustart_subprozess.py`
+  setzt `exit(3)` → `exit(0)` und baut neu → Test rot an „Exitcode 3".
 - **Die Guthaben- und Verbrauchsanzeige hat einen Test** (11.12.2026, ROADMAP
   „Der JS-Test für die Guthaben- und Verbrauchsanzeige fehlt"). `konten.js`
   hatte bis dahin keinen: die Anzeige war im Browser gesehen (6,60 USD +
