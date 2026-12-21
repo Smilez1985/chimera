@@ -34,13 +34,13 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
-- **Ein Dienst je Anzeigeart: `chimera@<typ>.service` + `state/hardware.json`**
+- **Ein Dienst je Anzeigeart: `chimera-<typ>.service` + `state/hardware.json`**
   (21.12.2026, Roadmap Phase 3, DESIGN 6e-Ergänzung). Die Dienst-Unit ist
-  jetzt ein systemd-Template (`chimera@.service`, `Environment=CHIMERA_ANZEIGE=%i`);
+  jetzt ein systemd-Template (`chimera-<typ>.service` je Typ, `Environment=CHIMERA_ANZEIGE=<typ>`);
   der Boot-Abgleich (Schritt 40) hängt nach der Erkennung den Alias
   `chimera.service` auf die Instanz der erkannten Anzeige um
-  (`chimera@whisplay.service`, `chimera@gamepi13.service`, für das E-Paper
-  `chimera@epd2in13b.service` — Modell am nrojb-Pi gemessen: Waveshare
+  (`chimera-whisplay.service`, `chimera-gamepi13.service`, für das E-Paper
+  `chimera-epd2in13b.service` — Modell am nrojb-Pi gemessen: Waveshare
   2,13" 3-farbig `epd2in13b_V4`, 122×250). Nur diese Instanz ist enabled
   und wird geladen; die anderen existieren nur als Template-Instanzen.
   Alle Aufrufer, die `chimera.service` nennen (Sitzungs-Socket,

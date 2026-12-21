@@ -3594,7 +3594,7 @@ E-Paper-Pi; alle Treiber liegen auf ihr. Daraus folgt:
 
 - **Beim Start lädt kein Anzeigetreiber vorab.** Erst die Erkennung (als
   root, Leitungen frei), dann gezielt der passende Dienst — **ein Dienst
-  je Anzeigeart** (`chimera@<typ>.service`), weil ein E-Paper nicht
+  je Anzeigeart** (`chimera-<typ>.service`), weil ein E-Paper nicht
   darstellen kann, was Whisplay und GamePi13 zeigen.
 - **Die Bootkonfiguration bleibt neutral** (`spi`, `i2c_arm`). `i2s=on`
   gehört nicht hinein: Mit I2S sind GPIO18–21 PCM-Leitungen — dort hängen
@@ -3679,9 +3679,8 @@ Prozess die Leitung hält; er ist nicht mehr der Regelfall.
 
 #### Gebaut (21.12.2026) — Template-Unit und `state/hardware.json`
 
-Die Ergänzung vom 11.10. ist umgesetzt: Die Dienst-Unit ist ein systemd-
-Template `chimera@.service` mit `Environment=CHIMERA_ANZEIGE=%i`; der
-Name der Instanz IST der Anzeigetyp (`whisplay`, `gamepi13`, `keine`,
+Die Ergänzung vom 11.10. ist umgesetzt: Für jeden Anzeigetyp steht eine eigene Unit-Datei `chimera-<typ>.service`
+mit `Environment=CHIMERA_ANZEIGE=<typ>` da; der Name IST der Anzeigetyp (`whisplay`, `gamepi13`, `keine`,
 für das E-Paper `epd2in13b` — Modell am nrojb-Pi gemessen: Waveshare
 2,13" 3-farbig, `epd2in13b_V4`, 122×250). `chimera.service` bleibt als
 **Alias-Symlink** auf die Instanz der erkannten Anzeige bestehen — Socket
