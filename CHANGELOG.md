@@ -34,6 +34,20 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Ein Dienst je Anzeigeart: `chimera@<typ>.service` + `state/hardware.json`**
+  (21.12.2026, Roadmap Phase 3, DESIGN 6e-Ergänzung). Die Dienst-Unit ist
+  jetzt ein systemd-Template (`chimera@.service`, `Environment=CHIMERA_ANZEIGE=%i`);
+  der Boot-Abgleich (Schritt 40) hängt nach der Erkennung den Alias
+  `chimera.service` auf die Instanz der erkannten Anzeige um
+  (`chimera@whisplay.service`, `chimera@gamepi13.service`, für das E-Paper
+  `chimera@epd2in13b.service` — Modell am nrojb-Pi gemessen: Waveshare
+  2,13" 3-farbig `epd2in13b_V4`, 122×250). Nur diese Instanz ist enabled
+  und wird geladen; die anderen existieren nur als Template-Instanzen.
+  Alle Aufrufer, die `chimera.service` nennen (Sitzungs-Socket,
+  Gateway-Neustart, Rückbau), treffen über den Alias die aktuelle Anzeige.
+  `state/hardware.json` hält fest, was erkannt wurde (`erkannt`, `zeit`,
+  `quelle`, `board`, `ups` — INA219 an 0x43 als „UPS HAT C", sonst „nicht
+  erkannt"). `test-service.sh` 105 ok, Gegenprobe 16/16 rot.
 - **Die Anzeige wird bei Hitze gedrosselt — drei Stufen, am Pi Zero 2 W
   gemessen** (21.12.2026, Roadmap Phase 3). Gemessen (vier Busy-Schleifen):
   Leerlauf 39,2 °C, 60 °C nach ~2,5 min, 68,8 °C nach ~4,7 min, Frequenz

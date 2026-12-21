@@ -201,6 +201,42 @@ elif [ "$(cat "$RUN_ANZEIGE" 2>/dev/null || true)" != "CHIMERA_ANZEIGE=$TYP" ]; 
 	fi
 fi
 
+# --- Ein Dienst je Anzeigeart ---------------------------------------------
+#
+# Was gerade erkannt wurde, entscheidet, welche Unit-Instanz gilt:
+# chimera@<typ>.service. Der Alias chimera.service zeigt auf sie (Socket,
+# Gateway-Neustart und Rueckbau nennen weiter chimera.service). Beim
+# Boot-Abgleich (--hardware) laeuft dieser Schritt als root VOR dem Dienst
+# (After/wants in der Unit) -- ein Kartentausch wirkt also beim naechsten
+# Boot, ohne Neuinstallation (DESIGN 6e, Ergaenzung 11.10.2026).
+. "$_HERE/lib/service.sh"
+service_alias_setzen "$TYP" || warn "Alias chimera.service nicht umgehaengt."
+
+# --- Was erkannt wurde, festhalten (state/hardware.json) -------------------
+#
+# "erkannt, Zeit, Quelle" (Roadmap) -- die Grundlage fuer den spaeteren
+# Soll/Ist-Abgleich. UPS: INA219 an 0x43 (UPS HAT C) wird ueber den
+# I2C-Kern gemeldet, wenn der Treiber gebunden ist; sonst steht "nicht
+# erkannt" da und kein geratener Wert (Regel 10g).
+HARDWARE_DATEI="$(rootpath "$CHIMERA_STATE")/hardware.json"
+_ups="nicht erkannt"
+for _u_d in /sys/bus/i2c/devices/*-0043; do
+	[ -e "$_u_d" ] || continue
+	if grep -qi 'ina219' "$_u_d/name" 2>/dev/null; then _ups='ina219 an 0x43 (UPS HAT C)'; fi
+done
+_hw_zeit="$(date -Iseconds 2>/dev/null || date)"
+_hw_quelle="${DISPLAY_QUELLE:-}"
+if [ -z "$_hw_quelle" ]; then
+	if [ -n "${CHIMERA_ANZEIGE:-}" ]; then _hw_quelle="CHIMERA_ANZEIGE"; else _hw_quelle="Erkennung"; fi
+fi
+_hw_text="$(printf '{"erkannt":"%s","zeit":"%s","quelle":"%s","board":"%s","ups":"%s"}' \
+	"$TYP" "$_hw_zeit" "$_hw_quelle" "$BOARD" "$_ups")"
+if is_dry_run; then
+	info "[wuerde schreiben] $CHIMERA_STATE/hardware.json ($_hw_text)"
+else
+	printf '%s\n' "$_hw_text" | write_atomic "$HARDWARE_DATEI" || warn "hardware.json nicht geschrieben."
+fi
+
 # --- Gruppen --------------------------------------------------------------
 #
 # Ein Nachweis, dessen Ergebnis von den Rechten des Aufrufers abhaengt,

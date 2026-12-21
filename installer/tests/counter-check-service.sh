@@ -101,7 +101,7 @@ ExecStart=\/bin\/sh $SERVICE_ABGLEICH --ruhig/' \
 
 # M9: Timer wird beim Rueckbau nicht abgeschaltet.
 mutation timer-bleibt \
-	's/^\tfor _sr_e in \$SERVICE_TIMER \$SERVICE_HARDWARE \$CHIMERA_DIENST; do$/\tfor _sr_e in $SERVICE_HARDWARE $CHIMERA_DIENST; do/' \
+	's/^\tfor _sr_e in \$SERVICE_TIMER \$SERVICE_HARDWARE \$CHIMERA_DIENST "\$_sr_inst"; do$/\tfor _sr_e in $SERVICE_HARDWARE $CHIMERA_DIENST "$_sr_inst"; do/' \
 	"Rueckbau: Timer abgeschaltet"
 
 # M10: Der Dienst wartet nicht mehr auf den Boot-Abgleich -- startet dann
@@ -112,8 +112,8 @@ mutation dienst-ohne-abgleich \
 
 # M12: Der Dienst liest die Anzeige nicht -- liefe blind, obwohl erkannt.
 mutation dienst-ohne-anzeige \
-	's|^EnvironmentFile=-\$CHIMERA_RUN_ANZEIGE$|# ohne|' \
-	"Dienst liest die Anzeige aus dem RAM (EnvironmentFile=-)"
+	's|^Environment=CHIMERA_ANZEIGE=%i$|# ohne|' \
+	"Dienst-Unit ist ein Template: Anzeige = Instanzname (%i)"
 
 # M11: Boot-Abgleich ruft nicht --hardware, sondern den ganzen Installer
 # (Schritt 00 geht beim Boot ins Netz, Schritt 98 startet den Dienst neu).

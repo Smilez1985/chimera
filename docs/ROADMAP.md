@@ -442,10 +442,6 @@ Hardware ist vorhanden, also nicht blockiert.
       Pimoroni-Einschaltfolge, invertiert) und **`epd2in13b/`** (Treiber aus
       dem Gotchi-Fork, BUSY-Prüfung, Mindestabstand 120 s, reduziert+Akzent).
       Messung erst beim Kartentausch bzw. am E-Ink-Pi.
-- [ ] **Dienst-Template `chimera@<typ>.service`** (ein Dienst je
-      Anzeigeart, E-Paper braucht einen anderen Renderer) und
-      `state/hardware.json` (erkannt, Zeit, Quelle; Soll/Ist-Abgleich für
-      UPS). Bis dahin: ein `chimera.service`, Anzeige aus der Umgebung.
 - [ ] **Boot-Abgleich weiter kürzen:** Schritt 40 startet Python für
       Erkennung, Profil und Ton getrennt (zusammen 4,5 s).
 - [ ] **Anbieterausfall auf der LED?** Entscheiden, ob ein Gerät ohne

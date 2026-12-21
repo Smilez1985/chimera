@@ -3677,6 +3677,30 @@ und LED zeichnen, dann anhalten) **vor** dem Start der Dienste, auch im
 Abbruchpfad. Der Nachholweg bleibt als Netz für den Fall, dass ein fremder
 Prozess die Leitung hält; er ist nicht mehr der Regelfall.
 
+#### Gebaut (21.12.2026) — Template-Unit und `state/hardware.json`
+
+Die Ergänzung vom 11.10. ist umgesetzt: Die Dienst-Unit ist ein systemd-
+Template `chimera@.service` mit `Environment=CHIMERA_ANZEIGE=%i`; der
+Name der Instanz IST der Anzeigetyp (`whisplay`, `gamepi13`, `keine`,
+für das E-Paper `epd2in13b` — Modell am nrojb-Pi gemessen: Waveshare
+2,13" 3-farbig, `epd2in13b_V4`, 122×250). `chimera.service` bleibt als
+**Alias-Symlink** auf die Instanz der erkannten Anzeige bestehen — Socket
+(`Service=`), Gateway-Neustart und Rückbau nennen weiter diesen Namen und
+treffen immer die aktuelle Anzeige.
+
+**Wer wählt:** nicht systemd (es kann den Typ nicht zur Startzeit
+erraten), sondern der Boot-Abgleich: Schritt 40 hängt direkt nach der
+Erkennung den Alias um (`service_alias_setzen` in `installer/lib/service.sh`)
+und schreibt `state/anzeige`. Enabled ist nur die eine Instanz, die zu
+dieser Anzeige gehört; die übrigen Typen sind nur Namen im Template — ein
+Kartentausch wirkt beim nächsten Boot, ohne Neuinstallation (Regel 6e).
+
+**`state/hardware.json`** hält fest, was erkannt wurde:
+`{"erkannt": "<typ>", "zeit": "<ISO>", "quelle": "…", "board": "…", "ups": "…"}`.
+UPS: INA219 an 0x43 (UPS HAT C) über `/sys/bus/i2c/devices/*-0043`; ist
+kein Treiber gebunden, steht „nicht erkannt" da — kein geratener Wert
+(Regel 10g). Soll/Ist-Abgleich darauf bleibt offen (eigener Punkt).
+
 ### Regel „Anzeigespiegel" — der Renderer veröffentlicht das fertige Bild, das Gateway liest es nur
 
 Regel 5m nennt den Anzeigespiegel seit dem 30.10. in einem Satz; hier steht

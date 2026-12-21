@@ -125,7 +125,7 @@ lauf() {
 PY=/opt/chimera/productive/venv/bin/python
 # Bereich des Dienstnutzers -- aus dem Pfadschema, nicht getippt.
 NUTZERBEREICH="$(CHIMERA_ROOT= . "$HERE/lib/common.sh"; printf %s "$CHIMERA_USER_ROOT")"
-UNIT_REL=etc/systemd/system/chimera.service
+UNIT_REL=etc/systemd/system/chimera@.service
 
 # --- 1. Unit-Text ---------------------------------------------------------
 feld text
@@ -149,7 +149,7 @@ hat "Dienst wartet auf den Boot-Abgleich (After=)" "$U" "After=network-online.ta
 hat_nicht "Dienst haengt nicht hart am Abgleich (kein Requires)" "$U" "Requires=chimera-hardware.service"
 hat "Dienst: haengt am Sitzungs-Socket" "$U" "Requires=chimera-sitzung.socket"
 hat "Dienst: Sitzungs-Socket kommt vor dem Dienst" "$U" "After=chimera-sitzung.socket"
-hat "Dienst liest die Anzeige aus dem RAM (EnvironmentFile=-)" "$U" "EnvironmentFile=-/run/chimera/anzeige.env"
+hat "Dienst-Unit ist ein Template: Anzeige = Instanzname (%i)" "$U" "Environment=CHIMERA_ANZEIGE=%i"
 if grep -q "systemctl enable chimera-hardware.service" "$F/spur"; then ok "Boot-Abgleich aktiviert (enable, nicht --now)"
 else bad "Boot-Abgleich nicht aktiviert"; fi
 if grep -q "systemctl enable --now chimera-hardware.service" "$F/spur"; then bad "Boot-Abgleich wurde mit --now gestartet (laeuft parallel zum Installer)"
@@ -185,17 +185,36 @@ hat_nicht "laedt die .env nicht" "$U" "EnvironmentFile=/opt/chimera/config/.env"
 hat "Dienstumgebung ohne Geheimnisse (dienst.env)" "$U" "EnvironmentFile=-/opt/chimera/config/dienst.env"
 hat "kein Netz im Dienst (IPAddressDeny=any)" "$U" "IPAddressDeny=any"
 
+# Ein Dienst je Anzeigeart (DESIGN 6e, 21.12.2026): Template + Alias.
+if [ -f "$R/etc/systemd/system/chimera@.service" ]; then ok "Template chimera@.service geschrieben"
+else bad "Template chimera@.service fehlt"; fi
+if [ -L "$R/etc/systemd/system/chimera.service" ]; then ok "chimera.service ist ein Alias-Symlink"
+else bad "chimera.service ist kein Symlink (Ein-Dienst-je-Anzeigeart nicht aktiv)"; fi
+check "Alias zeigt auf die Instanz der erkannten Anzeige" \
+	"$(readlink "$R/etc/systemd/system/chimera.service" 2>/dev/null || true)" "chimera@keine.service"
+# Eine Anzeige aus state/anzeige waehlt die Instanz (kein festes whisplay).
+# In einer Unterschale, damit $F/$R der folgenden Pruefungen unberuehrt bleiben.
+(
+	feld typwahl
+	mkdir -p "$R/opt/chimera/state"
+	printf 'whisplay\n' >"$R/opt/chimera/state/anzeige"
+	lauf service_einrichten "$PY" "$REPO"
+	check "Anzeige aus state/anzeige: rc 0" "$(cat "$F/rc")" 0
+	check "Alias folgt der Anzeige" "$(readlink "$R/etc/systemd/system/chimera.service" 2>/dev/null || true)" "chimera@whisplay.service"
+	hat "Instanz der Anzeige aktiviert" "$F/spur" "systemctl enable chimera@whisplay.service"
+)
+
 # --- 2. Erstlauf: Nutzer, Manifest, Start, Nachweis -----------------------
 M="$R/opt/chimera/state/manifest.tsv"
 hat "Nutzer angelegt" "$F/nutzer" "chimera"
 hat "Manifest: nutzer neu" "$M" "nutzer	chimera	neu"
-hat "Manifest: dienst aktiviert" "$M" "dienst	chimera.service	aktiviert"
+hat "Manifest: dienst aktiviert" "$M" "dienst	chimera@keine.service	aktiviert"
 hat "Manifest: Unit als datei" "$M" "datei	$R/$UNIT_REL"
 hat "Manifest: Timer als datei" "$M" "datei	$TT"
 hat "Manifest: Timer aktiviert" "$M" "dienst	chimera-logabgleich.timer	aktiviert"
 hat "Timer eingeschaltet" "$F/spur" "systemctl enable --now chimera-logabgleich.timer"
 hat "daemon-reload" "$F/spur" "systemctl daemon-reload"
-hat "enable" "$F/spur" "systemctl enable chimera.service"
+hat "enable" "$F/spur" "systemctl enable chimera@keine.service"
 hat "gestartet" "$F/spur" "systemctl restart chimera.service"
 hat "gewartet vor dem Nachweis" "$F/spur" "sleep 10"
 if [ -s "$R/opt/chimera/state/dienst-stand" ]; then ok "Stand festgehalten"

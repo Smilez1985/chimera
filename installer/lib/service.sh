@@ -59,6 +59,64 @@ SERVICE_SSH_OOM=-900
 service_unit_pfad()  { rootpath "/etc/systemd/system/$CHIMERA_DIENST"; }
 service_stand_pfad() { rootpath "$CHIMERA_STATE/dienst-stand"; }
 
+# Ein Dienst je Anzeigeart (DESIGN 6e, Ergaenzung 11.10.2026).
+# Die Unit ist ein systemd-Template chimera@<typ>.service; %i ist der Typ
+# (whisplay, gamepi13, <e-paper-modell>, keine). Der alte Name
+# chimera.service bleibt als ALIAS-SYMLINK auf die erkannte Instanz
+# bestehen -- Socket (Service=), Gateway-Neustart und Rueckbau nennen ihn
+# weiter und treffen immer die aktuelle Anzeige.
+service_template_pfad() { rootpath "/etc/systemd/system/chimera@.service"; }
+service_alias_pfad()    { rootpath "/etc/systemd/system/$CHIMERA_DIENST"; }
+service_instanz_name()  { printf 'chimera@%s.service' "$1"; }
+
+# Die bekannten Typen kommen aus display.json -- derselben Quelle, die
+# display_list auch nennt. Keine zweite Liste im Installer.
+service_typen() {
+	for _st_d in "$CHIMERA_SOURCE"/src/chimera/displays/*/display.json; do
+		[ -f "$_st_d" ] || continue
+		_st_t="$(sed -n 's/.*"typ"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_st_d" | head -1)"
+		[ -n "$_st_t" ] && printf '%s\n' "$_st_t"
+	done
+}
+
+# Welche Anzeige: was der Boot-Abgleich (Schritt 40) in state/anzeige
+# festgehalten hat, sonst CHIMERA_ANZEIGE, sonst "keine" (blind, mit
+# benanntem Grund -- Regel 8a). Geraten wird nie (Regel 10g).
+service_anzeige_typ() {
+	_sa_t="${CHIMERA_ANZEIGE:-}"
+	if [ -z "$_sa_t" ]; then
+		_sa_f="$(rootpath "$CHIMERA_STATE")/anzeige"
+		[ -f "$_sa_f" ] && _sa_t="$(head -1 "$_sa_f" 2>/dev/null | tr -d ' \r\n')"
+	fi
+	[ -n "$_sa_t" ] || _sa_t=keine
+	printf '%s' "$_sa_t"
+}
+
+# Alias chimera.service auf die Instanz der Anzeige umhaengen (idempotent).
+# Ein alter REGULAERER chimera.service wird vorher abgeschaltet und
+# entfernt -- sonst bliebe die alte Unit neben dem Alias stehen.
+service_alias_setzen() {
+	_sas_typ="$1"
+	_sas_ziel="$(service_instanz_name "$_sas_typ")"
+	_sas_alias="$(service_alias_pfad)"
+	if is_dry_run; then
+		info "[wuerde] chimera.service -> $_sas_ziel"
+		return 0
+	fi
+	mkdir -p "$(dirname "$_sas_alias")" || return 2
+	if [ -e "$_sas_alias" ] && [ ! -L "$_sas_alias" ]; then
+		have_cmd systemctl && systemctl disable --now "$CHIMERA_DIENST" >/dev/null 2>&1 || true
+		rm -f "$_sas_alias"
+	fi
+	if [ -L "$_sas_alias" ] && [ "$(readlink "$_sas_alias")" = "$_sas_ziel" ]; then
+		return 0
+	fi
+	ln -sfn "$_sas_ziel" "$_sas_alias" || return 2
+	manifest_has datei "$_sas_alias" || manifest_record datei "$_sas_alias" ""
+	info "Alias: $CHIMERA_DIENST -> $_sas_ziel"
+	return 0
+}
+
 # Welche Hardwaregruppen gibt es auf diesem System? systemd verweigert den
 # Start, wenn SupplementaryGroups= eine fehlende Gruppe nennt -- also nur
 # die vorhandenen eintragen.
@@ -137,9 +195,11 @@ EnvironmentFile=-$CHIMERA_CONFIG/dienst.env
 # Unix-Socket zum Gateway bleibt (Regel 5n). Am Pi gemessen: mit diesem
 # Profil antwortet der Socket, 127.0.0.1:8080 und 1.1.1.1 sind zu.
 IPAddressDeny=any
-# Welche Anzeige steckt: vom Boot-Abgleich (Schritt 40) je Boot frisch
-# geschrieben. Fehlt die Datei, laeuft der Dienst blind und sagt es.
-EnvironmentFile=-$CHIMERA_RUN_ANZEIGE
+# Welche Anzeige steckt: der Instanzname der Unit (chimera@<typ>.service,
+# %i). Die Unit-Datei ist ein Template; welche Instanz laeuft und
+# enabled ist, entscheidet der Boot-Abgleich (Schritt 40) nach der
+# Erkennung (DESIGN 6e). Der Alias chimera.service zeigt dorthin.
+Environment=CHIMERA_ANZEIGE=%i
 Environment=CHIMERA_HOME=$CHIMERA_DATA
 Environment=HOME=$CHIMERA_HOME_DIR
 Environment=LANG=C.UTF-8
@@ -705,7 +765,12 @@ service_einrichten() {
 
 	log "Unit"
 	_sd_neu=0
-	service_datei "$_se_unit" "$(service_unit_text "$_se_py" "$(service_gruppen)")" || return 2
+	# Template chimera@.service + Instanz der erkannten Anzeige; der Alias
+	# chimera.service zeigt auf die Instanz (ein Dienst je Anzeigeart).
+	service_datei "$(service_template_pfad)" "$(service_unit_text "$_se_py" "$(service_gruppen)")" || return 2
+	_se_typ="$(service_anzeige_typ)"
+	_se_inst="$(service_instanz_name "$_se_typ")"
+	service_alias_setzen "$_se_typ" || return 2
 	_se_neu=$_sd_neu
 	_sd_neu=0
 	service_datei "$(dirname "$_se_unit")/$SERVICE_TIMER_DIENST" "$(service_timer_dienst_text)" || return 2
@@ -740,10 +805,10 @@ service_einrichten() {
 		manifest_record dienst "$SERVICE_HARDWARE" aktiviert
 	fi
 
-	if ! manifest_has dienst "$CHIMERA_DIENST"; then
-		systemctl enable "$CHIMERA_DIENST" >/dev/null 2>&1 || {
-			err "systemctl enable $CHIMERA_DIENST schlug fehl."; return 2; }
-		manifest_record dienst "$CHIMERA_DIENST" aktiviert
+	if ! manifest_has dienst "$_se_inst"; then
+		systemctl enable "$_se_inst" >/dev/null 2>&1 || {
+			err "systemctl enable $_se_inst schlug fehl."; return 2; }
+		manifest_record dienst "$_se_inst" aktiviert
 	fi
 
 	_se_aktiv="$(systemctl is-active "$CHIMERA_DIENST" 2>/dev/null || true)"
@@ -835,8 +900,13 @@ service_einrichten() {
 service_rueckbau() {
 	_sr_befund=0
 	# Timer zuerst: er soll nicht mitten im Rueckbau einen Abgleich starten.
-	for _sr_e in $SERVICE_TIMER $SERVICE_HARDWARE $CHIMERA_DIENST; do
-		manifest_has dienst "$_sr_e" || continue
+	# Die Instanz der Anzeige steht im Manifest (chimera@<typ>), der Alias
+	# chimera.service selbst nicht -- er soll trotzdem abgeschaltet werden,
+	# sonst bliebe ein Alias auf eine abgeschaltete Instanz stehen.
+	_sr_inst="$(service_instanz_name "$(service_anzeige_typ)")"
+	for _sr_e in $SERVICE_TIMER $SERVICE_HARDWARE $CHIMERA_DIENST "$_sr_inst"; do
+		manifest_has dienst "$_sr_e" || \
+			{ [ "$_sr_e" = "$CHIMERA_DIENST" ] && manifest_has dienst "$_sr_inst"; } || continue
 		if is_dry_run; then
 			info "[wuerde] systemctl disable --now $_sr_e"
 		elif have_cmd systemctl; then
