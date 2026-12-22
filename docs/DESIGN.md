@@ -8294,6 +8294,16 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    Token-Stream des Modells. Ein Editor sieht also „denkt", aber nicht das
    Wort-für-Wort-Wachstum der Antwort.
 
+   **Lesefaden (22.12.2026, Entscheidung smilez).** Der Transport liest in
+   einem eigenen Faden (`bedienen_nebenlaeufig`), Züge laufen in einem
+   Arbeitsfaden. Damit kommt `session/cancel` **während** eines Zuges an —
+   über den Abbruch-Griff `Agent::abbrecher` (ohne Sperre; `TorAgent` setzt
+   ein Flag und prüft es beim Lesen des Sitzungssockets in kurzen
+   Lesefristen, Antwort `stopReason: cancelled`) — und ein zweiter
+   `session/prompt` wird angenommen und eingereiht, bis der Zug davor
+   fertig ist. Gegenprobe: mit dem synchronen `bedienen` bleibt cancel aus
+   (`ohne_lesefaden_kommt_cancel_nicht_an`).
+
    **Stand 01.12.2026:** Der erste Transport ist **stdio** (`chimera-gateway
    --acp-stdio`) — der Standard von ACP und der einzige, der ohne Socket und
    ohne Rechte auskommt. Er hängt am Riegel der Regel 5j

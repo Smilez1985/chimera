@@ -20,4 +20,4 @@ pub mod transport;
 
 pub use kern::{faehigkeiten, Agent, Ausgang, Kern, PROTOKOLL_VERSION};
 pub use rpc::{deuten, fehlerantwort, meldung, Nachricht};
-pub use transport::{bedienen, Ende, Stdio, Strom};
+pub use transport::{bedienen, bedienen_nebenlaeufig, Ende, Stdio, Strom};

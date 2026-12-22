@@ -36,13 +36,21 @@ pub struct TorAgent {
     sitzung: Option<String>,
     tuer: String,
     socket: String,
+    /// Abbruch-Wunsch aus `session/cancel` (Lesefaden, 22.12.2026). Ohne
+    /// Sperre setzbar: der Arbeitsfaden haelt den Agenten waehrend des Zuges.
+    abbruch: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl TorAgent {
     pub fn neu() -> Self {
         let socket = std::env::var("CHIMERA_SITZUNG_SOCKET")
             .unwrap_or_else(|_| SITZUNG_SOCKET.to_string());
-        TorAgent { sitzung: None, tuer: "acp".into(), socket }
+        TorAgent {
+            sitzung: None,
+            tuer: "acp".into(),
+            socket,
+            abbruch: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
     }
 
     fn auftrag(
@@ -57,9 +65,9 @@ impl TorAgent {
                 self.socket
             )
         })?;
-        // Ein Turn kann lange dauern (Modellaufruf bis 300 s, gemessen 31 s).
-        // Dieselbe Frist wie die anderen Tueren.
-        let _ = strom.set_read_timeout(Some(std::time::Duration::from_secs(300)));
+        // Kurze Lesefristen und dazwischen den Abbruch pruefen: so kommt
+        // `session/cancel` auch an, waehrend der Zug laeuft (Lesefaden).
+        let _ = strom.set_read_timeout(Some(std::time::Duration::from_millis(250)));
         let anfrage = serde_json::json!({
             "op": "acp_prompt",
             "tuer": self.tuer,
@@ -74,10 +82,21 @@ impl TorAgent {
         // und am Ende genau eine mit ok/fehler -- ACP will Fortschritt sehen
         // (session/update), nicht nur die Antwort.
         loop {
+            if self.abbruch.load(std::sync::atomic::Ordering::SeqCst) {
+                self.abbruch.store(false, std::sync::atomic::Ordering::SeqCst);
+                return Err("abgebrochen".into());
+            }
             let mut zeile = String::new();
-            let n = leser
-                .read_line(&mut zeile)
-                .map_err(|e| format!("keine Antwort von der Sitzung ({e})"))?;
+            let n = match leser.read_line(&mut zeile) {
+                Ok(n) => n,
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    continue;
+                }
+                Err(e) => return Err(format!("keine Antwort von der Sitzung ({e})")),
+            };
             if n == 0 {
                 return Err("die Sitzung hat die Verbindung geschlossen".into());
             }
@@ -159,20 +178,31 @@ impl Agent for TorAgent {
                     a["fehler"].as_str().unwrap_or("ohne Grund")
                 ),
             )),
+            Err(grund) if grund == "abgebrochen" => Ok("cancelled".to_string()),
             Err(grund) => Err(Fehler::neu(chimera_acp::rpc::code::NICHT_ERLAUBT, grund)),
         }
     }
 
-    fn abbrechen(&mut self, _sitzung: &str) {}
+    fn abbrechen(&mut self, _sitzung: &str) {
+        self.abbruch.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn abbrecher(&self) -> Option<Box<dyn Fn(&str) + Send + Sync>> {
+        let flag = std::sync::Arc::clone(&self.abbruch);
+        Some(Box::new(move |_s: &str| {
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        }))
+    }
 }
 
 /// Die Tuer auf stdio bedienen, bis der Client schliesst oder eine Zeile bricht.
 pub fn bediene_stdio() -> chimera_acp::Ende {
-    let stdin = std::io::stdin();
-    let stdout = std::io::stdout();
-    let mut strom = chimera_acp::Stdio::neu(stdin.lock(), stdout);
-    let mut kern = Kern::neu(TorAgent::neu());
-    chimera_acp::bedienen(&mut kern, &mut strom)
+    // Lesefaden (22.12.2026): ein Zug blockiert den Leser nicht mehr --
+    // `session/cancel` kommt waehrend eines Zuges an, ein zweiter Prompt
+    // wird angenommen und eingereiht.
+    let leser = std::io::BufReader::new(std::io::stdin());
+    let schreiber = std::io::stdout();
+    chimera_acp::bedienen_nebenlaeufig(Kern::neu(TorAgent::neu()), leser, schreiber)
 }
 
 #[cfg(test)]

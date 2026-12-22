@@ -34,6 +34,17 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **ACP-Tor mit Lesefaden — `session/cancel` und Warteschlange** (22.12.2026,
+  Entscheidung smilez). Der ACP-Transport liest in einem eigenen Faden
+  (`bedienen_nebenlaeufig` in `rust/crates/acp/src/transport.rs`), Züge laufen
+  in einem Arbeitsfaden. Damit kommt `session/cancel` während eines laufenden
+  Zuges an (neuer Abbruch-Griff `Agent::abbrecher` — ohne Sperre; `TorAgent`
+  prüft das Flag in kurzen Lesefristen am Sitzungssocket und antwortet
+  `stopReason: cancelled`), und ein zweiter `session/prompt` wird angenommen
+  und eingereiht. Tests: 25 in `chimera-acp` (u. a. `cancel_kommt_waehrend_des_zuges_an`,
+  `zweiter_prompt_wird_eingereiht`; Gegenprobe `ohne_lesefaden_kommt_cancel_nicht_an`),
+  Gateway-Suite 664 grün.
+
 - **Ein Dienst je Anzeigeart: `chimera-<typ>.service` + `state/hardware.json`**
   (21.12.2026, Roadmap Phase 3, DESIGN 6e-Ergänzung). Die Dienst-Unit ist
   jetzt ein systemd-Template (`chimera-<typ>.service` je Typ, `Environment=CHIMERA_ANZEIGE=<typ>`);

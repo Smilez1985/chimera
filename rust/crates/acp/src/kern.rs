@@ -52,6 +52,13 @@ pub trait Agent {
     /// `session/cancel`: den laufenden Zug beenden. Keine Antwort (Meldung).
     /// Der Vorgabewert tut nichts — ein Agent ohne Züge braucht ihn nicht.
     fn abbrechen(&mut self, _sitzung: &str) {}
+
+    /// Ein Abbruch-Griff, den der Transport **ohne** den Agenten zu sperren
+    /// aufrufen kann (während ein Zug läuft, hält der Arbeitsfaden ihn).
+    /// `None` = kein Abbruch möglich (wie der Vorgabewert von `abbrechen`).
+    fn abbrecher(&self) -> Option<Box<dyn Fn(&str) + Send + Sync>> {
+        None
+    }
 }
 
 /// Was der Kern aus einer Zeile macht.

@@ -327,11 +327,13 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       (01.12.2026): Anbindung an die Hauptsitzung** — `TorAgent`
       (`rust/crates/gateway/src/acp_tor.rs`) schickt den Zug als Op
       `acp_prompt` an `sitzung.sock` und reicht die Zwischenzeilen als
-      `session/update` durch (`tests/test_acp_weg.py`). **Offen:**
-      `session/cancel` ist am Tor noch leer (`fn abbrechen` ohne Wirkung) —
-      ein Abbruch müsste den blockierenden Zug erreichen (Transport liest
-      zeilenweise nacheinander); das Einreihen eines zweiten Prompts während
-      eines Zuges; und der Test gegen die Prüfwerkzeuge der Spezifikation
+      `session/update` durch (`tests/test_acp_weg.py`). **Erledigt
+      (22.12.2026): Lesefaden im Transport** (`bedienen_nebenlaeufig`) —
+      `session/cancel` kommt während eines laufenden Zuges an (Abbruch-Griff
+      des Agenten ohne Sperre; TorAgent prüft das Flag in kurzen Lesefristen
+      und antwortet mit `stopReason: cancelled`), ein zweiter Prompt wird
+      angenommen und eingereiht. Gegenprobe: `ohne_lesefaden_kommt_cancel_nicht_an`.
+      **Offen:** der Test gegen die Prüfwerkzeuge der Spezifikation
       (Seite „Testing").
 - [ ] **Transportschicht** — **Strom-Merkmal und stdio gebaut**
       (`Strom`, `Stdio`, `bedienen`; fünf Tests mit In-Memory-Strömen, unter
