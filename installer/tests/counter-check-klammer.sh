@@ -93,7 +93,7 @@ mutation ohne-gesicht lib/helfer.sh \
 # Merkerdatei und startet am Ende nichts.
 mutation neustart-vergisst-klammer chimera-install \
 	's|^if \[ "${CHIMERA_KLAMMER:-0}" = 1 \] \&\& \[ -f "$(_klammer_datei)" \]; then$|if false; then|' \
-	"Erstlauf: Dienste wieder gestartet"
+	"Erstlauf: Klammer uebernommen (Neustart)"
 
 printf '\n=== Ergebnis: %s ok, %s FAIL ===\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ] || exit 1

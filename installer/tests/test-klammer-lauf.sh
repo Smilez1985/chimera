@@ -165,6 +165,15 @@ hat "Erstlauf: Gesicht UPDATE geschickt" "$GESICHTER" '"name": "UPDATE"'
 hat "Erstlauf: Gesicht gemeldet" "$W/aus" "Gesicht UPDATE gesetzt"
 hat "Erstlauf: Dienste wieder gestartet" "$SPUR" "start chimera.service"
 hat "Erstlauf: Schritt lief" "$SPUR" "schritt gelaufen"
+# Der Neustart nach Schritt 00 darf die offene Klammer NICHT verlieren
+# (Gegenprobe M3). Frueher hing diese Zusage allein an "start chimera.service"
+# -- seit das Sicherheitsnetz (nachgezogen) die Dienste auch ohne Klammer
+# wieder startet, beweist das nichts mehr. Also am Protokoll messen:
+if grep -q "Offene Klammer aus dem Neustart uebernommen" "$W"/logs/install-*.log 2>/dev/null; then
+	ok "Erstlauf: Klammer uebernommen (Neustart)"
+else
+	bad "Erstlauf: Klammer uebernommen (Neustart) -- Meldung fehlt im Protokoll"
+fi
 
 # --- 2. Zweiter Lauf, GLEICHER Stand: die Zusage, um die es geht ---------
 # Genau die Lage vom 13.11.: Quelle liegt schon in source/, es aendert sich
