@@ -22,7 +22,7 @@
 
 # Was die Klammer anhaelt und wieder startet.
 : "${KLAMMER_TIMER:=chimera-logabgleich.timer chimera-mojo.timer}"
-: "${KLAMMER_SOCKETS:=chimera-gateway.socket chimera-sitzung.socket chimera-acp.socket}"
+: "${KLAMMER_SOCKETS:=chimera-gateway.socket chimera-sitzung.socket}"
 # Reihenfolge zaehlt: erst der Dienst des Agenten, dann das Gateway.
 : "${KLAMMER_DIENSTE:=chimera.service}"
 # klammer_aus nennt den Dienst beim Namen; ohne Vorgabe brach der Helfer
