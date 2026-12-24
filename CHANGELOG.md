@@ -34,6 +34,16 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **ACP-Kern auch über einen Unix-Socket** (24.12.2026, `chimera-gateway
+  --acp-socket [PFAD]`): jede Verbindung bekommt einen eigenen Kern/`TorAgent`
+  über `bedienen_nebenlaeufig` — dieselbe Tür wie stdio, derselbe Riegel
+  (`CHIMERA_ACP_ERLAUBT`, Regel 5j); ohne Positivliste bleibt sie zu und der
+  Prozess beendet sich benannt. Der Socket entsteht selbst (0660, ersetzt
+  einen alten, leistet keinen Dienst) oder kommt von systemd (`LISTEN_FDS`).
+  Noch offen: die systemd-Socket-Einheit im Installer.
+  Belege: `acp_tor::tests::socket_tuer_antwortet_auf_initialize`,
+  `tests/acp_aufruf.rs` (zu/Riegel, offen/initialize), Gegenprobe
+  `tests/gegenprobe_acp_socket.py` (Riegel ausgebaut → rot).
 - **ACP-Tor mit Lesefaden — `session/cancel` und Warteschlange** (22.12.2026,
   Entscheidung smilez). Der ACP-Transport liest in einem eigenen Faden
   (`bedienen_nebenlaeufig` in `rust/crates/acp/src/transport.rs`), Züge laufen

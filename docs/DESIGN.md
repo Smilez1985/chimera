@@ -8310,6 +8310,13 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    (`CHIMERA_ACP_ERLAUBT`): ohne Liste geht er nicht auf. `initialize`
    antwortet, die Sitzungsmethoden benennen, dass der Agent noch nicht
    angebunden ist. Socket und Vermittler folgen; sie ändern am Kern nichts.
+
+   **Socket am Gateway (24.12.2026).** `chimera-gateway --acp-socket [PFAD]`
+   (Pfad aus Argument, sonst `CHIMERA_ACP_SOCKET`, sonst systemd-Handle)
+   bedient jede Verbindung mit eigenem `Kern`/`TorAgent` über den
+   Lesefaden; derselbe Riegel `CHIMERA_ACP_ERLAUBT` davor wie bei stdio.
+   Ohne Positivliste beendet sich der Prozess mit benanntem Grund, ohne
+   Socket anzulegen. Die systemd-Socket-Einheit im Installer ist offen.
  Beide Protokolle sind JSON-RPC 2.0
    mit Zeilenrahmen, aber **verschieden gemeint**: MCP gibt *Werkzeuge* frei,
    ACP gibt *den Agenten selbst* frei. Beide an einer Tür mit einem Token zu

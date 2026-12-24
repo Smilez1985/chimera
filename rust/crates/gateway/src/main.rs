@@ -543,6 +543,37 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("--acp-socket") => {
+            // Dieselbe Tuer ueber einen Unix-Socket (Socket-Einheit am
+            // Gateway, 24.12.2026). Derselbe Riegel wie stdio (Regel 5j):
+            // ohne Positivliste bleibt sie zu.
+            match acp_tor_offen(std::env::var("CHIMERA_ACP_ERLAUBT").ok().as_deref()) {
+                Ok(liste) => {
+                    let pfad = args
+                        .get(1)
+                        .map(PathBuf::from)
+                        .or_else(|| std::env::var("CHIMERA_ACP_SOCKET").ok().map(PathBuf::from));
+                    eprintln!(
+                        "acp-socket: Tuer offen ({} Eintrag/Eintraege), Socket {}",
+                        liste.len(),
+                        pfad.as_deref()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_else(|| "(von systemd)".into())
+                    );
+                    match acp_tor::bediene_socket(pfad.as_deref()) {
+                        Ok(()) => ExitCode::SUCCESS,
+                        Err(grund) => {
+                            melden(Stufe::Fehler, &grund);
+                            ExitCode::from(2)
+                        }
+                    }
+                }
+                Err(grund) => {
+                    eprintln!("acp-socket: {grund}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("--acp-tor") => {
             // Die Tuer ist noch nicht gebaut -- aber ihr Riegel steht schon
             // und ist hier messbar (Regel 5j).

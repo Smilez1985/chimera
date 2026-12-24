@@ -108,3 +108,73 @@ fn stdio_ohne_positivliste_verweigert() {
     let fehler = String::from_utf8_lossy(&aus.stderr).to_string();
     assert!(fehler.contains("bleibt zu"), "{fehler}");
 }
+
+/// **Die Socket-Tuer (24.12.2026), am Binary gemessen.** Ohne Positivliste
+/// bleibt sie zu -- und der Prozess beendet sich (er wuerde sonst lauschen).
+#[test]
+fn socket_tuer_ohne_positivliste_bleibt_zu() {
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    let pfad = std::env::temp_dir().join(format!("chimera-acp-zu-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&pfad);
+    let mut kind = Command::new(bin)
+        .arg("--acp-socket")
+        .arg(&pfad)
+        .env("CHIMERA_ACP_ERLAUBT", "")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("Binary nicht startbar");
+    let start = std::time::Instant::now();
+    let ende = loop {
+        if let Some(e) = kind.try_wait().expect("wait") {
+            break e;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(5) {
+            let _ = kind.kill();
+            let _ = kind.wait();
+            panic!("Tuer ging ohne Liste auf: Prozess lauscht weiter");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let aus = kind.wait_with_output().expect("Ausgabe");
+    let fehler = String::from_utf8_lossy(&aus.stderr).to_string();
+    assert!(!ende.success(), "Tuer ging ohne Liste auf");
+    assert!(fehler.contains("bleibt zu"), "{fehler}");
+    assert!(!pfad.exists(), "Socket wurde trotz geschlossener Tuer angelegt");
+}
+
+#[test]
+fn socket_tuer_antwortet_auf_initialize() {
+    use std::io::{BufRead, BufReader, Write};
+    let bin = env!("CARGO_BIN_EXE_chimera-gateway");
+    let pfad = std::env::temp_dir().join(format!("chimera-acp-offen-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&pfad);
+    let mut kind = Command::new(bin)
+        .arg("--acp-socket")
+        .arg(&pfad)
+        .env("CHIMERA_ACP_ERLAUBT", "zed")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("Binary nicht startbar");
+    let mut strom = None;
+    for _ in 0..200 {
+        if let Ok(s) = std::os::unix::net::UnixStream::connect(&pfad) {
+            strom = Some(s);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let mut strom = strom.expect("Socket nicht erreichbar");
+    strom
+        .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n")
+        .unwrap();
+    strom.flush().unwrap();
+    let mut zeile = String::new();
+    BufReader::new(strom).read_line(&mut zeile).unwrap();
+    let v: serde_json::Value = serde_json::from_str(zeile.trim()).expect("Antwort ist kein JSON");
+    assert!(v["result"]["agentCapabilities"].is_object(), "{v}");
+    let _ = kind.kill();
+    let _ = kind.wait();
+    let _ = std::fs::remove_file(&pfad);
+}

@@ -339,9 +339,13 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       (`Strom`, `Stdio`, `bedienen_nebenlaeufig`; der Vermittler
       `chimera-gateway --acp-stdio` fährt inzwischen den Kern über den Lesefaden
       zum `TorAgent` → Op `acp_prompt` an `sitzung.sock`, `session/cancel` und
-      ein zweiter Prompt gehen, 22.12.2026). **Offen:** der Unix-Socket am
-      Gateway (Socket-Einheit) und der gemeinsame Kern-Test über **alle**
-      Transporte.
+      ein zweiter Prompt gehen, 22.12.2026). **Socket am Gateway gebaut**
+      (24.12.2026): `chimera-gateway --acp-socket [PFAD]` (Vorgabe
+      `CHIMERA_ACP_SOCKET` oder systemd-Handle) bedient jede Verbindung mit
+      eigenem Kern, derselbe Riegel `CHIMERA_ACP_ERLAUBT` (Regel 5j); Tests
+      am Binary (`tests/acp_aufruf.rs`, `acp_tor::tests`) + Gegenprobe.
+      **Offen:** die systemd-Socket-Einheit im Installer und der gemeinsame
+      Kern-Test über **alle** Transporte.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
       **Der Riegel steht** (01.12.): `acp_tor_offen()` und
       `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne

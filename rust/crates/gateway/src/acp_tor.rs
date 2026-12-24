@@ -23,6 +23,7 @@
 //! laeuft blockierend) -- der Editor sieht die Antwort also erst am Ende.
 
 use chimera_acp::rpc::Fehler;
+use gemein::protokoll::{melden, Stufe};
 use chimera_acp::{Agent, Kern};
 use serde_json::Value;
 
@@ -205,6 +206,38 @@ pub fn bediene_stdio() -> chimera_acp::Ende {
     chimera_acp::bedienen_nebenlaeufig(Kern::neu(TorAgent::neu()), leser, schreiber)
 }
 
+/// Die Tuer auf einem Unix-Socket bedienen (Socket-Einheit am Gateway,
+/// 24.12.2026). Jede Verbindung ist ein eigener Strom mit eigenem Kern --
+/// die Sitzung dahinter ist dieselbe (`TorAgent` -> `acp_prompt` an
+/// `sitzung.sock`). Der Riegel (Regel 5j) sitzt davor in `main.rs`.
+pub fn bediene_socket(pfad: Option<&std::path::Path>) -> Result<(), String> {
+    let listener = gemein::socket::oeffnen(pfad)?;
+    for strom in listener.incoming() {
+        match strom {
+            Ok(stream) => {
+                let leser = match stream.try_clone() {
+                    Ok(s) => std::io::BufReader::new(s),
+                    Err(e) => {
+                        melden(Stufe::Warnung, &format!("acp-socket: Verbindung nicht teilbar: {e}"));
+                        continue;
+                    }
+                };
+                std::thread::spawn(move || {
+                    let _ = chimera_acp::bedienen_nebenlaeufig(
+                        Kern::neu(TorAgent::neu()),
+                        leser,
+                        stream,
+                    );
+                });
+            }
+            Err(e) => {
+                return Err(format!("acp-socket: Verbindung nicht angenommen: {e}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,6 +301,39 @@ mod tests {
         assert!(!gemeldet.is_empty(), "kein Fortschritt gemeldet");
         assert_eq!(gemeldet[0]["sessionUpdate"], "agent_message_chunk");
         let _ = std::fs::remove_file(&d);
+    }
+
+    /// Die Socket-Tuer (24.12.2026): eine Verbindung auf dem Unix-Socket
+    /// bekommt dieselbe Antwort auf `initialize` wie ueber stdio.
+    #[test]
+    fn socket_tuer_antwortet_auf_initialize() {
+        use std::io::{BufRead, BufReader, Write};
+        let ordner = std::env::temp_dir().join(format!("chimera-acp-sock-{}", std::process::id()));
+        let pfad = ordner.join("acp.sock");
+        let p = pfad.clone();
+        std::thread::spawn(move || {
+            let _ = bediene_socket(Some(&p));
+        });
+        let mut strom = None;
+        for _ in 0..200 {
+            if let Ok(s) = std::os::unix::net::UnixStream::connect(&pfad) {
+                strom = Some(s);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let mut strom = strom.expect("Socket nicht erreichbar");
+        strom
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}\n")
+            .unwrap();
+        strom.flush().unwrap();
+        let mut leser = BufReader::new(strom);
+        let mut zeile = String::new();
+        leser.read_line(&mut zeile).unwrap();
+        let v: Value = serde_json::from_str(zeile.trim()).expect("Antwort ist kein JSON");
+        assert!(v["result"]["agentCapabilities"].is_object(), "{v}");
+        assert_eq!(v["result"]["protocolVersion"], chimera_acp::PROTOKOLL_VERSION);
+        let _ = std::fs::remove_dir_all(&ordner);
     }
 
     /// Ohne erreichbare Sitzung sagt die Tuer das - statt stumm zu bleiben.
