@@ -297,6 +297,26 @@ hat "Sitzungs-Socket: eingeschaltet" "$F/spur" "systemctl enable --now chimera-s
 hat "Sitzungs-Socket im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-sitzung.socket	aktiviert"
 hat_nicht "Erstlauf startet den Gateway-Socket nicht zusaetzlich neu" "$F/spur" "restart chimera-gateway.socket"
 
+# --- 3c. ACP-Tuer (24.12.2026): Socket + Dienst, Regel 5j ----------------
+AS="$R/etc/systemd/system/chimera-acp.socket"
+AD="$R/etc/systemd/system/chimera-acp.service"
+hat "ACP-Socket: Pfad" "$AS" "ListenStream=/run/chimera/acp.sock"
+hat "ACP-Socket: Besitzer chimera-gateway" "$AS" "SocketUser=chimera-gateway"
+hat "ACP-Socket: Gruppe des Agent-Dienstes" "$AS" "SocketGroup=chimera"
+hat "ACP-Socket: Modus 0660 (nicht fuer alle)" "$AS" "SocketMode=0660"
+hat_nicht "ACP-Socket: kein offener Modus" "$AS" "SocketMode=0666"
+hat "ACP-Socket: Datei verschwindet beim Stoppen" "$AS" "RemoveOnStop=yes"
+hat "ACP-Dienst: eigener Nutzer" "$AD" "User=chimera-gateway"
+hat "ACP-Dienst: Programm mit --acp-socket" "$AD" "ExecStart=/opt/chimera/bin/chimera-gateway --acp-socket"
+hat "ACP-Dienst: Umgebung aus der .env (CHIMERA_ACP_ERLAUBT)" "$AD" "EnvironmentFile=-/opt/chimera/config/.env"
+hat "ACP-Dienst: kennt den Sitzungs-Socket" "$AD" "Environment=CHIMERA_SITZUNG_SOCKET=/run/chimera/sitzung.sock"
+hat "ACP-Dienst: haengt am Socket" "$AD" "Requires=chimera-acp.socket"
+hat "ACP-Dienst: kein Neustart bei geschlossener Tuer oder Fehlkonfig" "$AD" "RestartPreventExitStatus=1 2"
+hat "ACP-Dienst: Speichergrenze" "$AD" "MemoryMax=10M"
+hat "ACP-Dienst: Wurzel read-only" "$AD" "ProtectSystem=strict"
+hat "ACP-Socket: eingeschaltet" "$F/spur" "systemctl enable --now chimera-acp.socket"
+hat "ACP-Socket im Manifest" "$R/opt/chimera/state/manifest.tsv" "dienst	chimera-acp.socket	aktiviert"
+
 # --- 4. Nachweis am Ergebnis ----------------------------------------------
 hat "Nachweis: echter Aufruf des Sockets" "$F/ping-spur" "--ping $R/run/chimera/gateway.sock"
 feld stumm

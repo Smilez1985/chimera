@@ -29,6 +29,10 @@
 : "${CHIMERA_SITZUNG_SOCKET:=/run/chimera/sitzung.sock}"
 : "${CHIMERA_GATEWAY_SPEICHER:=10M}"
 : "${CHIMERA_GATEWAY_WARTEN:=5}"
+# Die ACP-Tuer (Regel 5j, ACP): eigener Socket wie der des Gateways.
+: "${CHIMERA_ACP_SOCKETUNIT:=chimera-acp.socket}"
+: "${CHIMERA_ACP_DIENSTUNIT:=chimera-acp.service}"
+: "${CHIMERA_ACP_SOCKET:=/run/chimera/acp.sock}"
 
 # Der Sitzungs-Socket (Regel 5s): der eine Weg in die Hauptsitzung. Er gehoert
 # dem AGENT-Dienst (der bedient ihn), das Gateway ist Mitglied der Gruppe
@@ -78,6 +82,67 @@ Backlog=16
 
 [Install]
 WantedBy=sockets.target
+EOF
+}
+
+gateway_acp_socket_text() {
+	cat <<EOF
+# Von chimera-install angelegt (Schritt 99). Die ACP-Tuer (Regel 5j, ACP):
+# Socket-Aktivierung wie beim Gateway. Ohne Positivliste (CHIMERA_ACP_ERLAUBT
+# in der .env) bleibt die Tuer zu -- der Dienst beendet sich dann benannt.
+[Unit]
+Description=Chimera -- ACP-Tuer am Unix-Socket (Regel 5j)
+
+[Socket]
+ListenStream=$CHIMERA_ACP_SOCKET
+SocketUser=$CHIMERA_GATEWAY_NUTZER
+SocketGroup=$CHIMERA_DIENSTNUTZER
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+Backlog=16
+
+[Install]
+WantedBy=sockets.target
+EOF
+}
+
+gateway_acp_dienst_text() {
+	cat <<EOF
+# Von chimera-install angelegt (Schritt 99). Aenderungen gehen beim
+# naechsten Installerlauf verloren -- eigene Werte in ein Drop-in:
+#   systemctl edit $CHIMERA_ACP_DIENSTUNIT
+[Unit]
+Description=Chimera -- ACP-Tuer (Start per Socket-Aktivierung, Regel 5j)
+Requires=$CHIMERA_ACP_SOCKETUNIT
+After=$CHIMERA_ACP_SOCKETUNIT network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=$CHIMERA_GATEWAY_NUTZER
+Group=$CHIMERA_GATEWAY_NUTZER
+# Dieselbe Gruppe wie am Gateway: der Sitzungs-Socket gehoert chimera:chimera-gateway.
+SupplementaryGroups=$CHIMERA_DIENSTNUTZER
+EnvironmentFile=-$CHIMERA_CONFIG/.env
+Environment=CHIMERA_SITZUNG_SOCKET=$CHIMERA_SITZUNG_SOCKET
+ExecStart=$(gateway_programm) --acp-socket
+Restart=on-failure
+RestartSec=5
+# Exitcode 1 = Tuer zu (CHIMERA_ACP_ERLAUBT fehlt), 2 = Konfiguration falsch:
+# beide sind kein Neustartgrund (Regel 5j, 10p).
+RestartPreventExitStatus=1 2
+MemoryMax=$CHIMERA_GATEWAY_SPEICHER
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
 EOF
 }
 
@@ -483,12 +548,15 @@ gateway_einrichten() {
 	service_datei "$_ge_dir/$CHIMERA_GATEWAY_SOCKETUNIT" "$(gateway_socket_text)" || return 2
 	service_datei "$_ge_dir/$CHIMERA_GATEWAY_DIENSTUNIT" "$(gateway_dienst_text)" || return 2
 	service_datei "$_ge_dir/$CHIMERA_SITZUNG_SOCKETUNIT" "$(gateway_sitzung_socket_text)" || return 2
+	service_datei "$_ge_dir/$CHIMERA_ACP_SOCKETUNIT" "$(gateway_acp_socket_text)" || return 2
+	service_datei "$_ge_dir/$CHIMERA_ACP_DIENSTUNIT" "$(gateway_acp_dienst_text)" || return 2
 	_ge_neu=$_sd_neu
 
 	if is_dry_run; then
 		info "[wuerde] systemctl daemon-reload"
 		info "[wuerde] systemctl enable --now $CHIMERA_GATEWAY_SOCKETUNIT"
 		info "[wuerde] systemctl enable --now $CHIMERA_SITZUNG_SOCKETUNIT"
+		info "[wuerde] systemctl enable --now $CHIMERA_ACP_SOCKETUNIT"
 		return 0
 	fi
 	[ "$_ge_neu" = 1 ] && systemctl daemon-reload
@@ -547,6 +615,19 @@ gateway_einrichten() {
 			systemctl restart "$CHIMERA_SITZUNG_SOCKETUNIT" >/dev/null 2>&1 || true
 		fi
 	fi
+	# Die ACP-Tuer (24.12.2026): eigener Socket, startet per Aktivierung.
+	# Ein Klammer-Lauf startet ihn nicht (kein Zug waehrend der Anzeige).
+	if ! manifest_has dienst "$CHIMERA_ACP_SOCKETUNIT"; then
+		if [ "${CHIMERA_KLAMMER:-0}" = 1 ]; then
+			systemctl enable "$CHIMERA_ACP_SOCKETUNIT" >/dev/null 2>&1 || true
+		else
+			systemctl enable --now "$CHIMERA_ACP_SOCKETUNIT" >/dev/null 2>&1 || {
+				err "systemctl enable --now $CHIMERA_ACP_SOCKETUNIT schlug fehl."; return 2; }
+		fi
+		manifest_record dienst "$CHIMERA_ACP_SOCKETUNIT" aktiviert
+	elif [ "$_ge_neu" = 1 ]; then
+		systemctl restart "$CHIMERA_ACP_SOCKETUNIT" >/dev/null 2>&1 || true
+	fi
 	if [ "$CHIMERA_WEB_NEU" = 1 ] && [ "$_ge_neu" = 0 ] && [ "$_ge_tor_neu" = 0 ]; then
 		# Neuer Hash: das Gateway liest die .env nur beim Start.
 		systemctl stop "$CHIMERA_GATEWAY_DIENSTUNIT" >/dev/null 2>&1 || true
@@ -593,7 +674,7 @@ gateway_einrichten() {
 # Reihenfolge: Socket und Dienst anhalten, Units weg, daemon-reload, Nutzer.
 gateway_rueckbau() {
 	_gr_befund=0
-	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
+	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_ACP_SOCKETUNIT" "$CHIMERA_ACP_DIENSTUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
 		# Den Dienst gibt es nie im Manifest (er startet per Socket); beide
 		# immer anhalten, wenn der Socket unser ist.
 		manifest_has dienst "$CHIMERA_GATEWAY_SOCKETUNIT" || continue
@@ -633,7 +714,7 @@ gateway_rueckbau() {
 	# erklaeren kann. Gefunden 01.12.2026 durch pi500: `service_datei`
 	# vermerkt eine byte-gleiche Datei NICHT, also bleibt sie nach einem
 	# Manifestverlust liegen.
-	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
+	for _gr_e in "$CHIMERA_SITZUNG_SOCKETUNIT" "$CHIMERA_ACP_SOCKETUNIT" "$CHIMERA_ACP_DIENSTUNIT" "$CHIMERA_GATEWAY_SOCKETUNIT" "$CHIMERA_GATEWAY_DIENSTUNIT"; do
 		_gr_up="$(rootpath "/etc/systemd/system/$_gr_e")"
 		[ -e "$_gr_up" ] || continue
 		# BENANNT, aber NICHT als Befund gezaehlt (gemessen 01.12.): die Datei

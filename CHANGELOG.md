@@ -34,6 +34,15 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **ACP-Socket als systemd-Einheit im Installer** (24.12.2026, Schritt 99):
+  `chimera-acp.socket` (`/run/chimera/acp.sock`, 0660 `chimera-gateway:chimera`,
+  `RemoveOnStop=yes`) und `chimera-acp.service` (`--acp-socket`, `.env` für
+  `CHIMERA_ACP_ERLAUBT`, `RestartPreventExitStatus=1 2`). Erstlauf schaltet
+  den Socket ein und vermerkt ihn im Manifest, im Rueckbau wird er mit
+  abgeschaltet; Klammerlauf startet ihn nicht (kein Zug waehrend der
+  Anzeige). Belege: `installer/tests/test-gateway.sh` (16 neue Pruefungen),
+  Gegenprobe `counter-check-gateway.sh` (acp-offen, acp-ohne-flag,
+  acp-ohne-requires).
 - **ACP-Kern auch über einen Unix-Socket** (24.12.2026, `chimera-gateway
   --acp-socket [PFAD]`): jede Verbindung bekommt einen eigenen Kern/`TorAgent`
   über `bedienen_nebenlaeufig` — dieselbe Tür wie stdio, derselbe Riegel

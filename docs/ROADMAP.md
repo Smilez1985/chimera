@@ -344,8 +344,10 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       `CHIMERA_ACP_SOCKET` oder systemd-Handle) bedient jede Verbindung mit
       eigenem Kern, derselbe Riegel `CHIMERA_ACP_ERLAUBT` (Regel 5j); Tests
       am Binary (`tests/acp_aufruf.rs`, `acp_tor::tests`) + Gegenprobe.
-      **Offen:** die systemd-Socket-Einheit im Installer und der gemeinsame
-      Kern-Test über **alle** Transporte.
+      **Socket-Einheit im Installer gebaut** (24.12.2026, Schritt 99:
+      `chimera-acp.socket` auf `/run/chimera/acp.sock` + `chimera-acp.service`
+      `--acp-socket`, `RestartPreventExitStatus=1 2`, im Rückbau enthalten).
+      **Offen:** der gemeinsame Kern-Test über **alle** Transporte.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
       **Der Riegel steht** (01.12.): `acp_tor_offen()` und
       `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne

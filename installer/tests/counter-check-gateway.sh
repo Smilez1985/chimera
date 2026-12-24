@@ -139,5 +139,20 @@ mutation nachweis-ohne-aufruf \
 	's|if ! "\$_ge_prog" --ping "\$(rootpath "\$CHIMERA_GATEWAY_SOCKET")" >/dev/null 2>\&1; then|if false; then|' \
 	"antwortet nicht -> rc 1"
 
+# M-A1: ACP-Socket fuer alle offen.
+mutation acp-offen \
+	'/^gateway_acp_socket_text/,/^}/ s|SocketMode=0660|SocketMode=0666|' \
+	"ACP-Socket: Modus 0660"
+
+# M-A2: ACP-Dienst startet das Gateway statt der ACP-Tuer.
+mutation acp-ohne-flag \
+	'/^gateway_acp_dienst_text/,/^}/ s|--acp-socket|--dienst|' \
+	"ACP-Dienst: Programm mit --acp-socket"
+
+# M-A3: ACP-Dienst haengt nicht an seinem Socket.
+mutation acp-ohne-requires \
+	'/^gateway_acp_dienst_text/,/^}/ s|^Requires=.*$||' \
+	"ACP-Dienst: haengt am Socket"
+
 printf '\nErgebnis: %s ok, %s fehlgeschlagen\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
