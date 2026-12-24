@@ -335,11 +335,12 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       angenommen und eingereiht. Gegenprobe: `ohne_lesefaden_kommt_cancel_nicht_an`.
       **Offen:** der Test gegen die Prüfwerkzeuge der Spezifikation
       (Seite „Testing").
-- [ ] **Transportschicht** — **Strom-Merkmal und stdio gebaut**
-      (`Strom`, `Stdio`, `bedienen`; fünf Tests mit In-Memory-Strömen, unter
-      anderem: eine kaputte Zeile beendet die Sitzung nicht). **Offen:** der
-      Vermittler `chimera-gateway --acp-stdio` (der Prozess, den eine IDE startet),
-      der Unix-Socket am Gateway und der gemeinsame Kern-Test über **alle**
+- [ ] **Transportschicht** — **Strom-Merkmal, stdio und Lesefaden gebaut**
+      (`Strom`, `Stdio`, `bedienen_nebenlaeufig`; der Vermittler
+      `chimera-gateway --acp-stdio` fährt inzwischen den Kern über den Lesefaden
+      zum `TorAgent` → Op `acp_prompt` an `sitzung.sock`, `session/cancel` und
+      ein zweiter Prompt gehen, 22.12.2026). **Offen:** der Unix-Socket am
+      Gateway (Socket-Einheit) und der gemeinsame Kern-Test über **alle**
       Transporte.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
       **Der Riegel steht** (01.12.): `acp_tor_offen()` und
@@ -347,8 +348,9 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       `CHIMERA_ACP_ERLAUBT` bleibt die Tür zu, und das ist messbar (4 Tests,
       Gegenprobe). **Stand 01.12.: stdio-Tür gebaut** (`--acp-stdio`, hängt am
       Riegel, `initialize` antwortet, Sitzungsmethoden benennen sich als
-      fehlend). **Offen:** Socket-Einheit am Gateway, Anschluss an `Session`
-      (echte Züge), stdio-Vermittlung für Editoren auf anderen Rechnern.
+      fehlend). **Anschluss an `Session` gebaut** (01.12.2026: `TorAgent` → `acp_prompt`);
+      **Offen:** Socket-Einheit am Gateway, stdio-Vermittlung für Editoren auf
+      anderen Rechnern.
       ohne Positivliste zu bleibt.
 - [ ] **In einer echten IDE belegen** (Zed, JetBrains oder Android Studio) und
       klären, wie ein eigener Agent dort ohne Registry eingetragen wird (in den
