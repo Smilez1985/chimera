@@ -2732,6 +2732,10 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   einer unsinnigen nicht. Gegenprobe gemessen (FRIST 9999 s → rot).
 
 ### Sicherheit
+- **tiny_http 0.12.0 -> 0.12.2 (RUSTSEC-2026-0729)** (29.12.2026). `cargo
+  deny` meldete HTTP-Header-Injection ueber CR/LF in Headerwerten; behoben ab
+  0.12.2. Nur `rust/Cargo.lock`, die Anforderung `0.12` traegt es; das
+  Gateway-Binary ist mitgebaut (Stand 7398476). CI zu dd2934e war daran rot.
 - **Rust-Abhängigkeiten nachgezogen: `cargo deny` war rot an `serde_json`**
   (09.12.2026, vom CI-Job gemeldet, nicht vom Code). Drei Advisories
   (`RUSTSEC-2026-0649` `RawValue` aus einer Map, `-0650` Stack-Überlauf beim
@@ -3718,6 +3722,12 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Anker der chat_dateien-Gegenprobe neu gefasst** (29.12.2026). Der Anker
+  `kwargs["dateien"] = dateien` steht nicht mehr in `session.py` (jetzt
+  `dateien=dateien or None` am `agent.run`-Aufruf); die Anker-Pruefung meldete
+  ihn als Neuen Toten. Mutation an der heutigen Stelle neu gefasst; Gegenprobe
+  `tests/gegenprobe_chat_dateien.py` 3/3 rot, `tests/test_gegenproben_anker.py`
+  387 Anker, 0 Befunde.
 - **Gemeinsamer ACP-Kern-Test: 3 ok, Gegenprobe 2/2 rot** (29.12.2026).
   `cargo test -p chimera-gateway --test acp_transporte`: 3 bestanden
   (`gemeinsamer_kern_test_ueber_alle_transporte`,
