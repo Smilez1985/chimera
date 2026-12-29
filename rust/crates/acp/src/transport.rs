@@ -130,6 +130,16 @@ where
         ZugFertig,
     }
 
+    /// Was in die Reihe kommt. Eine kaputte Zeile (kein JSON) ist kein Wert,
+    /// bekommt aber wie im synchronen [`bedienen`] eine Fehlerantwort mit
+    /// `id: null` -- und zwar in derselben Reihenfolge wie alles andere
+    /// (Befund des gemeinsamen Kern-Tests, 29.12.2026: hier brach die
+    /// Verbindung ab, wo `bedienen` antwortete und weitermachte).
+    enum Arbeit {
+        Wert(Value),
+        ParseFehler(String),
+    }
+
     let kern = Arc::new(Mutex::new(kern));
     let schreiber = Arc::new(Mutex::new(schreiber));
     let abbrecher = kern.lock().ok().and_then(|k| k.agent().abbrecher());
@@ -151,30 +161,44 @@ where
     });
 
     // Ein Zug: Kern sperren, bedienen, Meldungen sofort schreiben.
-    let starte_zug: fn(Value, &Arc<Mutex<Kern<A>>>, &Arc<Mutex<W>>, &Sender<Ereignis>) =
-        |wert, kern, schreiber, tx| {
+    let starte_zug: fn(Arbeit, &Arc<Mutex<Kern<A>>>, &Arc<Mutex<W>>, &Sender<Ereignis>) =
+        |arbeit, kern, schreiber, tx| {
             let k = Arc::clone(kern);
             let s = Arc::clone(schreiber);
             let fertig = tx.clone();
             std::thread::spawn(move || {
-                let antwort = match k.lock() {
-                    Ok(mut k) => k.bediene(&wert, &mut |m| {
-                        if let Ok(mut w) = s.lock() {
-                            let _ = gemein::zeile::schreiben(&mut *w, &m);
+                match arbeit {
+                    Arbeit::Wert(wert) => {
+                        let antwort = match k.lock() {
+                            Ok(mut k) => k.bediene(&wert, &mut |m| {
+                                if let Ok(mut w) = s.lock() {
+                                    let _ = gemein::zeile::schreiben(&mut *w, &m);
+                                }
+                            }),
+                            Err(_) => None,
+                        };
+                        if let Some(a) = antwort {
+                            if let Ok(mut w) = s.lock() {
+                                let _ = gemein::zeile::schreiben(&mut *w, &a);
+                            }
                         }
-                    }),
-                    Err(_) => None,
-                };
-                if let Some(a) = antwort {
-                    if let Ok(mut w) = s.lock() {
-                        let _ = gemein::zeile::schreiben(&mut *w, &a);
+                    }
+                    Arbeit::ParseFehler(grund) => {
+                        let f = crate::rpc::Fehler::neu(
+                            crate::rpc::code::PARSE,
+                            format!("kein JSON: {grund}"),
+                        );
+                        let a = crate::rpc::fehlerantwort(&Value::Null, &f);
+                        if let Ok(mut w) = s.lock() {
+                            let _ = gemein::zeile::schreiben(&mut *w, &a);
+                        }
                     }
                 }
                 let _ = fertig.send(Ereignis::ZugFertig);
             });
         };
 
-    let mut wartend: VecDeque<Value> = VecDeque::new();
+    let mut wartend: VecDeque<Arbeit> = VecDeque::new();
     let mut laeuft = false;
     let mut eingabe_zu = false;
     loop {
@@ -196,10 +220,21 @@ where
                     }
                 }
                 if laeuft {
-                    wartend.push_back(wert);
+                    wartend.push_back(Arbeit::Wert(wert));
                 } else {
                     laeuft = true;
-                    starte_zug(wert, &kern, &schreiber, &tx);
+                    starte_zug(Arbeit::Wert(wert), &kern, &schreiber, &tx);
+                }
+            }
+            // Kein JSON in einer Zeile: Antwort mit `id: null` und weiter --
+            // genau wie der synchrone Weg. Die Antwort geht durch dieselbe
+            // Reihe, damit die Reihenfolge dieselbe bleibt.
+            Ok(Ereignis::Zeile(Err(gemein::zeile::Fehler::KeinObjekt(grund)))) => {
+                if laeuft {
+                    wartend.push_back(Arbeit::ParseFehler(grund));
+                } else {
+                    laeuft = true;
+                    starte_zug(Arbeit::ParseFehler(grund), &kern, &schreiber, &tx);
                 }
             }
             Ok(Ereignis::Zeile(Err(gemein::zeile::Fehler::Ende))) | Ok(Ereignis::Ende) => {
