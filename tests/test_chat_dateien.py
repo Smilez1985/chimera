@@ -65,7 +65,7 @@ def main() -> int:
           Session.at_pfade("@a.md und noch @a.md"), ["a.md"])
     check("at_pfade: am Anfang", Session.at_pfade("@b.md"), ["b.md"])
     check("at_pfade: Mail ist keine Referenz",
-          Session.at_pfade("schreib an a@b.de"), [])
+          Session.at_pfade("schreib an a@example.com"), [])
     check("at_pfade: leer", Session.at_pfade(""), [])
 
     with tempfile.TemporaryDirectory() as td:
