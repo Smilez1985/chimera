@@ -41,8 +41,8 @@ MUTATIONEN = [
     ),
     (
         "ask-gibt-keine-dateien-weiter",
-        '                    kwargs["dateien"] = dateien',
-        '                    pass',
+        "                                        dateien=dateien or None, **kwargs)",
+        "                                        **kwargs)",
         "ask: dateien übergeben",
     ),
 ]
