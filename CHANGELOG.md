@@ -34,6 +34,18 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Gemeinsamer ACP-Kern-Test über alle Transporte** (29.12.2026, DESIGN
+  Regel „ACP“, Punkt 9). `rust/crates/gateway/tests/acp_transporte.rs` schickt
+  **eine** Nachrichtenfolge (`initialize`, `session/new`, `session/prompt`,
+  unbekannte Methode, kaputte Zeile, Prompt ohne Sitzung, Bildblock) an
+  `chimera-gateway --acp-stdio` und an `--acp-socket PFAD` und verlangt
+  dieselben Antworten (7 Antworten, 2 `session/update`-Meldungen) und dieselbe
+  Erwartung; eine Hauptsitzungs-Attrappe am `sitzung.sock` fährt den Weg bis
+  `TorAgent`. Dazu `cancel_bekommt_ueber_keinen_transport_eine_antwort` und
+  `kaputte_zeile_beendet_keinen_transport` (je Transport). Beim ersten Lauf
+  fielen zwei Fehler auf, die in keiner der beiden Einzel-Testsuiten standen
+  (siehe Behoben). Belege: 3 Tests grün; Gegenprobe
+  `tests/gegenprobe_acp_transporte.py` 2/2 rot.
 - **ACP-Socket als systemd-Einheit im Installer** (24.12.2026, Schritt 99):
   `chimera-acp.socket` (`/run/chimera/acp.sock`, 0660 `chimera-gateway:chimera`,
   `RemoveOnStop=yes`) und `chimera-acp.service` (`--acp-socket`, `.env` für
@@ -2127,6 +2139,24 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   alten Tabelle (kommen als Module `gamepi13` und `epd2in13b` wieder).
 
 ### Behoben
+- **ACP-Lesefaden: eine kaputte Zeile beendet die Verbindung nicht mehr**
+  (29.12.2026). `bedienen_nebenlaeufig` kehrte bei `KeinObjekt` mit
+  `Ende::Fehler` zurück — der synchrone Weg `bedienen` antwortet nach
+  JSON-RPC 2.0 mit `-32700` (`id: null`) und macht weiter. Über stdio/socket
+  ging der Client also mit leerer Ausgabe nach Hause, wo der Kern „mach
+  weiter" verspricht. Jetzt geht der Parse-Fehler als `Arbeit::ParseFehler`
+  durch dieselbe Reihe wie jede Anfrage (Reihenfolge bleibt wie beim
+  synchronen Weg). Gefunden vom gemeinsamen Kern-Test
+  (`kaputte_zeile_beendet_keinen_transport`, `gemeinsamer_kern_test_…`).
+- **`session/update` geht mit JSON-RPC-Umschlag raus** (29.12.2026).
+  `TorAgent` reichte die Aktualisierung als nacktes `{"sessionUpdate": …
+  "content": …}` weiter — ohne `jsonrpc`, `method`, `params`, ohne
+  `params.sessionId`. Ein Editor verwirft das; die ACP-Meldung ist
+  `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":…,
+  "update":{…}}}` (so schickte sie schon die Kern-Attrappe in
+  `kern.rs`). Der zugehörige Unit-Test prüfte die nackte Form; er prüft jetzt
+  Umschlag, `sessionId` und `params.update`. Gefunden vom gemeinsamen
+  Kern-Test.
 - **Dauer eines Werkzeugaufrufs ist nie 0 ms, wenn sie gemessen wurde**
   (21.12.2026). `int((jetzt-start)*1000)` schnitt einen sehr schnellen
   Aufruf (z. B. `list_dir` in der CI: unter 0,5 ms) auf 0 ab -- und 0 heisst
@@ -3688,6 +3718,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Gemeinsamer ACP-Kern-Test: 3 ok, Gegenprobe 2/2 rot** (29.12.2026).
+  `cargo test -p chimera-gateway --test acp_transporte`: 3 bestanden
+  (`gemeinsamer_kern_test_ueber_alle_transporte`,
+  `kaputte_zeile_beendet_keinen_transport`,
+  `cancel_bekommt_ueber_keinen_transport_eine_antwort`); volle Suiten
+  `chimera-acp` 25 ok, `chimera-gateway` 665 + 8 + 3 ok. Gegenprobe
+  `tests/gegenprobe_acp_transporte.py`: KeinObjekt-Zweig zurück auf
+  `Ende::Fehler` → `kaputte_zeile_beendet_keinen_transport` rot; Umschlag
+  wieder weggelassen → `gemeinsamer_kern_test_…` rot (2/2, Meldungen
+  gelesen).
 - **Der Neustart-Knopf ist am gebauten Binary belegt (Subprozess-Test)**
   (21.12.2026, ROADMAP „Der Neustart-Thread ist unbewacht"). `web::
   neustart_anfordern` beendet das Gateway nach 1,5 s mit Exitcode 3

@@ -8311,6 +8311,15 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    antwortet, die Sitzungsmethoden benennen, dass der Agent noch nicht
    angebunden ist. Socket und Vermittler folgen; sie ändern am Kern nichts.
 
+   **Gemeinsamer Kern-Test (29.12.2026).** `tests/acp_transporte.rs` schickt
+   dieselbe Nachrichtenfolge über stdio und Socket und prüft **eine** Erwartung
+   an beide (Punkt 9: gleiche Nachrichten, gleiche Antworten). Er hat zwei
+   Abweichungen ans Licht gebracht: `bedienen_nebenlaeufig` brach bei einer
+   Zeile ohne JSON die Verbindung ab, wo `bedienen` mit `-32700` antwortet und
+   weitermacht; `TorAgent` schickte `session/update` ohne JSON-RPC-Umschlag
+   (`method`, `params.sessionId`, `params.update`). Beides behoben; ein neuer
+   Transport ergänzt nur seinen Aufruf derselben Erwartung.
+
    **Socket am Gateway (24.12.2026).** `chimera-gateway --acp-socket [PFAD]`
    (Pfad aus Argument, sonst `CHIMERA_ACP_SOCKET`, sonst systemd-Handle)
    bedient jede Verbindung mit eigenem `Kern`/`TorAgent` über den

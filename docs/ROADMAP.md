@@ -347,7 +347,14 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       **Socket-Einheit im Installer gebaut** (24.12.2026, Schritt 99:
       `chimera-acp.socket` auf `/run/chimera/acp.sock` + `chimera-acp.service`
       `--acp-socket`, `RestartPreventExitStatus=1 2`, im Rückbau enthalten).
-      **Offen:** der gemeinsame Kern-Test über **alle** Transporte.
+      **Gemeinsamer Kern-Test über alle Transporte** (29.12.2026):
+      `rust/crates/gateway/tests/acp_transporte.rs` fährt **eine**
+      Nachrichtenfolge über stdio und Socket und verlangt dieselben Antworten
+      (3 Tests; Gegenprobe `tests/gegenprobe_acp_transporte.py` 2/2 rot).
+      Er fand zwei Fehler, die behoben sind: `bedienen_nebenlaeufig` brach bei
+      einer Zeile ohne JSON ab (statt `-32700` zu antworten), und `TorAgent`
+      schickte `session/update` ohne JSON-RPC-Umschlag. Ein neuer Transport
+      ergänzt nur seinen Aufruf derselben Erwartung.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
       **Der Riegel steht** (01.12.): `acp_tor_offen()` und
       `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne
