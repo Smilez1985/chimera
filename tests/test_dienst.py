@@ -104,24 +104,37 @@ for _ in range(20):
     if _os.path.exists(_pfad): break
     time.sleep(0.1)
 check("Sitzungs-Socket gebunden", _os.path.exists(_pfad), True)
-try:
-    _c = _so.socket(_so.AF_UNIX); _c.settimeout(3); _c.connect(_pfad)
-    _c.sendall(b'{"op":"ping"}\n')
-    # Zeilenprotokoll: bis zum Zeilenende lesen. Ein einzelnes recv(200) kann
-    # mitten in der Zeile zurückkommen -- im CI am 3.11. so passiert: Socket
-    # gebunden, Antwort unterwegs, aber zerteilt, und der Test meldete einen
-    # Fehler, den es nicht gab (3.11. rot, 3.13. im selben Lauf gruen).
-    _puffer = b""
-    _frist = time.monotonic() + 3
-    while b"\n" not in _puffer and time.monotonic() < _frist:
-        _teil = _c.recv(4096)
-        if not _teil:
-            break
-        _puffer += _teil
-    _antwort = b'"ok": true' in _puffer
-    _c.close()
-except OSError:
-    _antwort = False
+# Der Socket erscheint mit `bind`, nimmt Verbindungen aber erst nach `listen`
+# an -- dazwischen liegen chmod und chown. Im CI am 29.12. getroffen: Datei
+# da, connect in dem Fenster -> OSError -> "antwortet: False". Deshalb den
+# connect wiederholen, bis die Frist ablaeuft, statt einmal zu raten.
+_antwort = False
+_c = None
+_frist = time.monotonic() + 3
+while time.monotonic() < _frist and _c is None:
+    try:
+        _c = _so.socket(_so.AF_UNIX); _c.settimeout(3); _c.connect(_pfad)
+    except OSError:
+        _c.close(); _c = None; time.sleep(0.05)
+if _c is not None:
+    try:
+        _c.sendall(b'{"op":"ping"}\n')
+        # Zeilenprotokoll: bis zum Zeilenende lesen. Ein einzelnes recv(200) kann
+        # mitten in der Zeile zurückkommen -- im CI am 3.11. so passiert: Socket
+        # gebunden, Antwort unterwegs, aber zerteilt, und der Test meldete einen
+        # Fehler, den es nicht gab (3.11. rot, 3.13. im selben Lauf gruen).
+        _puffer = b""
+        _frist = time.monotonic() + 3
+        while b"\n" not in _puffer and time.monotonic() < _frist:
+            _teil = _c.recv(4096)
+            if not _teil:
+                break
+            _puffer += _teil
+        _antwort = b'"ok": true' in _puffer
+    except OSError:
+        _antwort = False
+    finally:
+        _c.close()
 check("Sitzungs-Socket antwortet", _antwort, True)
 stop.set(); t.join(3)
 check("Sitzungs-Socket beim Ende entfernt", _os.path.exists(_pfad), False)

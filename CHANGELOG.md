@@ -3722,6 +3722,15 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **Zwei Testfehler der CI zu 54fdf13 (Tests, nicht Rust)** (29.12.2026).
+  `tests/test_dienst.py` verband sich einmalig in das Fenster zwischen `bind`
+  und `listen` (Socket-Datei da, noch keine Annahme) -> `connect` warf
+  OSError, „Sitzungs-Socket antwortet: False" (im CI 29.12., lokal 19 ok);
+  jetzt wird der connect bis zur Frist wiederholt. Und der Anker
+  `kanal-im-nutzertext` in `tests/gegenprobe_systemmeldungen.py` zeigte auf
+  die alte einzeilige `agent.run(...)`-Zeile (heute zweizeilig mit
+  `dateien=dateien or None`) -> auf die heutige Stelle neu gefasst;
+  Gegenprobe 9/9 rot.
 - **Anker der chat_dateien-Gegenprobe neu gefasst** (29.12.2026). Der Anker
   `kwargs["dateien"] = dateien` steht nicht mehr in `session.py` (jetzt
   `dateien=dateien or None` am `agent.run`-Aufruf); die Anker-Pruefung meldete
