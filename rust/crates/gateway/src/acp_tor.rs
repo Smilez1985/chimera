@@ -149,15 +149,30 @@ impl Agent for TorAgent {
         let ergebnis = self.auftrag(text, &mut |ev| updates.push(ev));
         // Fortschritt als `session/update` weiterreichen, bevor die Antwort
         // kommt -- so sieht der Editor, dass etwas laeuft.
+        //
+        // Die Meldung braucht den JSON-RPC-Umschlag (`jsonrpc`, `method`,
+        // `params`) und `params.sessionId` + `params.update`. Bis 29.12.2026
+        // ging hier nur der nackte `update`-Inhalt raus -- kein gueltiges
+        // JSON-RPC, und ein Editor haette die Aktualisierung verworfen.
+        // Gefunden vom gemeinsamen Kern-Test (`tests/acp_transporte.rs`).
+        let mut fortschritt = |t: &str| {
+            bericht(chimera_acp::rpc::meldung(
+                "session/update",
+                serde_json::json!({
+                    "sessionId": sitzung,
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": t},
+                    },
+                }),
+            ));
+        };
         for ev in &updates {
             let art = ev["art"].as_str().unwrap_or("");
             let text = ev["text"].as_str().unwrap_or("");
             if art == "zustand" || art == "antwort" {
-                bericht(serde_json::json!({
-                    "sessionUpdate": "agent_message_chunk",
-                    "content": {"type": "text", "text": if text.is_empty() {
-                        format!("[{art}]") } else { text.to_string() }},
-                }));
+                let t = if text.is_empty() { format!("[{art}]") } else { text.to_string() };
+                fortschritt(&t);
             }
         }
         match ergebnis {
@@ -165,10 +180,7 @@ impl Agent for TorAgent {
                 // Den Turn-Text als Chunk schicken, dann die Antwort.
                 let t = a["text"].as_str().unwrap_or("");
                 if !t.is_empty() {
-                    bericht(serde_json::json!({
-                        "sessionUpdate": "agent_message_chunk",
-                        "content": {"type": "text", "text": t},
-                    }));
+                    fortschritt(t);
                 }
                 Ok("end_turn".to_string())
             }
@@ -299,7 +311,14 @@ mod tests {
         let r = a.zusage("e1", "hallo", &mut |v| gemeldet.push(v));
         assert_eq!(r.unwrap(), "end_turn");
         assert!(!gemeldet.is_empty(), "kein Fortschritt gemeldet");
-        assert_eq!(gemeldet[0]["sessionUpdate"], "agent_message_chunk");
+        // Der JSON-RPC-Umschlag gehoert dazu: eine Meldung ohne `method` ist
+        // fuer einen Editor keine Aktualisierung.
+        assert_eq!(gemeldet[0]["method"], json!("session/update"));
+        assert_eq!(gemeldet[0]["params"]["sessionId"], json!("e1"));
+        assert_eq!(
+            gemeldet[0]["params"]["update"]["sessionUpdate"],
+            json!("agent_message_chunk")
+        );
         let _ = std::fs::remove_file(&d);
     }
 
