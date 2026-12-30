@@ -34,7 +34,7 @@ const NACHRICHTEN: &[&str] = &[
     // 1 — initialize: Fähigkeiten und Version
     r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
     // 2 — session/new: ein Name für die eine Hauptsitzung
-    r#"{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"sessionId":"e1"}}"#,
+    r#"{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/","mcpServers":[],"sessionId":"e1"}}"#,
     // 3 — session/prompt: eine Aktualisierung (Meldung) und dann die Antwort
     r#"{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"e1","prompt":[{"type":"text","text":"hallo"}]}}"#,
     // 4 — unbekannte Methode: Fehlerantwort, kein Abbruch

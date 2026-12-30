@@ -80,7 +80,7 @@ fn stdio_beantwortet_initialize_und_vergibt_eine_sitzung() {
     {
         let stdin = kind.stdin.as_mut().expect("kein stdin");
         writeln!(stdin, r#"{{"jsonrpc":"2.0","id":1,"method":"initialize"}}"#).unwrap();
-        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":2,"method":"session/new"}}"#).unwrap();
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":2,"method":"session/new","params":{{"cwd":"/","mcpServers":[]}}}}"#).unwrap();
     }
     let aus = kind.wait_with_output().expect("Lauf scheitert");
     let text = String::from_utf8_lossy(&aus.stdout).to_string();

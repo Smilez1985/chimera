@@ -1373,6 +1373,22 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **ACP-Kern nach dem Test Compatibility Kit der Spezifikation geschärft**
+  (30.12.2026). Erster Lauf von `acp-tck` v0.6.0 (v1-Suite) gegen
+  `chimera-gateway --acp-stdio`: 6 FAIL, `conformant: false`. Behoben:
+  (1) `session/new` liefert je Aufruf eine eigene `sessionId` (`acp-1`,
+  `acp-2` …; ACP-SESSION-002, MANDATORY — vorher zweimal `acp`);
+  (2) ein `resource_link`-Block im Prompt wird angenommen und als Zeile
+  `resource_link: <name> <uri>` an den Agenten gereicht statt mit `-32602`
+  abgelehnt (ACP-PROMPT-003, MANDATORY); (3) `session/new` ohne `cwd` ist
+  `-32602` (ACP-ERROR-002); (4) eine Anfrage vor `initialize` ist `-32600`
+  (ACP-ERROR-005, der Kern merkt sich `initialize`); (5) `initialize` nennt
+  `agentInfo` mit `name` und `version` aus `VERSION` (ACP-INIT-004).
+  Offen bleibt ACP-SESSION-004 (ADVISORY): Chimera verbindet sich nicht mit
+  den MCP-Servern des Clients — es ist kein MCP-Client (DESIGN, Regel „ACP").
+  Bericht: `docs/messungen/2026-12-30-acp-tck.md`; nachmachen:
+  `tools/acp-tck-lauf.sh` (Attrappe `tests/acp_tck_attrappe.py` am
+  `sitzung.sock`).
 - **Doku-Abgleich: vier „Bekannte Einschränkungen" waren durch den Code
   überholt** (21.12.2026). Gestrichen bzw. berichtigt (jeweils mit
   Fundstelle): `Action.OFFLOAD` ist seit 19.12. gebaut (`loop._offload`);
@@ -3722,6 +3738,17 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   nicht gemessen.
 
 ### Geprüft
+- **ACP gegen acp-tck v0.6.0: MANDATORY 41/41, `conformant: true`**
+  (30.12.2026). Mit der Sitzungs-Attrappe (`tests/acp_tck_attrappe.py`, kein
+  Modell) und Antwortzeit 2,5 s, damit `session/cancel` während eines Zuges
+  ankommt: 64 bestanden, 1 FAIL (ACP-SESSION-004, ADVISORY), 118 übersprungen
+  (Capability-Zeilen nicht angebotener Fähigkeiten); MANDATORY 41 bestanden,
+  0 FAIL, 0 SKIPPED. Vorher (Stand 29.12.): 6 FAIL, `conformant: false`.
+  Grenze: der TCK heißt selbst experimentell, `conformant` ist kein
+  offizielles Urteil. Volle Rust-Suiten danach: `chimera-acp` 29,
+  `chimera-gateway` 665 + 8 + 3 + 6. Gegenprobe `tests/gegenprobe_acp_tck.py`
+  3/3 rot (Wächter vor `initialize`, `cwd`-Prüfung, fester Sitzungsname
+  wieder hergestellt — jeder Test rot an der erwarteten Stelle).
 - **Zwei Testfehler der CI zu 54fdf13 (Tests, nicht Rust)** (29.12.2026).
   `tests/test_dienst.py` verband sich einmalig in das Fenster zwischen `bind`
   und `listen` (Socket-Datei da, noch keine Annahme) -> `connect` warf

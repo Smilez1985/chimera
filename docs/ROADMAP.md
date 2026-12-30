@@ -333,8 +333,14 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       des Agenten ohne Sperre; TorAgent prüft das Flag in kurzen Lesefristen
       und antwortet mit `stopReason: cancelled`), ein zweiter Prompt wird
       angenommen und eingereiht. Gegenprobe: `ohne_lesefaden_kommt_cancel_nicht_an`.
-      **Offen:** der Test gegen die Prüfwerkzeuge der Spezifikation
-      (Seite „Testing").
+      **Erledigt (30.12.2026): Test gegen die Prüfwerkzeuge der Spezifikation**
+      — `acp-tck` v0.6.0 (v1-Suite, `agentclientprotocol/acp-tck`) mit einer
+      Sitzungs-Attrappe: erster Lauf 6 FAIL (`conformant: false`), nach fünf
+      Korrekturen (eigene `sessionId` je `session/new`, `resource_link`
+      angenommen, `cwd`-Pflicht, `-32600` vor `initialize`, `agentInfo`)
+      MANDATORY 41/41, `conformant: true`. Offen bleibt ACP-SESSION-004
+      (ADVISORY, kein MCP-Client per Design). Bericht:
+      `docs/messungen/2026-12-30-acp-tck.md`, Lauf: `tools/acp-tck-lauf.sh`.
 - [ ] **Transportschicht** — **Strom-Merkmal, stdio und Lesefaden gebaut**
       (`Strom`, `Stdio`, `bedienen_nebenlaeufig`; der Vermittler
       `chimera-gateway --acp-stdio` fährt inzwischen den Kern über den Lesefaden

@@ -32,9 +32,11 @@ const SITZUNG_SOCKET: &str = "/run/chimera/sitzung.sock";
 
 /// Der Agent hinter der Tuer.
 pub struct TorAgent {
-    /// Die Sitzung, die `session/new` vergeben hat. ACP spricht von Sitzungen,
-    /// Chimera kennt **eine** Hauptsitzung; der Name ist die Zuordnung.
-    sitzung: Option<String>,
+    /// Die Namen, die `session/new` auf dieser Verbindung vergeben hat. ACP
+    /// spricht von Sitzungen, Chimera kennt **eine** Hauptsitzung; der Name
+    /// ist die Zuordnung. Zwei Aufrufe bekommen zwei Namen (ACP-SESSION-002),
+    /// und ein Name, der nicht vergeben wurde, bleibt abgelehnt.
+    sitzungen: Vec<String>,
     tuer: String,
     socket: String,
     /// Abbruch-Wunsch aus `session/cancel` (Lesefaden, 22.12.2026). Ohne
@@ -47,7 +49,7 @@ impl TorAgent {
         let socket = std::env::var("CHIMERA_SITZUNG_SOCKET")
             .unwrap_or_else(|_| SITZUNG_SOCKET.to_string());
         TorAgent {
-            sitzung: None,
+            sitzungen: Vec::new(),
             tuer: "acp".into(),
             socket,
             abbruch: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -123,13 +125,19 @@ impl Agent for TorAgent {
     fn neue_sitzung(&mut self, params: &Value) -> Result<String, Fehler> {
         // ACP-Sitzungen sind Namen fuer die eine Hauptsitzung, keine zweiten
         // Verlaeufe (DESIGN, "Ein Kanal, eine Hauptsitzung"). Der Name kommt
-        // vom Client, wenn er einen mitschickt -- sonst ein fester.
-        let name = params
-            .get("sessionId")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .unwrap_or_else(|| "acp".to_string());
-        self.sitzung = Some(name.clone());
+        // vom Client, wenn er einen mitschickt -- sonst ein eigener je Aufruf:
+        // zwei `session/new` muessen VERSCHIEDENE IDs liefern (ACP-SESSION-002),
+        // der fruehere feste Name "acp" war darin ein Fehler.
+        let name = match params.get("sessionId").and_then(Value::as_str) {
+            Some(n) if !n.is_empty() => n.to_string(),
+            _ => (1..)
+                .map(|i| format!("acp-{i}"))
+                .find(|n| !self.sitzungen.contains(n))
+                .expect("freier Name"),
+        };
+        if !self.sitzungen.contains(&name) {
+            self.sitzungen.push(name.clone());
+        }
         Ok(name)
     }
 
@@ -139,7 +147,7 @@ impl Agent for TorAgent {
         text: &str,
         bericht: &mut dyn FnMut(Value),
     ) -> Result<String, Fehler> {
-        if self.sitzung.as_deref() != Some(sitzung) {
+        if !self.sitzungen.iter().any(|s| s == sitzung) {
             return Err(Fehler::neu(
                 chimera_acp::rpc::code::NICHT_ERLAUBT,
                 format!("unbekannte Sitzung {sitzung:?} - erst session/new"),
@@ -278,6 +286,38 @@ mod tests {
         assert_eq!(e.code, chimera_acp::rpc::code::NICHT_ERLAUBT);
     }
 
+    /// Zwei `session/new` vergeben **verschiedene** Namen (ACP-SESSION-002),
+    /// und beide Namen duerfen einen Zug fahren -- sie zeigen auf dieselbe
+    /// Hauptsitzung. Ein nicht vergebener bleibt abgelehnt.
+    #[test]
+    fn zwei_sitzungen_bekommen_verschiedene_namen() {
+        let mut a = TorAgent::neu();
+        let eins = a.neue_sitzung(&json!({"cwd": "/", "mcpServers": []})).expect("session/new 1");
+        let zwei = a.neue_sitzung(&json!({"cwd": "/", "mcpServers": []})).expect("session/new 2");
+        assert_ne!(eins, zwei, "zwei session/new lieferten denselben Namen");
+        let d = std::env::temp_dir().join(format!("acp-zwei-{}", std::process::id()));
+        let _ = std::fs::remove_file(&d);
+        let horcher = std::os::unix::net::UnixListener::bind(&d).expect("Socket");
+        std::thread::spawn(move || {
+            for strom in horcher.incoming().flatten() {
+                use std::io::{BufRead, BufReader, Write};
+                let mut r = BufReader::new(strom.try_clone().unwrap());
+                let mut zeile = String::new();
+                let _ = r.read_line(&mut zeile);
+                let mut w = strom;
+                let _ = writeln!(w, r#"{{"ok":true,"text":"da"}}"#);
+            }
+        });
+        a.socket = d.to_string_lossy().to_string();
+        for name in [&eins, &zwei] {
+            let r = a.zusage(name, "hallo", &mut |_| {});
+            assert_eq!(r.expect("Zug auf eigener Sitzung"), "end_turn", "Sitzung {name}");
+        }
+        let e = a.zusage("fremd", "hallo", &mut |_| {}).expect_err("fremde Sitzung");
+        assert_eq!(e.code, chimera_acp::rpc::code::NICHT_ERLAUBT);
+        let _ = std::fs::remove_file(&d);
+    }
+
     /// Ein Fortschritt-Ereignis wird als `session/update` weitergereicht,
     /// BEVOR die Antwort kommt. Ohne diesen Test waere das eine unbewachte
     /// Zusage: der Op liefert die Zeilen, aber niemand prueft, dass sie beim
@@ -306,7 +346,7 @@ mod tests {
         });
         let mut a = TorAgent::neu();
         a.socket = d.to_string_lossy().to_string();
-        a.sitzung = Some("e1".into());
+        a.sitzungen = vec!["e1".into()];
         let mut gemeldet: Vec<Value> = Vec::new();
         let r = a.zusage("e1", "hallo", &mut |v| gemeldet.push(v));
         assert_eq!(r.unwrap(), "end_turn");
@@ -360,7 +400,7 @@ mod tests {
     fn ohne_sitzung_wird_der_grund_genannt() {
         let mut a = TorAgent::neu();
         a.socket = "/nirgends/sitzung.sock".into();
-        a.sitzung = Some("e1".into());
+        a.sitzungen = vec!["e1".into()];
         let e = a.zusage("e1", "hallo", &mut |_| {}).expect_err("muss scheitern");
         assert_eq!(e.code, chimera_acp::rpc::code::NICHT_ERLAUBT);
         assert!(e.text.contains("nicht erreichbar"), "{}", e.text);

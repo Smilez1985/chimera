@@ -26,6 +26,9 @@ pub fn faehigkeiten() -> Value {
             "mcpCapabilities": { "http": false, "sse": false },
             "sessionCapabilities": {}
         },
+        // Wer antwortet: Name und Fassung aus VERSION (Regel 14). ACP-01
+        // erwartet `agentInfo`, `name` und `version` sind Pflicht.
+        "agentInfo": { "name": "chimera", "version": gemein::version() },
         // Keine Anmeldung ueber ACP: Die Tuer liegt am Gateway und prueft vor
         // dem ersten Prompt (Regel „ACP", Punkt 4).
         "authMethods": []
@@ -72,11 +75,15 @@ pub enum Ausgang {
 
 pub struct Kern<A: Agent> {
     agent: A,
+    /// Ob `initialize` schon beantwortet wurde. ACP: vor der Aushandlung
+    /// bekommt jede andere Anfrage `-32600` (Invalid Request), nicht `-32601`
+    /// und nicht eine Antwort (vom TCK geprueft, ACP-ERROR-005).
+    initialisiert: bool,
 }
 
 impl<A: Agent> Kern<A> {
     pub fn neu(agent: A) -> Kern<A> {
-        Kern { agent }
+        Kern { agent, initialisiert: false }
     }
 
     pub fn agent(&self) -> &A {
@@ -120,9 +127,31 @@ impl<A: Agent> Kern<A> {
         params: &Value,
         bericht: &mut dyn FnMut(Value),
     ) -> Result<Value, Fehler> {
+        // `initialize` kommt zuerst; jede andere Anfrage davor ist ein
+        // ungueltiger Zustand (JSON-RPC: -32600), keine unbekannte Methode.
+        if !self.initialisiert && methode != "initialize" {
+            return Err(Fehler::neu(
+                rpc::code::UNGUELTIGE_ANFRAGE,
+                format!("Anfrage vor initialize: {methode}"),
+            ));
+        }
         match methode {
-            "initialize" => self.agent.initialisieren(params),
+            "initialize" => {
+                let faehig = self.agent.initialisieren(params)?;
+                self.initialisiert = true;
+                Ok(faehig)
+            }
             "session/new" => {
+                // `cwd` ist in ACP v1 Pflicht (NewSessionRequest). Fehlt es,
+                // ist das -32602, nicht eine erfundene Sitzung (ACP-ERROR-002).
+                if params
+                    .get("cwd")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .is_none()
+                {
+                    return Err(Fehler::parameter("cwd fehlt oder ist leer"));
+                }
                 let id = self.agent.neue_sitzung(params)?;
                 Ok(json!({ "sessionId": id }))
             }
@@ -179,9 +208,25 @@ fn prompt_text(params: &Value) -> Result<String, Fehler> {
                 }
                 text.push_str(t);
             }
+            // `resource_link` ist Pflichtumfang jedes ACP-Agenten (ACP-01
+            // content.mdx: "All agents MUST support resource_link"). Er wird
+            // als Verweiszeile an den Agenten gereicht — kein stilles
+            // Schlucken, der Name und die Adresse stehen im Text.
+            Some("resource_link") => {
+                let uri = block
+                    .get("uri")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| Fehler::parameter("resource_link ohne uri"))?;
+                let name = block.get("name").and_then(Value::as_str).unwrap_or(uri);
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                text.push_str(&format!("resource_link: {name} <{uri}>"));
+            }
             Some(andere) => {
                 return Err(Fehler::parameter(format!(
-                    "Blocktyp '{andere}' wird nicht unterstuetzt (nur 'text')"
+                    "Blocktyp '{andere}' wird nicht unterstuetzt (nur 'text' und 'resource_link')"
                 )))
             }
             None => return Err(Fehler::parameter("Block ohne type")),
@@ -231,8 +276,14 @@ mod tests {
         }
     }
 
+    /// Ein Kern, der `initialize` schon beantwortet hat: die Tests unten
+    /// gelten den Anfragen danach. Den Weg *vor* initialize prueft
+    /// `anfrage_vor_initialize_ist_ungueltig` mit einem frischen Kern.
     fn kern() -> Kern<Attrappe> {
-        Kern::neu(Attrappe::default())
+        let mut k = Kern::neu(Attrappe::default());
+        let a = frage(&mut k, r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#);
+        assert!(a["result"]["protocolVersion"].is_number(), "initialize: {a}");
+        k
     }
 
     fn frage(k: &mut Kern<Attrappe>, text: &str) -> Value {
@@ -242,7 +293,7 @@ mod tests {
 
     #[test]
     fn initialize_liefert_version_und_faehigkeiten() {
-        let mut k = kern();
+        let mut k = Kern::neu(Attrappe::default());
         let a = frage(&mut k, r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#);
         assert_eq!(a["id"], json!(1));
         assert_eq!(a["result"]["protocolVersion"], json!(PROTOKOLL_VERSION));
@@ -361,5 +412,53 @@ mod tests {
             r#"{"jsonrpc":"2.0","id":9,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"eins"},{"type":"text","text":"zwei"}]}}"#,
         );
         assert_eq!(k.agent().zuege, vec!["s1:eins\nzwei".to_string()]);
+    }
+
+    // Vor initialize ist jede andere Anfrage ein ungueltiger Zustand:
+    // -32600 (Invalid Request), nicht -32601 und keine Antwort (ACP-ERROR-005).
+    #[test]
+    fn anfrage_vor_initialize_ist_ungueltig() {
+        let mut k = Kern::neu(Attrappe::default());
+        let a = frage(&mut k, r#"{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/","mcpServers":[]}}"#);
+        assert_eq!(a["error"]["code"], json!(rpc::code::UNGUELTIGE_ANFRAGE), "{a}");
+        // Und danach geht es normal weiter: initialize oeffnet die Verbindung.
+        let b = frage(&mut k, r#"{"jsonrpc":"2.0","id":2,"method":"initialize","params":{}}"#);
+        assert!(b["result"]["protocolVersion"].is_number(), "{b}");
+    }
+
+    // ACP v1 verlangt `cwd` bei session/new; ohne ist es -32602 (ACP-ERROR-002).
+    #[test]
+    fn session_new_ohne_cwd_ist_parameterfehler() {
+        let mut k = kern();
+        for params in [r#"{"mcpServers":[]}"#, r#"{"cwd":"","mcpServers":[]}"#] {
+            let zeile = format!(r#"{{"jsonrpc":"2.0","id":2,"method":"session/new","params":{params}}}"#);
+            let a = frage(&mut k, &zeile);
+            assert_eq!(a["error"]["code"], json!(rpc::code::UNGUELTIGE_PARAMETER), "{a}");
+            assert!(a["error"]["message"].as_str().unwrap().contains("cwd"), "{a}");
+        }
+    }
+
+    // `resource_link` ist Pflichtumfang jedes ACP-Agenten (ACP-PROMPT-003):
+    // der Block wird angenommen und als Verweiszeile an den Agenten gereicht.
+    #[test]
+    fn resource_link_wird_angenommen() {
+        let mut k = kern();
+        let a = frage(
+            &mut k,
+            r#"{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"schau"},{"type":"resource_link","uri":"file:///tmp/x.txt","name":"x.txt"}]}}"#,
+        );
+        assert_eq!(a["result"]["stopReason"], json!("end_turn"), "{a}");
+        assert_eq!(
+            k.agent().zuege,
+            vec!["s1:schau\nresource_link: x.txt <file:///tmp/x.txt>".to_string()]
+        );
+    }
+
+    // Der Agent nennt sich beim Namen (ACP-INIT-004): agentInfo mit name/version.
+    #[test]
+    fn agent_info_steht_in_den_faehigkeiten() {
+        let f = faehigkeiten();
+        assert_eq!(f["agentInfo"]["name"], json!("chimera"));
+        assert!(!f["agentInfo"]["version"].as_str().unwrap_or("").is_empty(), "{f}");
     }
 }

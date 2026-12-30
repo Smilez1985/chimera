@@ -311,7 +311,7 @@ mod tests {
         let mut s = strom(concat!(
             r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
             "\n",
-            r#"{"jsonrpc":"2.0","id":2,"method":"session/new","params":{}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/","mcpServers":[]}}"#,
             "\n",
             r#"{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"hi"}]}}"#,
             "\n"
@@ -429,6 +429,8 @@ mod tests {
     fn cancel_kommt_waehrend_des_zuges_an() {
         let (agent, _g) = Wartend::neu();
         let eingabe = concat!(
+            r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#,
+            "\n",
             r#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"lang"}]}}"#,
             "\n",
             r#"{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}"#,
@@ -471,6 +473,8 @@ mod tests {
     fn ohne_lesefaden_kommt_cancel_nicht_an() {
         let (agent, _g) = Wartend::neu();
         let eingabe = concat!(
+            r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#,
+            "\n",
             r#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"lang"}]}}"#,
             "\n",
             r#"{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}"#,
@@ -490,6 +494,8 @@ mod tests {
     fn zweiter_prompt_wird_eingereiht() {
         let (agent, _g) = Wartend::neu();
         let eingabe = concat!(
+            r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#,
+            "\n",
             r#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"eins"}]}}"#,
             "\n",
             r#"{"jsonrpc":"2.0","id":2,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"zwei"}]}}"#,
@@ -525,13 +531,15 @@ mod tests {
     #[test]
     fn ausgabe_ist_eine_zeile_je_nachricht() {
         let mut s = strom(concat!(
+            r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{}}"#,
+            "\n",
             r#"{"jsonrpc":"2.0","id":1,"method":"session/prompt","params":{"sessionId":"s1","prompt":[{"type":"text","text":"zeile1\nzeile2"}]}}"#,
             "\n"
         ));
         let mut k = Kern::neu(Attrappe);
         bedienen(&mut k, &mut s);
         let roh = String::from_utf8_lossy(&s.schreiber).to_string();
-        assert_eq!(roh.lines().count(), 2, "Meldung und Antwort, je eine Zeile");
+        assert_eq!(roh.lines().count(), 3, "initialize, Meldung und Antwort, je eine Zeile");
         assert!(roh.ends_with('\n'));
     }
 }

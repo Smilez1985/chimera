@@ -8311,6 +8311,17 @@ Transportschicht, damit eine IDE das Gateway ansprechen kann.**
    antwortet, die Sitzungsmethoden benennen, dass der Agent noch nicht
    angebunden ist. Socket und Vermittler folgen; sie ändern am Kern nichts.
 
+   **Prüfwerkzeug der Spezifikation (30.12.2026).** Der offizielle
+   Test Compatibility Kit (`acp-tck` v0.6.0, v1-Suite) läuft gegen
+   `--acp-stdio` mit einer Sitzungs-Attrappe (`tools/acp-tck-lauf.sh`,
+   `docs/messungen/2026-12-30-acp-tck.md`): MANDATORY 41/41, `conformant:
+   true`. Er hat fünf Abweichungen gefunden, die jetzt gelten: `session/new`
+   vergibt je Aufruf eine eigene ID, `cwd` ist Pflicht (`-32602` sonst),
+   `resource_link` wird angenommen, vor `initialize` ist jede Anfrage
+   `-32600`, und `initialize` nennt `agentInfo` (Name, Version). Offen:
+   ACP-SESSION-004 (ADVISORY) — Chimera verbindet sich nicht mit den
+   MCP-Servern des Clients; es ist kein MCP-Client.
+
    **Gemeinsamer Kern-Test (29.12.2026).** `tests/acp_transporte.rs` schickt
    dieselbe Nachrichtenfolge über stdio und Socket und prüft **eine** Erwartung
    an beide (Punkt 9: gleiche Nachrichten, gleiche Antworten). Er hat zwei
