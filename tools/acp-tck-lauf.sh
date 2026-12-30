@@ -1,19 +1,19 @@
 #!/bin/sh
 # Den offiziellen ACP-Test-Compatibility-Kit gegen `chimera-gateway --acp-stdio`
-# fahren (ROADMAP, Phase ACP: „Test gegen die Pruefwerkzeuge der Spezifikation").
+# fahren (ROADMAP, Phase ACP: "Test gegen die Pruefwerkzeuge der Spezifikation").
 #
 #   tools/acp-tck-lauf.sh [--tag v0.6.0] [--verzoegerung 2.5] [--bericht DATEI]
 #
 # Was er tut:
 #   1. startet die Sitzungs-Attrappe (tests/acp_tck_attrappe.py) auf einem
-#      eigenen `sitzung.sock` — kein Modell, kein Provider;
+#      eigenen `sitzung.sock` -- kein Modell, kein Provider;
 #   2. faehrt `acp-tck` (uvx, aus GitHub) gegen `chimera-gateway --acp-stdio`
 #      mit `CHIMERA_SITZUNG_SOCKET` auf die Attrappe;
 #   3. raeumt die Attrappe wieder ab.
 #
 # `--verzoegerung` ist die Antwortzeit der Attrappe in Sekunden. Ohne sie
 # antwortet sie sofort, und die Abbruch-Tests (ACP-CANCEL-*) berichten
-# „cancellation not exercised" (SKIPPED) — mit 2,5 s landet `session/cancel`
+# "cancellation not exercised" (SKIPPED) -- mit 2,5 s landet `session/cancel`
 # waehrend des Zuges und die Pflicht-Anforderungen werden wirklich geuebt.
 #
 # Gebraucht werden `uv`/`uvx` (holt sich Python selbst) und ein gebautes
