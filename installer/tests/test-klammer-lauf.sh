@@ -156,9 +156,11 @@ installer() {
 SRC="$R/opt/chimera/source"
 
 # --- 1. Erster Lauf: Dienste laufen, das Gesicht muss erscheinen ----------
-printf 'chimera.service\nchimera-mojo.timer\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-gateway.service\n' \
+printf 'chimera.service\nchimera-mojo.timer\nchimera-gateway.socket\nchimera-sitzung.socket\nchimera-acp.socket\nchimera-gateway.service\n' \
 	>"$ZUSTAND"
 installer
+hat "Erstlauf: ACP-Socket angehalten (chimera-acp.socket)" "$SPUR" "stop chimera-acp.socket"
+hat "Erstlauf: ACP-Socket wieder gestartet (chimera-acp.socket)" "$SPUR" "start chimera-acp.socket"
 hat "Erstlauf: Dienste angehalten (chimera-gateway.service)" "$SPUR" "stop chimera-gateway.service"
 hat "Erstlauf: Dienste angehalten (chimera.service)" "$SPUR" "stop chimera.service"
 hat "Erstlauf: Gesicht UPDATE geschickt" "$GESICHTER" '"name": "UPDATE"'

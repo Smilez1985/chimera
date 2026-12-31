@@ -1373,6 +1373,16 @@ steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
   **4/4 rot** (Importgraph weg, Unzuordenbare laufen nicht mehr immer,
   Präfix-Vergleich aus, Shell-Ziele aus).
 ### Geändert
+- **`chimera-acp.socket` steht wieder in der Klammer-Liste** (31.12.2026,
+  `KLAMMER_SOCKETS` in `installer/lib/helfer.sh`). Der Installer hält den
+  ACP-Socket jetzt wie die anderen Sockets an und startet ihn wieder — ein
+  Editor, der während des Laufs verbindet, weckt sonst das Gateway, das die
+  Klammer gerade angehalten hält. Am 24.12. stand er schon einmal darin und
+  wurde zurückgenommen, weil die Gegenprobe M3 am geänderten Protokoll hing;
+  `a823982` misst die Klammer-Übernahme jetzt am Protokoll („Offene Klammer aus
+  dem Neustart uebernommen"). Belege: `installer/tests/test-klammer-lauf.sh`
+  (17 ok, `stop`/`start chimera-acp.socket`), `counter-check-klammer.sh` 7/7
+  rot — neue Mutation `acp-socket-nicht-in-klammer`.
 - **ACP-Kern nach dem Test Compatibility Kit der Spezifikation geschärft**
   (30.12.2026). Erster Lauf von `acp-tck` v0.6.0 (v1-Suite) gegen
   `chimera-gateway --acp-stdio`: 6 FAIL, `conformant: false`. Behoben:

@@ -7983,10 +7983,16 @@ selbst**, nicht in einem Aufrufparameter — damit sie bei jedem Lauf gilt.
    - Anhalten: `chimera-mojo.timer` und weitere Timer, **dann die Dienste**
      (`chimera.service`, `chimera-gateway.service`), **zuletzt die Sockets**.
      Dienste vor Sockets, damit kein Dienst ohne Socket zurückbleibt.
-   - Starten: `chimera-gateway.socket`, `chimera-sitzung.socket` (Sockets zuerst),
-     dann `chimera.service`, die Timer, zuletzt das Gateway über den Socket
-     wecken (`chimera-gateway --ping`) — es startet nicht direkt, es braucht
-     `LISTEN_FDS`.
+   - Starten: `chimera-gateway.socket`, `chimera-sitzung.socket`,
+     `chimera-acp.socket` (Sockets zuerst), dann `chimera.service`, die Timer,
+     zuletzt das Gateway über den Socket wecken (`chimera-gateway --ping`) — es
+     startet nicht direkt, es braucht `LISTEN_FDS`. Der ACP-Socket steht seit
+     31.12.2026 in der Klammer-Liste: Ohne ihn weckt ein Editor, der während
+     des Laufs verbindet, das Gateway, das die Klammer gerade angehalten hält.
+     (Die Rücknahme am 24.12. war ein Testproblem — die Gegenprobe M3 hing an
+     einer Zeile, die seit dem Sicherheitsnetz auch ohne Klammer erscheint;
+     `a823982` misst sie am Protokoll, `counter-check-klammer.sh` M4 prüft die
+     Liste.)
    - Gestartet wird, was **vorher lief** oder was danach laufen soll; nicht
      blind alles.
    - **Jeder Schritt wird protokolliert und geprüft:** Zustand vor dem Lauf

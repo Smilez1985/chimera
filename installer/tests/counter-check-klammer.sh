@@ -95,6 +95,13 @@ mutation neustart-vergisst-klammer chimera-install \
 	's|^if \[ "${CHIMERA_KLAMMER:-0}" = 1 \] \&\& \[ -f "$(_klammer_datei)" \]; then$|if false; then|' \
 	"Erstlauf: Klammer uebernommen (Neustart)"
 
+# M4: Der ACP-Socket faellt aus der Klammer-Liste -- ein Editor, der waehrend
+# des Laufs verbindet, wuerde das Gateway wecken, das die Klammer gerade
+# angehalten haelt. Der Test muss es am fehlenden stop sehen.
+mutation acp-socket-nicht-in-klammer lib/helfer.sh \
+	's|chimera-sitzung.socket chimera-acp.socket}|chimera-sitzung.socket}|' \
+	"Erstlauf: ACP-Socket angehalten (chimera-acp.socket)"
+
 printf '\n=== Ergebnis: %s ok, %s FAIL ===\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ] || exit 1
 exit 0
