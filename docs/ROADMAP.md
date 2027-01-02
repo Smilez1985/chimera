@@ -362,15 +362,15 @@ Gateway-Workspace (Regel „Rust, wo dauernd läuft“), eigene Tür.
       schickte `session/update` ohne JSON-RPC-Umschlag. Ein neuer Transport
       ergänzt nur seinen Aufruf derselben Erwartung.
 - [ ] **Tür am Gateway** mit Positivliste, Anmeldung und nur im LAN; Test, dass sie
-      **Der Riegel steht** (01.12.): `acp_tor_offen()` und
+      ohne Positivliste zu bleibt. **Der Riegel steht** (01.12.): `acp_tor_offen()` und
       `chimera-gateway --acp-tor` setzen Regel 5j durch — ohne
       `CHIMERA_ACP_ERLAUBT` bleibt die Tür zu, und das ist messbar (4 Tests,
-      Gegenprobe). **Stand 01.12.: stdio-Tür gebaut** (`--acp-stdio`, hängt am
-      Riegel, `initialize` antwortet, Sitzungsmethoden benennen sich als
-      fehlend). **Anschluss an `Session` gebaut** (01.12.2026: `TorAgent` → `acp_prompt`);
-      **Offen:** Socket-Einheit am Gateway, stdio-Vermittlung für Editoren auf
-      anderen Rechnern.
-      ohne Positivliste zu bleibt.
+      Gegenprobe). **Anschluss an `Session` gebaut** (01.12.2026: `TorAgent` →
+      `acp_prompt`). **Stand 31.12.2026:** stdio-Tür (`--acp-stdio`) und
+      Socket-Tür (`--acp-socket`) gebaut, die Socket-Einheit steht im Installer
+      (Schritt 99: `chimera-acp.socket`/`chimera-acp.service`) und seit
+      31.12.2026 in der Klammer-Liste. **Offen:** stdio-Vermittlung für
+      Editoren auf anderen Rechnern.
 - [ ] **In einer echten IDE belegen** (Zed, JetBrains oder Android Studio) und
       klären, wie ein eigener Agent dort ohne Registry eingetragen wird (in den
       gelesenen Quellen nicht beschrieben).
