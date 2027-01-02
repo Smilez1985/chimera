@@ -69,6 +69,12 @@ STATE_ANSPRUCH = frozenset(
     for name in namen
 )
 
+#: Zustandsnamen, die ein selbst gebauter Ausdruck tragen darf („Name =
+#: Zustand", Entscheidung smilez 02.01.2027): Heisst ein eigener Ausdruck
+#: `DENKT`, zeigt ihn der Zustand `denkt` VOR den eingebauten Kandidaten.
+#: `wartet` zaehlt nicht dazu -- es ist kein Taetigkeitsausdruck.
+ZUSTAND_NAMEN = frozenset(z.upper() for z in STATE_MOODS if z != "wartet")
+
 #: Zustände, die hart umschalten sollen — ein Schreck blendet nicht ein
 #: (Regel 6b).
 HARD_STATES = {"verwirrt", "fehler", "speicher", "heiss"}
@@ -320,7 +326,7 @@ class Face:
             # Zustand (siehe _ablauf: nach dem Ablauf setzt der naechste Takt
             # den Zustand).
             zeigt = str(self.state.mood_name or "").upper()
-            passend = eigenname in STATE_MOODS.get(self._zustand or "", ())
+            passend = eigenname in self._zustandskandidaten(self._zustand or "")
             self._agent_mood = eigenname
             if eigenname == zeigt:
                 # Genau dieses Bild steht schon -- ein zweites Setzen waere
@@ -496,11 +502,29 @@ class Face:
 
     def _ruhemood(self) -> dict | None:
         """Der Ausdruck des Ruhezustands (``IDLE``), oder ``None``."""
-        for candidate in STATE_MOODS.get("wartet", ()):
+        for candidate in self._zustandskandidaten("wartet"):
             mood = self.moods.find(candidate)
             if mood is not None:
                 return self.moods.get(candidate)
         return None
+
+    def _zustandskandidaten(self, what: str) -> tuple[str, ...]:
+        """Die Namen, die einen Zustand zeigen duerfen -- in der Reihenfolge.
+
+        Zuerst ein **selbst gebauter** Ausdruck, der wie der Zustand heisst
+        (Entscheidung smilez, 02.01.2027: „Name = Zustand" -- `DENKT` fuer
+        `denkt`), dann die eingebaute Tabelle `STATE_MOODS`. Ein eingebauter
+        Name ist nie „eigen" (`protected`), ein Zustand verliert seinen
+        eingebauten Kandidaten also nicht.
+        """
+        namen: list[str] = []
+        eigen = (what or "").upper()
+        if eigen:
+            e = self.moods.find(eigen)
+            if e is not None and not e.protected:
+                namen.append(eigen)
+        namen.extend(STATE_MOODS.get(what, ()))
+        return tuple(namen)
 
     def _resolve(self, name: str) -> dict:
         text = str(name).strip()
@@ -581,7 +605,7 @@ class Face:
             self._protokoll("zustand")
             return
 
-        for candidate in STATE_MOODS.get(what, ()):
+        for candidate in self._zustandskandidaten(what):
             mood = self.moods.find(candidate)
             if mood is not None:
                 if (self.state.mood is not None
@@ -650,7 +674,7 @@ class Face:
         name = self._agent_mood.strip().upper()
         if not name or self.moods.find(name) is None:
             return False
-        if name in STATE_ANSPRUCH:
+        if name in STATE_ANSPRUCH or name in ZUSTAND_NAMEN:
             # Der Ausdruck behauptet Arbeit, Zuhören, Denken oder Sprechen.
             # Steht der Agent still, gehört das Gesicht dem Zustand.
             log.debug("Ruhe: Ausdruck %r behauptet einen Zustand — "

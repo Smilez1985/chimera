@@ -414,15 +414,6 @@ Quelle ist PaKaChi-SM (privat); sie dient als Vorbild, hier wird nachgebaut, nic
 
 ## Betrieb — was am Gerät auffällt
 
-- [ ] **Der Agent baut sein Gesicht selbst** (Auftrag smilez 15.11.,
-      DESIGN 3.3b „Nachtrag"): `mood_anlegen` existiert, **niemand ruft es
-      auf**. Beim Dienststart prüfen, ob `moods.json` fehlt/leer ist → ein
-      Auftrag ans Modell (eigener Kanal, höchstens fünf Ausdrücke), ablegen,
-      Merker für einmalig. **Kern:** `STATE_MOODS` in `agent/face.py` muss
-      selbst gebaute Namen annehmen, sonst baut der Agent Ausdrücke, die
-      niemand zeigt. Offene Entscheidungen (Anzahl, Kanalname, Wiederholung
-      nach Fehlschlag) stehen im DESIGN und werden **vor** dem Bau von
-      smilez abgenommen.
 - [ ] **Ein Rust-Test der Gateway-Suite war einmal rot** (21.12.2026,
       Volllauf): `mojo::tests::nur_eine_reparatur_gleichzeitig` fiel in
       1 von 9 Läufen, die Panikmeldung wurde nicht festgehalten, einzeln und

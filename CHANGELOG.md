@@ -34,6 +34,20 @@ Alles hier Genannte ist committet und geprüft. Was noch nicht fertig ist,
 steht in `docs/ROADMAP.md`; was im Repo liegt, zählt als released.
 
 ### Hinzugefügt
+- **Der Agent baut sein Gesicht selbst** (02.01.2027, Auftrag smilez 15.11.,
+  DESIGN 3.3b „Nachtrag"). Beim Dienststart prüft
+  `gesichtbau.braucht_bau`, ob `moods.json` fehlt oder leer ist; dann geht
+  **ein** Auftrag ans Modell auf dem eigenen Kanal `gesicht` (höchstens fünf
+  Ausdrücke, über `mood_anlegen` abgelegt; eigener Faden `gesichtbau` in
+  `__main__.dienst`, `Chimera.gesicht_bauen`). Ein Fehlschlag wird beim
+  nächsten Start erneut versucht — kein Merker nötig, die Ablage selbst ist
+  die Bedingung. **Kern:** ein eigener Ausdruck, der wie ein Zustand heißt
+  (`DENKT`), wird für diesen Zustand vor den eingebauten Kandidaten genommen
+  (`Face._zustandskandidaten`, „Name = Zustand"; eingebaute Namen bleiben
+  geschützt). Belege: `tests/test_gesicht_bau.py` 22 ok, Gegenprobe
+  `tests/gegenprobe_gesicht_bau.py` 4/4 rot; bestehende Gesichtstests grün
+  (test_gesicht_zustand 52, test_ruhegesicht 14, test_gesicht_haltezeit 48,
+  test_gesicht_zustand_dauer 21, test_dienst 19).
 - **Gemeinsamer ACP-Kern-Test über alle Transporte** (29.12.2026, DESIGN
   Regel „ACP“, Punkt 9). `rust/crates/gateway/tests/acp_transporte.rs` schickt
   **eine** Nachrichtenfolge (`initialize`, `session/new`, `session/prompt`,

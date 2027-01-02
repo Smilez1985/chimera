@@ -365,6 +365,28 @@ class Chimera:
             log.warning("Gesicht %r gibt es nicht", name)
             return False
 
+    def gesicht_bauen(self) -> bool:
+        """Einmal beim Dienststart: der Agent baut sein Gesicht selbst.
+
+        DESIGN 3.3b, Nachtrag 15.11.2026; Entscheidungen smilez 02.01.2027
+        (hoechstens fuenf, Kanal `gesicht`, Fehlschlag beim naechsten Start
+        erneut). Laeuft im eigenen Faden — ein Modellaufruf kann lange
+        dauern, der Dienst soll inzwischen wach sein. Rueckgabe: hat der Lauf
+        etwas gebaut? Ein Fehler wird gemeldet, nicht geworfen.
+        """
+        from . import gesichtbau
+
+        if self.face is None:
+            return False
+        if not gesichtbau.braucht_bau(self.home):
+            log.info("Gesicht bauen: eigene Ausdruecke schon da — nichts zu tun")
+            return False
+        try:
+            return bool(gesichtbau.bauen(self.session, self.home))
+        except Exception as exc:                      # noqa: BLE001 — Auskunft
+            log.warning("Gesicht bauen gescheitert: %s", exc)
+            return False
+
     # --- Avatar-Einstellungen und Vorschau --------------------------------
     #
     # Eine Brücke für den Sitzungs-Socket (DESIGN, Regel

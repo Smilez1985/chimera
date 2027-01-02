@@ -234,6 +234,29 @@ Zu entscheiden von smilez: Anzahl, Kanalname, ob ein Fehlschlag beim Bauen
 beim nächsten Start wiederholt wird, und ob der Agent auch später (etwa auf
 Zuruf) neue Ausdrücke bauen darf.
 
+**Entschieden (smilez, 02.01.2027) und gebaut:**
+
+- **Anzahl:** höchstens **fünf** Ausdrücke in dem einen Auftrag.
+- **Kanal:** eigener Kanal **`gesicht`** (`Channel("gesicht", mode="text")`).
+- **Fehlschlag:** wird beim **nächsten Dienststart** erneut versucht. Ein
+  eigener Merker ist nicht nötig — die Bedingung ist die Ablage selbst:
+  `moods.json` fehlt oder ist leer (`gesichtbau.braucht_bau`; „leer" =
+  kein Eintrag in `moods`, eine kaputte Datei gilt als fehlend).
+- **Später:** `mood_anlegen` bleibt im normalen Turn verfügbar wie bisher;
+  der Agent darf auch auf Zuruf weiterbauen.
+- **Name = Zustand (der Kern):** ein selbst gebauter Ausdruck, der wie ein
+  Zustand heißt, wird für diesen Zustand **vor** den eingebauten Kandidaten
+  genommen — `DENKT` für `denkt`, `WARTET` für `wartet` (`Face.
+  _zustandskandidaten`). Eingebaute Namen bleiben geschützt, ein Zustand
+  verliert seinen eingebauten Kandidaten also nicht. Eigene Zustandsnamen
+  gelten in der Ruhe als Tätigkeitsausdruck (`ZUSTAND_NAMEN`, wie
+  `STATE_ANSPRUCH`).
+
+Aufrufer: `app.Chimera.gesicht_bauen()` im eigenen Faden beim Dienststart
+(`__main__.dienst`, Thread `gesichtbau`), Modul `chimera/gesichtbau.py`.
+Belege: `tests/test_gesicht_bau.py` (22 ok), Gegenprobe
+`tests/gegenprobe_gesicht_bau.py` 4/4 rot.
+
 ### Architekturregel 2 — Ein generierter Mood wird immer validiert
 
 Ein Mood geht direkt in den Renderer. Ohne Schranken bedeutet

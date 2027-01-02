@@ -231,6 +231,14 @@ def dienst(chi, stop: threading.Event | None = None, env=None) -> int:
     # Gaehnen zur Begruessung. Fuenf Minuten wie nach jeder Frage.
     chi._letzte_aktivitaet = __import__("time").monotonic()
 
+    # Der Agent baut sein Gesicht selbst (DESIGN 3.3b, Nachtrag; Entscheidung
+    # smilez 02.01.2027): eigener Faden, einmal beim Start, hoechstens fuenf
+    # Ausdruecke auf dem Kanal `gesicht`. Was schon eigene Ausdruecke hat,
+    # baut nicht — die Pruefung steht in `app.Chimera.gesicht_bauen`.
+    _bau = getattr(chi, "gesicht_bauen", None)
+    if _bau is not None:
+        threading.Thread(target=_bau, daemon=True, name="gesichtbau").start()
+
     log.info("Dienst bereit.")
     # Anbieter regelmaessig pruefen und das Ergebnis an die Statuszeile geben
     # (Quelle anbieter_weg). Hier und nicht im Renderer: Die Pruefung kann ins
