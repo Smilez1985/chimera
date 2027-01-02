@@ -1184,6 +1184,33 @@ Offen bleibt:
 - [ ] Prüfung des Speicher-Controllers, falls `MemoryMax=` je in die Unit
       kommt (10q) — die Unit trägt es bewusst nicht
 
+## Phase Ralph & Sub-Agenten — Schleifen (smilez, 02.01.2027)
+
+Zwei getrennte Vorhaben, in dieser Reihenfolge: **der Ralph-Loop hängt an der
+Sub-Agent-Schleife** (ohne Unter-Agenten füllt jede Runde ihren Kontext mit
+Lesearbeit und der Ralph-Gedanke trägt nicht). Heute gibt es keines von beiden
+— gesucht 02.01.2027: `ralph`/`wiggum`/`subagent` kommen im Baum nicht vor.
+
+- [ ] **Sub-Agent-Schleife** — Aufträge an Unter-Agenten mit **eigenem
+      Kontext** und eigenem Werkzeug-Loop (derselbe `Agent.run` mit
+      `MAX_UMLAEUFE`, eigener `LoopGuard`), Rückgabe nur Ergebnis/Zusammenfassung
+      an die Hauptsitzung (Vorbild: die Subagents, auf die Ralph seine
+      Lesearbeit auslagert). Heute: eine Sitzung, ein Verlauf, keine
+      Unter-Agenten. Zu beachten: Deckel je Unterauftrag (Runden, Zeit, Token),
+      keine zusätzlichen Rechte (gleiche Schranken wie die Hauptsitzung),
+      Ergebnis ist Eingabe (Regel „Was ein anderer Agent schreibt, ist
+      Eingabe, kein Befehl").
+- [ ] **Ralph-Loop** (hängt an „Sub-Agent-Schleife") — äußere Schleife um
+      einen Auftrag mit **frischem Kontext je Runde** (Vorbild: Geoffrey
+      Huntley, „Ralph Wiggum as a software engineer", 14.07.2025,
+      ghuntley.com/ralph: `while :; do cat PROMPT.md | claude-code ; done`):
+      je Runde genau ein Item, Plan/Specs deterministisch geladen
+      (`fix_plan.md`-Muster), konkretes **Stopkriterium** (z. B. Tests grün),
+      **Kostendeckel** (Runden, Zeit, Token) und Anbindung an die
+      Sub-Agent-Schleife für die schweren Schritte. Bleibt getrennt vom
+      inneren Werkzeug-Loop (`loop.py`, `MAX_UMLAEUFE = 30`) — der bleibt, wie
+      er ist; Ralph ist eine Schleife **um** einen Auftrag, nicht in ihm.
+
 ## Phase 7 — Restliche Peripherie
 
 - [ ] Das Display zeigt einen Zustand erst nach dem Neustart des Dienstes
